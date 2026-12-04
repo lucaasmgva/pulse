@@ -158,16 +158,27 @@ export const holdings = pgTable(
   },
   (table) => [uniqueIndex('holdings_wallet_symbol_unique').on(table.walletId, table.symbol)],
 );
-export const scenarios = pgTable('scenarios', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  name: varchar('name', { length: 120 }).notNull(),
-  payload: jsonb('payload').notNull(),
-  published: boolean('published').default(false).notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+export const scenarios = pgTable(
+  'scenarios',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    payload: jsonb('payload').notNull(),
+    published: boolean('published').default(false).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('scenarios_user_name_unique').on(table.userId, table.name),
+    index('scenarios_user_created_id_index').on(
+      table.userId,
+      table.createdAt.desc(),
+      table.id.desc(),
+    ),
+  ],
+);
 export const alerts = pgTable(
   'alerts',
   {

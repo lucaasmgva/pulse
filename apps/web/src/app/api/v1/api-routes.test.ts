@@ -27,6 +27,12 @@ const mocks = vi.hoisted(() => ({
   updateAlert: vi.fn(),
   removeAlert: vi.fn(),
   decodeAlertCursor: vi.fn(),
+  listScenarios: vi.fn(),
+  createScenario: vi.fn(),
+  getScenario: vi.fn(),
+  updateScenario: vi.fn(),
+  removeScenario: vi.fn(),
+  decodeScenarioCursor: vi.fn(),
 }));
 
 vi.mock('../../../lib/market/market-data', () => ({ getMarketSnapshot: mocks.getSnapshot }));
@@ -50,10 +56,24 @@ vi.mock('../../../lib/alerts/alerts', () => ({
   removeAlert: mocks.removeAlert,
   decodeAlertCursor: mocks.decodeAlertCursor,
 }));
+vi.mock('../../../lib/scenarios/scenarios', () => ({
+  listScenarios: mocks.listScenarios,
+  createScenario: mocks.createScenario,
+  getScenario: mocks.getScenario,
+  updateScenario: mocks.updateScenario,
+  removeScenario: mocks.removeScenario,
+  decodeScenarioCursor: mocks.decodeScenarioCursor,
+}));
 
 import { DELETE as deleteAlert, PATCH as patchAlert } from './alerts/[alertId]/route';
 import { GET as getAlerts, POST as postAlert } from './alerts/route';
 import { GET as getMarket } from './market/route';
+import {
+  DELETE as deleteScenario,
+  GET as getScenario,
+  PUT as putScenario,
+} from './scenarios/[scenarioId]/route';
+import { GET as getScenarios, POST as postScenario } from './scenarios/route';
 import {
   DELETE as deleteHolding,
   PUT as putHolding,
@@ -69,6 +89,16 @@ const walletContext = { params: Promise.resolve({ walletId }) };
 const holdingContext = { params: Promise.resolve({ walletId, symbol: 'btc' }) };
 const alertId = '80000000-0000-4000-8000-000000000001';
 const alertContext = { params: Promise.resolve({ alertId }) };
+const scenarioId = '90000000-0000-4000-8000-000000000001';
+const scenarioContext = { params: Promise.resolve({ scenarioId }) };
+const scenarioPayload = {
+  initialCapitalUsd: 10000,
+  horizonDays: 365,
+  allocations: [
+    { symbol: 'BTC', allocationPercent: 60 },
+    { symbol: 'ETH', allocationPercent: 40 },
+  ],
+};
 
 describe('API REST v1', () => {
   beforeEach(() => {
@@ -77,6 +107,10 @@ describe('API REST v1', () => {
     mocks.decodeAlertCursor.mockReturnValue({
       createdAt: '2026-12-04T12:00:00.000Z',
       id: alertId,
+    });
+    mocks.decodeScenarioCursor.mockReturnValue({
+      createdAt: '2026-12-04T12:00:00.000Z',
+      id: scenarioId,
     });
   });
 
@@ -327,5 +361,105 @@ describe('API REST v1', () => {
     expect(mocks.updateAlert).toHaveBeenCalledWith('user-1', alertId, false);
     expect(removed.status).toBe(404);
     expect(mocks.removeAlert).toHaveBeenCalledWith('user-1', alertId);
+  });
+
+  it('lists paginated scenarios and returns an owned detail', async () => {
+    const scenario = {
+      id: scenarioId,
+      name: 'Balanceado',
+      payload: scenarioPayload,
+      published: false,
+      createdAt: new Date('2026-12-04T12:00:00.000Z'),
+    };
+    mocks.listScenarios.mockResolvedValue({ scenarios: [scenario], nextCursor: 'next-scenario' });
+    mocks.getScenario.mockResolvedValue(scenario);
+
+    const list = await getScenarios(
+      new Request('http://localhost/api/v1/scenarios?limit=5&cursor=opaque'),
+    );
+    const detail = await getScenario(
+      new Request(`http://localhost/api/v1/scenarios/${scenarioId}`),
+      scenarioContext,
+    );
+
+    expect(mocks.listScenarios).toHaveBeenCalledWith('user-1', {
+      limit: 5,
+      cursor: { createdAt: '2026-12-04T12:00:00.000Z', id: scenarioId },
+    });
+    expect(list.status).toBe(200);
+    expect(detail.status).toBe(200);
+    expect(mocks.getScenario).toHaveBeenCalledWith('user-1', scenarioId);
+  });
+
+  it('creates private scenarios but forbids USER publication', async () => {
+    mocks.createScenario.mockResolvedValue({
+      id: scenarioId,
+      name: 'Balanceado',
+      payload: scenarioPayload,
+      published: false,
+      createdAt: new Date('2026-12-04T12:00:00.000Z'),
+    });
+
+    const privateScenario = await postScenario(
+      new Request('http://localhost/api/v1/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({ name: ' Balanceado ', payload: scenarioPayload }),
+      }),
+    );
+    const publishedScenario = await postScenario(
+      new Request('http://localhost/api/v1/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'Público', payload: scenarioPayload, published: true }),
+      }),
+    );
+
+    expect(privateScenario.status).toBe(201);
+    expect(mocks.createScenario).toHaveBeenCalledWith('user-1', {
+      name: 'Balanceado',
+      payload: scenarioPayload,
+      published: false,
+    });
+    expect(publishedScenario.status).toBe(403);
+  });
+
+  it('allows PRO publication and maps update conflicts', async () => {
+    mocks.getSession.mockResolvedValue({ ...session, user: { ...session.user, role: 'PRO' } });
+    mocks.createScenario.mockResolvedValue({
+      id: scenarioId,
+      name: 'Público',
+      payload: scenarioPayload,
+      published: true,
+      createdAt: new Date('2026-12-04T12:00:00.000Z'),
+    });
+    mocks.updateScenario.mockResolvedValue('conflict');
+
+    const created = await postScenario(
+      new Request('http://localhost/api/v1/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'Público', payload: scenarioPayload, published: true }),
+      }),
+    );
+    const updated = await putScenario(
+      new Request(`http://localhost/api/v1/scenarios/${scenarioId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name: 'Duplicado', payload: scenarioPayload, published: false }),
+      }),
+      scenarioContext,
+    );
+
+    expect(created.status).toBe(201);
+    expect(updated.status).toBe(409);
+  });
+
+  it('removes scenarios only inside the authenticated scope', async () => {
+    mocks.removeScenario.mockResolvedValue(false);
+
+    const response = await deleteScenario(
+      new Request(`http://localhost/api/v1/scenarios/${scenarioId}`, { method: 'DELETE' }),
+      scenarioContext,
+    );
+
+    expect(response.status).toBe(404);
+    expect(mocks.removeScenario).toHaveBeenCalledWith('user-1', scenarioId);
   });
 });

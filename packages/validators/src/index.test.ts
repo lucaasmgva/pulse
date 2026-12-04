@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alertListQuerySchema,
   createAlertSchema,
+  createScenarioSchema,
   createWalletSchema,
   holdingSchema,
   marketSymbolSchema,
@@ -60,5 +61,34 @@ describe('alert schemas', () => {
     ).toBe(false);
     expect(alertListQuerySchema.parse({ limit: '100' }).limit).toBe(100);
     expect(alertListQuerySchema.safeParse({ limit: '101' }).success).toBe(false);
+  });
+});
+
+describe('scenario schemas', () => {
+  it('requires unique known-shape allocations totaling one hundred percent', () => {
+    const valid = createScenarioSchema.parse({
+      name: ' Balanceado ',
+      payload: {
+        initialCapitalUsd: 10000,
+        horizonDays: 365,
+        allocations: [
+          { symbol: ' btc ', allocationPercent: 60 },
+          { symbol: 'ETH', allocationPercent: 40 },
+        ],
+      },
+    });
+    expect(valid.name).toBe('Balanceado');
+    expect(valid.payload.allocations[0]?.symbol).toBe('BTC');
+    expect(valid.published).toBe(false);
+    expect(
+      createScenarioSchema.safeParse({
+        name: 'Inválido',
+        payload: {
+          initialCapitalUsd: 1000,
+          horizonDays: 30,
+          allocations: [{ symbol: 'BTC', allocationPercent: 90 }],
+        },
+      }).success,
+    ).toBe(false);
   });
 });

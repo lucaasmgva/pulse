@@ -103,9 +103,13 @@ F4 — Camada de API.
 - Terceira fatia: `GET`/`POST /api/v1/alerts` e `PATCH`/`DELETE /api/v1/alerts/{alertId}` permitem listar, criar, ativar/desativar e remover regras `ABOVE`/`BELOW`, sempre no escopo da sessão. Símbolos desconhecidos e limites negativos são rejeitados; alertas alheios retornam o mesmo `404` de recursos ausentes.
 - A primeira paginação de coleção da API usa cursor opaco composto por `createdAt + id`, ordem decrescente e limite entre 1 e 100. A migration `0006_alerts_pagination` foi aplicada e o índice `(user_id, created_at DESC, id DESC)` foi confirmado no PostgreSQL local.
 - Validações da terceira fatia: validators têm 4 testes; web tem 13 arquivos/31 testes, lint, typecheck e build aprovados. O teste de integração real cobre duas páginas estáveis, cursor, ativação, remoção e isolamento entre usuários.
+- Quarta fatia: `GET`/`POST /api/v1/scenarios` e `GET`/`PUT`/`DELETE /api/v1/scenarios/{scenarioId}` expõem documentos de simulação privados e paginados. O payload exige capital inicial, horizonte de 1 a 3650 dias e de 1 a 50 alocações únicas que somem 100%, todas em símbolos conhecidos.
+- Publicação de cenário exige papel mínimo `PRO`; usuários `USER` recebem `403`, mas continuam podendo criar cenários privados. A migration `0007_scenarios_api` garante nome único por titular e índice de cursor `(user_id, created_at DESC, id DESC)`, ambos confirmados no Postgres local.
+- Validações da quarta fatia: validators têm 5 testes; web tem 14 arquivos/36 testes, lint, typecheck e build aprovados. A integração PostgreSQL cobre unicidade, duas páginas, substituição integral, remoção e isolamento entre usuários.
 
 ## Pendências honestas — F4
 
-- Mercado, watchlist, carteiras/holdings e configuração de alertas estão expostos. Cenários, administração e paginação das demais coleções ainda não foram expostos.
+- Mercado, watchlist, carteiras/holdings, alertas e cenários estão expostos. Administração e paginação de watchlist/carteiras ainda não foram expostas.
 - A API de alertas persiste regras, mas o worker de avaliação de preços, o histórico de disparos e a entrega de notificações pertencem a uma fase de processamento/observabilidade posterior.
+- Cenários persistem premissas estruturadas, mas ainda não há motor de projeção financeira nem catálogo público de cenários publicados.
 - A autenticação da API nesta etapa é por cookie de sessão do aplicativo. Tokens pessoais/OAuth para integrações de terceiros não foram introduzidos.

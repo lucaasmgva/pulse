@@ -200,3 +200,11 @@ Completar as lacunas do F3 original antes da F4, mantendo o uso de REST/CoinGeck
 - `GET`/`POST /api/v1/alerts` e `PATCH`/`DELETE /api/v1/alerts/{alertId}` derivam o titular da sessão. As mutations incorporam `userId` na predicate SQL, tornando um UUID de outra conta indistinguível de um recurso ausente (`404`).
 - O primeiro typecheck encontrou a interação de `exactOptionalPropertyTypes` com `cursor: undefined`; os call sites passaram a omitir a propriedade opcional em vez de enviá-la explicitamente. Após a correção, web lint/typecheck, 13 arquivos/31 testes e build passaram.
 - Esta fatia configura e administra regras. Avaliação contínua de preços, gravação em `alert_events` e entrega de notificações não foram simuladas como se já existissem.
+
+### Cenários estruturados em 4 de dezembro de 2026
+
+- O `jsonb` de cenários deixou de ser tratado como payload arbitrário pela API. O contrato exige capital inicial positivo, horizonte limitado e até 50 alocações com símbolos únicos e percentuais totalizando 100%; a existência dos símbolos é verificada contra o catálogo de mercado.
+- A coleção reutiliza cursor opaco `createdAt + id`, limite 1–100 e ordem decrescente. A migration `0007_scenarios_api` adiciona nome único por titular e índice `(user_id, created_at DESC, id DESC)`; ambos foram aplicados e conferidos no PostgreSQL.
+- `POST` cria e `PUT` substitui integralmente o documento. Conflitos de nome retornam `409`; UUID ausente/alheio retorna `404`; publicação por `USER` retorna `403 FORBIDDEN`, enquanto `PRO`/`ADMIN` passam pela regra central `hasRole`.
+- A integração real cobre unicidade, duas páginas, cursor, leitura isolada, substituição e remoção. Os handlers cobrem paginação, detalhe, criação privada, bloqueio USER, publicação PRO, conflito e ownership. Resultado: validators 5 testes e web 14 arquivos/36 testes, lint, typecheck e build aprovados.
+- `published` é somente estado persistido nesta etapa. Não foi inventado catálogo público nem cálculo de rentabilidade/projeção; esses recursos exigem contratos e fases próprias.

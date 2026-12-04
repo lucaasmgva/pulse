@@ -50,6 +50,13 @@
       "when": 1796427600000,
       "tag": "0006_alerts_pagination",
       "breakpoints": false
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796430600000,
+      "tag": "0007_scenarios_api",
+      "breakpoints": false
     }
   ]
 }

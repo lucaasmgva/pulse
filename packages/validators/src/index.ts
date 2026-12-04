@@ -82,3 +82,47 @@ export const alertListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().min(1).max(500).optional(),
 });
+
+export const scenarioIdSchema = z.uuid('Identificador de cenário inválido.');
+
+const scenarioAllocationSchema = z.object({
+  symbol: marketSymbolSchema,
+  allocationPercent: z.number().finite().positive().max(100),
+});
+
+export const scenarioPayloadSchema = z
+  .object({
+    initialCapitalUsd: z.number().finite().positive().max(1_000_000_000),
+    horizonDays: z.number().int().min(1).max(3650),
+    allocations: z.array(scenarioAllocationSchema).min(1).max(50),
+  })
+  .superRefine((payload, context) => {
+    const symbols = new Set(payload.allocations.map((allocation) => allocation.symbol));
+    if (symbols.size !== payload.allocations.length) {
+      context.addIssue({ code: 'custom', path: ['allocations'], message: 'Símbolos duplicados.' });
+    }
+    const total = payload.allocations.reduce(
+      (sum, allocation) => sum + allocation.allocationPercent,
+      0,
+    );
+    if (Math.abs(total - 100) > 0.0001) {
+      context.addIssue({
+        code: 'custom',
+        path: ['allocations'],
+        message: 'A alocação deve somar 100%.',
+      });
+    }
+  });
+export type ScenarioPayload = z.infer<typeof scenarioPayloadSchema>;
+
+export const createScenarioSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  payload: scenarioPayloadSchema,
+  published: z.boolean().default(false),
+});
+export type CreateScenarioInput = z.infer<typeof createScenarioSchema>;
+
+export const updateScenarioSchema = createScenarioSchema;
+export type UpdateScenarioInput = z.infer<typeof updateScenarioSchema>;
+
+export const scenarioListQuerySchema = alertListQuerySchema;
