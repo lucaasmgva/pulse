@@ -100,8 +100,12 @@ F4 — Camada de API.
 - Segunda fatia: `GET`/`POST /api/v1/wallets`, `GET /api/v1/wallets/{walletId}` e `PUT`/`DELETE /api/v1/wallets/{walletId}/holdings/{symbol}` expõem somente carteiras e posições de simulação pertencentes à sessão. Carteiras de terceiros, UUIDs inválidos e recursos ausentes retornam o mesmo `404`; nenhuma rota aceita `userId` do cliente ou executa trading.
 - A migration `0005_wallet_holdings_constraints` foi aplicada ao Postgres local em 4 de dezembro de 2026. Ela cria unicidade de nome por titular e de símbolo por carteira, tornando criação e upsert de posição seguros contra repetição concorrente. Os índices foram confirmados por `pg_indexes`.
 - Validações da segunda fatia: validators têm 3 testes; web tem 12 arquivos/27 testes, lint, typecheck e build aprovados. O novo teste de integração real confirma unicidade de nome, upsert de holding, remoção e isolamento entre dois usuários.
+- Terceira fatia: `GET`/`POST /api/v1/alerts` e `PATCH`/`DELETE /api/v1/alerts/{alertId}` permitem listar, criar, ativar/desativar e remover regras `ABOVE`/`BELOW`, sempre no escopo da sessão. Símbolos desconhecidos e limites negativos são rejeitados; alertas alheios retornam o mesmo `404` de recursos ausentes.
+- A primeira paginação de coleção da API usa cursor opaco composto por `createdAt + id`, ordem decrescente e limite entre 1 e 100. A migration `0006_alerts_pagination` foi aplicada e o índice `(user_id, created_at DESC, id DESC)` foi confirmado no PostgreSQL local.
+- Validações da terceira fatia: validators têm 4 testes; web tem 13 arquivos/31 testes, lint, typecheck e build aprovados. O teste de integração real cobre duas páginas estáveis, cursor, ativação, remoção e isolamento entre usuários.
 
 ## Pendências honestas — F4
 
-- Mercado, watchlist e carteiras/holdings estão expostos. Alertas, cenários, administração e contratos de paginação ainda não foram expostos.
+- Mercado, watchlist, carteiras/holdings e configuração de alertas estão expostos. Cenários, administração e paginação das demais coleções ainda não foram expostos.
+- A API de alertas persiste regras, mas o worker de avaliação de preços, o histórico de disparos e a entrega de notificações pertencem a uma fase de processamento/observabilidade posterior.
 - A autenticação da API nesta etapa é por cookie de sessão do aplicativo. Tokens pessoais/OAuth para integrações de terceiros não foram introduzidos.

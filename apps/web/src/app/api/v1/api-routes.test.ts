@@ -22,6 +22,11 @@ const mocks = vi.hoisted(() => ({
   getWallet: vi.fn(),
   upsertHolding: vi.fn(),
   removeHolding: vi.fn(),
+  listAlerts: vi.fn(),
+  createAlert: vi.fn(),
+  updateAlert: vi.fn(),
+  removeAlert: vi.fn(),
+  decodeAlertCursor: vi.fn(),
 }));
 
 vi.mock('../../../lib/market/market-data', () => ({ getMarketSnapshot: mocks.getSnapshot }));
@@ -38,7 +43,16 @@ vi.mock('../../../lib/portfolio/wallets', () => ({
   upsertHolding: mocks.upsertHolding,
   removeHolding: mocks.removeHolding,
 }));
+vi.mock('../../../lib/alerts/alerts', () => ({
+  listAlerts: mocks.listAlerts,
+  createAlert: mocks.createAlert,
+  updateAlertActive: mocks.updateAlert,
+  removeAlert: mocks.removeAlert,
+  decodeAlertCursor: mocks.decodeAlertCursor,
+}));
 
+import { DELETE as deleteAlert, PATCH as patchAlert } from './alerts/[alertId]/route';
+import { GET as getAlerts, POST as postAlert } from './alerts/route';
 import { GET as getMarket } from './market/route';
 import {
   DELETE as deleteHolding,
@@ -53,11 +67,17 @@ const btcContext = { params: Promise.resolve({ symbol: 'btc' }) };
 const walletId = '70000000-0000-4000-8000-000000000001';
 const walletContext = { params: Promise.resolve({ walletId }) };
 const holdingContext = { params: Promise.resolve({ walletId, symbol: 'btc' }) };
+const alertId = '80000000-0000-4000-8000-000000000001';
+const alertContext = { params: Promise.resolve({ alertId }) };
 
 describe('API REST v1', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.getSession.mockResolvedValue(session);
+    mocks.decodeAlertCursor.mockReturnValue({
+      createdAt: '2026-12-04T12:00:00.000Z',
+      id: alertId,
+    });
   });
 
   it('serializes the public market snapshot without Date instances', async () => {
@@ -224,5 +244,88 @@ describe('API REST v1', () => {
     });
     expect(remove.status).toBe(404);
     expect(mocks.removeHolding).toHaveBeenCalledWith('user-1', walletId, 'BTC');
+  });
+
+  it('lists alerts with a bounded opaque cursor', async () => {
+    mocks.listAlerts.mockResolvedValue({
+      alerts: [
+        {
+          id: alertId,
+          symbol: 'BTC',
+          condition: 'ABOVE',
+          threshold: 100000,
+          active: true,
+          createdAt: new Date('2026-12-04T12:00:00.000Z'),
+        },
+      ],
+      nextCursor: 'next-page',
+    });
+
+    const response = await getAlerts(
+      new Request('http://localhost/api/v1/alerts?limit=10&cursor=opaque'),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.decodeAlertCursor).toHaveBeenCalledWith('opaque');
+    expect(mocks.listAlerts).toHaveBeenCalledWith('user-1', {
+      limit: 10,
+      cursor: { createdAt: '2026-12-04T12:00:00.000Z', id: alertId },
+    });
+    await expect(response.json()).resolves.toMatchObject({
+      data: { alerts: [{ createdAt: '2026-12-04T12:00:00.000Z' }] },
+      meta: { nextCursor: 'next-page' },
+    });
+  });
+
+  it('rejects invalid alert pagination and creates normalized alerts', async () => {
+    mocks.decodeAlertCursor.mockReturnValue(null);
+    mocks.createAlert.mockResolvedValue({
+      id: alertId,
+      symbol: 'BTC',
+      condition: 'BELOW',
+      threshold: 40000,
+      active: true,
+      createdAt: new Date('2026-12-04T12:00:00.000Z'),
+    });
+
+    const invalidCursor = await getAlerts(
+      new Request('http://localhost/api/v1/alerts?cursor=invalid'),
+    );
+    const created = await postAlert(
+      new Request('http://localhost/api/v1/alerts', {
+        method: 'POST',
+        body: JSON.stringify({ symbol: ' btc ', condition: 'BELOW', threshold: 40000 }),
+      }),
+    );
+
+    expect(invalidCursor.status).toBe(400);
+    expect(created.status).toBe(201);
+    expect(mocks.createAlert).toHaveBeenCalledWith('user-1', {
+      symbol: 'BTC',
+      condition: 'BELOW',
+      threshold: 40000,
+    });
+  });
+
+  it('updates and removes alerts only inside the session scope', async () => {
+    mocks.updateAlert.mockResolvedValue(true);
+    mocks.removeAlert.mockResolvedValue(false);
+
+    const patched = await patchAlert(
+      new Request(`http://localhost/api/v1/alerts/${alertId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: false }),
+      }),
+      alertContext,
+    );
+    const removed = await deleteAlert(
+      new Request(`http://localhost/api/v1/alerts/${alertId}`, { method: 'DELETE' }),
+      alertContext,
+    );
+
+    expect(patched.status).toBe(204);
+    expect(mocks.updateAlert).toHaveBeenCalledWith('user-1', alertId, false);
+    expect(removed.status).toBe(404);
+    expect(mocks.removeAlert).toHaveBeenCalledWith('user-1', alertId);
   });
 });

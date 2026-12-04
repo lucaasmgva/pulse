@@ -63,3 +63,22 @@ export const holdingSchema = z.object({
   averageCostUsd: z.number().finite().min(0, 'O custo médio não pode ser negativo.'),
 });
 export type HoldingInput = z.infer<typeof holdingSchema>;
+
+export const alertIdSchema = z.uuid('Identificador de alerta inválido.');
+export const alertConditionSchema = z.enum(['ABOVE', 'BELOW']);
+export type AlertCondition = z.infer<typeof alertConditionSchema>;
+
+export const createAlertSchema = z.object({
+  symbol: marketSymbolSchema,
+  condition: alertConditionSchema,
+  threshold: z.number().finite().nonnegative('O limite não pode ser negativo.'),
+});
+export type CreateAlertInput = z.infer<typeof createAlertSchema>;
+
+export const updateAlertSchema = z.object({ active: z.boolean() });
+export type UpdateAlertInput = z.infer<typeof updateAlertSchema>;
+
+export const alertListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().min(1).max(500).optional(),
+});

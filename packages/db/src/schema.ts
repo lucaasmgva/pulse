@@ -168,17 +168,23 @@ export const scenarios = pgTable('scenarios', {
   published: boolean('published').default(false).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
-export const alerts = pgTable('alerts', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  symbol: varchar('symbol', { length: 20 }).notNull(),
-  condition: varchar('condition', { length: 20 }).notNull(),
-  threshold: real('threshold').notNull(),
-  active: boolean('active').default(true).notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+export const alerts = pgTable(
+  'alerts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    symbol: varchar('symbol', { length: 20 }).notNull(),
+    condition: varchar('condition', { length: 20 }).notNull(),
+    threshold: real('threshold').notNull(),
+    active: boolean('active').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('alerts_user_created_id_index').on(table.userId, table.createdAt.desc(), table.id.desc()),
+  ],
+);
 export const alertEvents = pgTable('alert_events', {
   id: uuid('id').defaultRandom().primaryKey(),
   alertId: uuid('alert_id')

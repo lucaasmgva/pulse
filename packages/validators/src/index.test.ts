@@ -5,7 +5,14 @@
  * @modulo   M6 Formulários e segurança
  */
 import { describe, expect, it } from 'vitest';
-import { createWalletSchema, holdingSchema, marketSymbolSchema, signUpSchema } from './index.js';
+import {
+  alertListQuerySchema,
+  createAlertSchema,
+  createWalletSchema,
+  holdingSchema,
+  marketSymbolSchema,
+  signUpSchema,
+} from './index.js';
 
 describe('signUpSchema', () => {
   it('normalizes the email and rejects a short password', () => {
@@ -33,5 +40,25 @@ describe('portfolio schemas', () => {
     });
     expect(holdingSchema.safeParse({ quantity: 0, averageCostUsd: 100 }).success).toBe(false);
     expect(holdingSchema.safeParse({ quantity: 1, averageCostUsd: -1 }).success).toBe(false);
+  });
+});
+
+describe('alert schemas', () => {
+  it('normalizes symbols and bounds financial/pagination inputs', () => {
+    expect(
+      createAlertSchema.parse({ symbol: ' btc ', condition: 'ABOVE', threshold: 100 }),
+    ).toEqual({
+      symbol: 'BTC',
+      condition: 'ABOVE',
+      threshold: 100,
+    });
+    expect(
+      createAlertSchema.safeParse({ symbol: 'BTC', condition: 'BETWEEN', threshold: 1 }).success,
+    ).toBe(false);
+    expect(
+      createAlertSchema.safeParse({ symbol: 'BTC', condition: 'BELOW', threshold: -1 }).success,
+    ).toBe(false);
+    expect(alertListQuerySchema.parse({ limit: '100' }).limit).toBe(100);
+    expect(alertListQuerySchema.safeParse({ limit: '101' }).success).toBe(false);
   });
 });

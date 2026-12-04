@@ -191,3 +191,12 @@ Completar as lacunas do F3 original antes da F4, mantendo o uso de REST/CoinGeck
 - O domínio incorpora o titular (`userId`) nas predicates SQL de leitura, detalhe, upsert e remoção, em vez de depender apenas do handler. Isso evita que conhecer um UUID permita ler ou alterar uma carteira de outra conta.
 - A API v1 agora expõe coleção/detalhe de carteiras e PUT/DELETE de holdings. Nome duplicado retorna `409`; corpo JSON inválido ou valores fora do contrato retornam `400`; carteira fora do escopo retorna `404` indistinguível de uma ausente. Não há corretora, custódia nem ordem real.
 - Foram incluídos quatro cenários de handlers e um teste de integração PostgreSQL que cobre unicidade, upsert, remoção e isolamento. Após corrigir apenas a ordenação automática de imports exigida pelo Biome, validators passaram com 3 testes e web passou com 12 arquivos/27 testes, além de lint, typecheck e build.
+
+### Alertas paginados em 4 de dezembro de 2026
+
+- A coleção de alertas adotou cursor opaco composto por data de criação e UUID, em ordem decrescente, em vez de `offset`. Isso mantém páginas estáveis quando novos alertas são inseridos entre requisições. O limite padrão é 20 e o máximo é 100.
+- A migration `0006_alerts_pagination` cria o índice `(user_id, created_at DESC, id DESC)`; ela foi aplicada e conferida diretamente em `pg_indexes` no Postgres local.
+- Os contratos Zod aceitam somente condições `ABOVE`/`BELOW`, threshold finito/não negativo, símbolo normalizado, UUID de alerta e atualização booleana de `active`. Cursor adulterado, limite fora do intervalo ou JSON inválido retornam `400`.
+- `GET`/`POST /api/v1/alerts` e `PATCH`/`DELETE /api/v1/alerts/{alertId}` derivam o titular da sessão. As mutations incorporam `userId` na predicate SQL, tornando um UUID de outra conta indistinguível de um recurso ausente (`404`).
+- O primeiro typecheck encontrou a interação de `exactOptionalPropertyTypes` com `cursor: undefined`; os call sites passaram a omitir a propriedade opcional em vez de enviá-la explicitamente. Após a correção, web lint/typecheck, 13 arquivos/31 testes e build passaram.
+- Esta fatia configura e administra regras. Avaliação contínua de preços, gravação em `alert_events` e entrega de notificações não foram simuladas como se já existissem.
