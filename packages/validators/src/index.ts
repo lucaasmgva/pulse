@@ -126,3 +126,28 @@ export const updateScenarioSchema = createScenarioSchema;
 export type UpdateScenarioInput = z.infer<typeof updateScenarioSchema>;
 
 export const scenarioListQuerySchema = alertListQuerySchema;
+
+export const adminUserListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().min(1).max(500).optional(),
+  role: roleSchema.optional(),
+});
+
+export const authAuditEventSchema = z.enum([
+  'SIGN_UP',
+  'SIGN_IN_SUCCESS',
+  'SIGN_IN_FAILURE',
+  'SIGN_OUT',
+  'PASSWORD_RESET_REQUESTED',
+  'PASSWORD_RESET_COMPLETED',
+  'PASSKEY_REGISTERED',
+  'PASSKEY_REMOVED',
+  'PASSKEY_SIGN_IN_SUCCESS',
+]);
+export type AuthAuditEvent = z.infer<typeof authAuditEventSchema>;
+
+export const adminAuditLogListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().min(1).max(500).optional(),
+  event: authAuditEventSchema.optional(),
+});

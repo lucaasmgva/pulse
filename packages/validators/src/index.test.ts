@@ -6,6 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  adminAuditLogListQuerySchema,
+  adminUserListQuerySchema,
   alertListQuerySchema,
   createAlertSchema,
   createScenarioSchema,
@@ -90,5 +92,19 @@ describe('scenario schemas', () => {
         },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('admin collection schemas', () => {
+  it('bounds pagination and accepts only known roles and audit events', () => {
+    expect(adminUserListQuerySchema.parse({ limit: '50', role: 'ADMIN' })).toEqual({
+      limit: 50,
+      role: 'ADMIN',
+    });
+    expect(adminUserListQuerySchema.safeParse({ role: 'OWNER' }).success).toBe(false);
+    expect(adminAuditLogListQuerySchema.parse({ event: 'SIGN_IN_FAILURE' }).event).toBe(
+      'SIGN_IN_FAILURE',
+    );
+    expect(adminAuditLogListQuerySchema.safeParse({ event: 'TOKEN_DUMPED' }).success).toBe(false);
   });
 });

@@ -34,7 +34,11 @@ export const users = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [uniqueIndex('users_email_unique').on(table.email)],
+  (table) => [
+    uniqueIndex('users_email_unique').on(table.email),
+    index('users_created_id_index').on(table.createdAt.desc(), table.id.desc()),
+    index('users_role_created_id_index').on(table.role, table.createdAt.desc(), table.id.desc()),
+  ],
 );
 export const sessions = pgTable(
   'sessions',
@@ -90,14 +94,25 @@ export const verifications = pgTable(
   ],
 );
 
-export const authAuditLogs = pgTable('auth_audit_logs', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
-  email: varchar('email', { length: 320 }),
-  event: varchar('event', { length: 80 }).notNull(),
-  detail: jsonb('detail'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+export const authAuditLogs = pgTable(
+  'auth_audit_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    email: varchar('email', { length: 320 }),
+    event: varchar('event', { length: 80 }).notNull(),
+    detail: jsonb('detail'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('auth_audit_logs_created_id_index').on(table.createdAt.desc(), table.id.desc()),
+    index('auth_audit_logs_event_created_id_index').on(
+      table.event,
+      table.createdAt.desc(),
+      table.id.desc(),
+    ),
+  ],
+);
 export const passkeys = pgTable(
   'passkeys',
   {

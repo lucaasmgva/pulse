@@ -33,6 +33,9 @@ const mocks = vi.hoisted(() => ({
   updateScenario: vi.fn(),
   removeScenario: vi.fn(),
   decodeScenarioCursor: vi.fn(),
+  listAdminUsers: vi.fn(),
+  listAdminAuditLogs: vi.fn(),
+  decodeAdminCursor: vi.fn(),
 }));
 
 vi.mock('../../../lib/market/market-data', () => ({ getMarketSnapshot: mocks.getSnapshot }));
@@ -64,7 +67,14 @@ vi.mock('../../../lib/scenarios/scenarios', () => ({
   removeScenario: mocks.removeScenario,
   decodeScenarioCursor: mocks.decodeScenarioCursor,
 }));
+vi.mock('../../../lib/admin/admin', () => ({
+  listAdminUsers: mocks.listAdminUsers,
+  listAdminAuditLogs: mocks.listAdminAuditLogs,
+  decodeAdminCursor: mocks.decodeAdminCursor,
+}));
 
+import { GET as getAdminAuditLogs } from './admin/audit-logs/route';
+import { GET as getAdminUsers } from './admin/users/route';
 import { DELETE as deleteAlert, PATCH as patchAlert } from './alerts/[alertId]/route';
 import { GET as getAlerts, POST as postAlert } from './alerts/route';
 import { GET as getMarket } from './market/route';
@@ -111,6 +121,10 @@ describe('API REST v1', () => {
     mocks.decodeScenarioCursor.mockReturnValue({
       createdAt: '2026-12-04T12:00:00.000Z',
       id: scenarioId,
+    });
+    mocks.decodeAdminCursor.mockReturnValue({
+      createdAt: '2026-12-04T12:00:00.000Z',
+      id: 'a0000000-0000-4000-8000-000000000001',
     });
   });
 
@@ -461,5 +475,108 @@ describe('API REST v1', () => {
 
     expect(response.status).toBe(404);
     expect(mocks.removeScenario).toHaveBeenCalledWith('user-1', scenarioId);
+  });
+
+  it('forbids non-admin access to administrative collections', async () => {
+    const usersResponse = await getAdminUsers(new Request('http://localhost/api/v1/admin/users'));
+    const auditResponse = await getAdminAuditLogs(
+      new Request('http://localhost/api/v1/admin/audit-logs'),
+    );
+
+    expect(usersResponse.status).toBe(403);
+    expect(auditResponse.status).toBe(403);
+    expect(mocks.listAdminUsers).not.toHaveBeenCalled();
+    expect(mocks.listAdminAuditLogs).not.toHaveBeenCalled();
+  });
+
+  it('lets ADMIN paginate and filter a safe user projection', async () => {
+    mocks.getSession.mockResolvedValue({ ...session, user: { ...session.user, role: 'ADMIN' } });
+    mocks.listAdminUsers.mockResolvedValue({
+      users: [
+        {
+          id: 'a0000000-0000-4000-8000-000000000002',
+          name: 'Admin',
+          email: 'admin@pulse.local',
+          emailVerified: true,
+          role: 'ADMIN',
+          createdAt: new Date('2026-12-04T12:00:00.000Z'),
+          updatedAt: new Date('2026-12-04T12:30:00.000Z'),
+        },
+      ],
+      nextCursor: 'next-admin-user',
+    });
+
+    const response = await getAdminUsers(
+      new Request('http://localhost/api/v1/admin/users?limit=10&role=ADMIN&cursor=opaque'),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.listAdminUsers).toHaveBeenCalledWith({
+      limit: 10,
+      role: 'ADMIN',
+      cursor: {
+        createdAt: '2026-12-04T12:00:00.000Z',
+        id: 'a0000000-0000-4000-8000-000000000001',
+      },
+    });
+    await expect(response.json()).resolves.toEqual({
+      data: {
+        users: [
+          {
+            id: 'a0000000-0000-4000-8000-000000000002',
+            name: 'Admin',
+            email: 'admin@pulse.local',
+            emailVerified: true,
+            role: 'ADMIN',
+            createdAt: '2026-12-04T12:00:00.000Z',
+            updatedAt: '2026-12-04T12:30:00.000Z',
+          },
+        ],
+      },
+      meta: { apiVersion: 'v1', nextCursor: 'next-admin-user' },
+    });
+  });
+
+  it('lets ADMIN filter audit events without exposing free-form detail', async () => {
+    mocks.getSession.mockResolvedValue({ ...session, user: { ...session.user, role: 'ADMIN' } });
+    mocks.listAdminAuditLogs.mockResolvedValue({
+      auditLogs: [
+        {
+          id: 'a0000000-0000-4000-8000-000000000003',
+          userId: 'a0000000-0000-4000-8000-000000000002',
+          email: 'admin@pulse.local',
+          event: 'SIGN_IN_FAILURE',
+          createdAt: new Date('2026-12-04T13:00:00.000Z'),
+        },
+      ],
+      nextCursor: null,
+    });
+
+    const response = await getAdminAuditLogs(
+      new Request('http://localhost/api/v1/admin/audit-logs?event=SIGN_IN_FAILURE'),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.listAdminAuditLogs).toHaveBeenCalledWith({
+      limit: 20,
+      event: 'SIGN_IN_FAILURE',
+    });
+    const body = await response.json();
+    expect(body.data.auditLogs[0]).not.toHaveProperty('detail');
+    expect(body.data.auditLogs[0].createdAt).toBe('2026-12-04T13:00:00.000Z');
+  });
+
+  it('rejects invalid administrative filters and cursors', async () => {
+    mocks.getSession.mockResolvedValue({ ...session, user: { ...session.user, role: 'ADMIN' } });
+    const invalidRole = await getAdminUsers(
+      new Request('http://localhost/api/v1/admin/users?role=OWNER'),
+    );
+    mocks.decodeAdminCursor.mockReturnValue(null);
+    const invalidCursor = await getAdminAuditLogs(
+      new Request('http://localhost/api/v1/admin/audit-logs?cursor=invalid'),
+    );
+
+    expect(invalidRole.status).toBe(400);
+    expect(invalidCursor.status).toBe(400);
   });
 });

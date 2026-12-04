@@ -91,7 +91,7 @@ F4 — Camada de API.
 
 ## F4 — Camada de API
 
-- **Status:** em andamento; primeira fatia REST versionada implementada e validada.
+- **Status:** em andamento; cinco fatias REST versionadas implementadas e validadas.
 - Criado o namespace `/api/v1` com envelopes estáveis de sucesso (`data`/`meta`) e erro (`error.code`/`error.message`), além de `X-Content-Type-Options: nosniff` nas respostas JSON.
 - `GET /api/v1/market` expõe somente o snapshot normalizado do contrato de mercado. A rota não revela configuração, chaves ou formato do provider; declara cache HTTP público de 30 segundos com stale-while-revalidate.
 - `GET /api/v1/watchlist`, `PUT /api/v1/watchlist/{symbol}` e `DELETE /api/v1/watchlist/{symbol}` usam exclusivamente a sessão Better Auth. O cliente não informa `userId`; inclusões e remoções são idempotentes e símbolos desconhecidos retornam `404`.
@@ -106,10 +106,14 @@ F4 — Camada de API.
 - Quarta fatia: `GET`/`POST /api/v1/scenarios` e `GET`/`PUT`/`DELETE /api/v1/scenarios/{scenarioId}` expõem documentos de simulação privados e paginados. O payload exige capital inicial, horizonte de 1 a 3650 dias e de 1 a 50 alocações únicas que somem 100%, todas em símbolos conhecidos.
 - Publicação de cenário exige papel mínimo `PRO`; usuários `USER` recebem `403`, mas continuam podendo criar cenários privados. A migration `0007_scenarios_api` garante nome único por titular e índice de cursor `(user_id, created_at DESC, id DESC)`, ambos confirmados no Postgres local.
 - Validações da quarta fatia: validators têm 5 testes; web tem 14 arquivos/36 testes, lint, typecheck e build aprovados. A integração PostgreSQL cobre unicidade, duas páginas, substituição integral, remoção e isolamento entre usuários.
+- Quinta fatia: `GET /api/v1/admin/users` e `GET /api/v1/admin/audit-logs` exigem papel `ADMIN`; sessões `USER` e `PRO` recebem `403`. Ambas usam cursor opaco, limite 1–100 e filtros enumerados (`role` e `event`).
+- A projeção de usuários não seleciona senha, contas OAuth, tokens, sessões ou passkeys. A auditoria omite deliberadamente o `detail` livre e expõe somente identidade mínima, evento e data. A migration `0008_admin_api` foi aplicada em 4 de dezembro de 2026 e os quatro índices globais/filtrados de paginação foram confirmados no PostgreSQL.
+- Validações da quinta fatia: validators têm 6 testes; web tem 15 arquivos/41 testes, todos executados com PostgreSQL real. Lint, typecheck e build dos 9 pacotes passaram, e o build reconheceu as duas novas rotas administrativas dinâmicas.
 
 ## Pendências honestas — F4
 
-- Mercado, watchlist, carteiras/holdings, alertas e cenários estão expostos. Administração e paginação de watchlist/carteiras ainda não foram expostas.
+- Mercado, watchlist, carteiras/holdings, alertas, cenários e administração somente leitura estão expostos. Paginação de watchlist/carteiras ainda não foi implementada.
+- Administração ainda não permite alterar papel, suspender contas ou revogar sessões; essas mutações exigem política de reautenticação, proteção contra remover o último admin e auditoria própria antes de serem expostas.
 - A API de alertas persiste regras, mas o worker de avaliação de preços, o histórico de disparos e a entrega de notificações pertencem a uma fase de processamento/observabilidade posterior.
 - Cenários persistem premissas estruturadas, mas ainda não há motor de projeção financeira nem catálogo público de cenários publicados.
 - A autenticação da API nesta etapa é por cookie de sessão do aplicativo. Tokens pessoais/OAuth para integrações de terceiros não foram introduzidos.

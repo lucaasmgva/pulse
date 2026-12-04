@@ -208,3 +208,11 @@ Completar as lacunas do F3 original antes da F4, mantendo o uso de REST/CoinGeck
 - `POST` cria e `PUT` substitui integralmente o documento. Conflitos de nome retornam `409`; UUID ausente/alheio retorna `404`; publicação por `USER` retorna `403 FORBIDDEN`, enquanto `PRO`/`ADMIN` passam pela regra central `hasRole`.
 - A integração real cobre unicidade, duas páginas, cursor, leitura isolada, substituição e remoção. Os handlers cobrem paginação, detalhe, criação privada, bloqueio USER, publicação PRO, conflito e ownership. Resultado: validators 5 testes e web 14 arquivos/36 testes, lint, typecheck e build aprovados.
 - `published` é somente estado persistido nesta etapa. Não foi inventado catálogo público nem cálculo de rentabilidade/projeção; esses recursos exigem contratos e fases próprias.
+
+### Administração somente leitura em 4 de dezembro de 2026
+
+- Foram expostas duas coleções globais exclusivamente para `ADMIN`: usuários e eventos mínimos de autenticação. A autorização ocorre antes da validação e da consulta, portanto `USER`/`PRO` não conseguem usar filtros ou cursores para inferir dados.
+- A listagem de usuários usa seleção positiva de campos públicos e nunca consulta tabelas de contas, sessões, verificações ou passkeys. A auditoria também usa seleção positiva e omite `detail`, mesmo que registros legados contenham conteúdo livre.
+- As duas coleções reutilizam cursor opaco `createdAt + id`, limite 1–100 e filtros Zod enumerados. A migration `0008_admin_api` adicionou índices globais e compostos por `role`/`event`; todos foram aplicados e confirmados no PostgreSQL local.
+- A primeira integração falhou porque o banco local já continha outro evento legítimo `SIGN_IN_FAILURE`; o teste foi corrigido para provar a semântica global do filtro sem pressupor banco vazio. A implementação não foi alterada para acomodar a fixture.
+- Mutações administrativas foram deliberadamente adiadas: troca de papel, suspensão e revogação precisam de reautenticação, proteção do último administrador e eventos de auditoria próprios.
