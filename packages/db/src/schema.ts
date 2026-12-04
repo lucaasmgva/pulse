@@ -132,24 +132,32 @@ export const watchlistItems = pgTable(
     index('watchlist_items_user_created_index').on(table.userId, table.createdAt),
   ],
 );
-export const wallets = pgTable('wallets', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  userId: uuid('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  name: varchar('name', { length: 80 }).notNull(),
-  baseCurrency: varchar('base_currency', { length: 8 }).default('USD').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
-export const holdings = pgTable('holdings', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  walletId: uuid('wallet_id')
-    .notNull()
-    .references(() => wallets.id, { onDelete: 'cascade' }),
-  symbol: varchar('symbol', { length: 20 }).notNull(),
-  quantity: real('quantity').notNull(),
-  averageCostUsd: real('average_cost_usd').notNull(),
-});
+export const wallets = pgTable(
+  'wallets',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 80 }).notNull(),
+    baseCurrency: varchar('base_currency', { length: 8 }).default('USD').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('wallets_user_name_unique').on(table.userId, table.name)],
+);
+export const holdings = pgTable(
+  'holdings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    walletId: uuid('wallet_id')
+      .notNull()
+      .references(() => wallets.id, { onDelete: 'cascade' }),
+    symbol: varchar('symbol', { length: 20 }).notNull(),
+    quantity: real('quantity').notNull(),
+    averageCostUsd: real('average_cost_usd').notNull(),
+  },
+  (table) => [uniqueIndex('holdings_wallet_symbol_unique').on(table.walletId, table.symbol)],
+);
 export const scenarios = pgTable('scenarios', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id')

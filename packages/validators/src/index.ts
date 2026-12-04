@@ -44,3 +44,22 @@ export const marketSymbolSchema = z
   .max(20, 'O símbolo deve ter no máximo 20 caracteres.')
   .regex(/^[A-Z0-9.-]+$/, 'O símbolo contém caracteres inválidos.');
 export type MarketSymbol = z.infer<typeof marketSymbolSchema>;
+
+export const walletIdSchema = z.uuid('Identificador de carteira inválido.');
+
+export const createWalletSchema = z.object({
+  name: z.string().trim().min(1, 'Informe o nome da carteira.').max(80),
+  baseCurrency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Use uma moeda ISO de 3 letras.')
+    .default('USD'),
+});
+export type CreateWalletInput = z.infer<typeof createWalletSchema>;
+
+export const holdingSchema = z.object({
+  quantity: z.number().finite().positive('A quantidade deve ser maior que zero.'),
+  averageCostUsd: z.number().finite().min(0, 'O custo médio não pode ser negativo.'),
+});
+export type HoldingInput = z.infer<typeof holdingSchema>;

@@ -36,6 +36,13 @@
       "when": 1796407200000,
       "tag": "0004_watchlist_items",
       "breakpoints": false
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796424000000,
+      "tag": "0005_wallet_holdings_constraints",
+      "breakpoints": false
     }
   ]
 }

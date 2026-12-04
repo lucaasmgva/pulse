@@ -17,6 +17,11 @@ const mocks = vi.hoisted(() => ({
   getWatchlist: vi.fn(),
   addWatchlist: vi.fn(),
   removeWatchlist: vi.fn(),
+  listWallets: vi.fn(),
+  createWallet: vi.fn(),
+  getWallet: vi.fn(),
+  upsertHolding: vi.fn(),
+  removeHolding: vi.fn(),
 }));
 
 vi.mock('../../../lib/market/market-data', () => ({ getMarketSnapshot: mocks.getSnapshot }));
@@ -26,12 +31,28 @@ vi.mock('../../../lib/market/watchlist', () => ({
   addWatchlistSymbol: mocks.addWatchlist,
   removeWatchlistSymbol: mocks.removeWatchlist,
 }));
+vi.mock('../../../lib/portfolio/wallets', () => ({
+  listWallets: mocks.listWallets,
+  createWallet: mocks.createWallet,
+  getWallet: mocks.getWallet,
+  upsertHolding: mocks.upsertHolding,
+  removeHolding: mocks.removeHolding,
+}));
 
 import { GET as getMarket } from './market/route';
+import {
+  DELETE as deleteHolding,
+  PUT as putHolding,
+} from './wallets/[walletId]/holdings/[symbol]/route';
+import { GET as getWalletDetail } from './wallets/[walletId]/route';
+import { GET as getWallet, POST as postWallets } from './wallets/route';
 import { DELETE, PUT } from './watchlist/[symbol]/route';
 import { GET as getWatchlist } from './watchlist/route';
 
 const btcContext = { params: Promise.resolve({ symbol: 'btc' }) };
+const walletId = '70000000-0000-4000-8000-000000000001';
+const walletContext = { params: Promise.resolve({ walletId }) };
+const holdingContext = { params: Promise.resolve({ walletId, symbol: 'btc' }) };
 
 describe('API REST v1', () => {
   beforeEach(() => {
@@ -104,5 +125,104 @@ describe('API REST v1', () => {
 
     expect(response.status).toBe(404);
     expect(mocks.addWatchlist).not.toHaveBeenCalled();
+  });
+
+  it('lists and creates wallets only for the authenticated user', async () => {
+    mocks.listWallets.mockResolvedValue([
+      {
+        id: walletId,
+        name: 'Principal',
+        baseCurrency: 'USD',
+        createdAt: new Date('2026-12-04T12:00:00.000Z'),
+      },
+    ]);
+    mocks.createWallet.mockResolvedValue({
+      id: walletId,
+      name: 'Longo prazo',
+      baseCurrency: 'USD',
+      createdAt: new Date('2026-12-04T12:00:00.000Z'),
+    });
+
+    const listResponse = await getWallet();
+    const createResponse = await postWallets(
+      new Request('http://localhost/api/v1/wallets', {
+        method: 'POST',
+        body: JSON.stringify({ name: ' Longo prazo ', baseCurrency: ' usd ' }),
+      }),
+    );
+
+    expect(mocks.listWallets).toHaveBeenCalledWith('user-1');
+    expect(mocks.createWallet).toHaveBeenCalledWith('user-1', {
+      name: 'Longo prazo',
+      baseCurrency: 'USD',
+    });
+    expect(listResponse.status).toBe(200);
+    expect(createResponse.status).toBe(201);
+    await expect(createResponse.json()).resolves.toMatchObject({
+      data: { wallet: { id: walletId, createdAt: '2026-12-04T12:00:00.000Z' } },
+    });
+  });
+
+  it('rejects malformed bodies and duplicate wallet names', async () => {
+    mocks.createWallet.mockResolvedValue(null);
+
+    const malformed = await postWallets(
+      new Request('http://localhost/api/v1/wallets', { method: 'POST', body: '{invalid' }),
+    );
+    const duplicate = await postWallets(
+      new Request('http://localhost/api/v1/wallets', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'Principal' }),
+      }),
+    );
+
+    expect(malformed.status).toBe(400);
+    expect(duplicate.status).toBe(409);
+  });
+
+  it('returns a wallet detail only from the authenticated scope', async () => {
+    mocks.getWallet.mockResolvedValue({
+      id: walletId,
+      name: 'Principal',
+      baseCurrency: 'USD',
+      createdAt: new Date('2026-12-04T12:00:00.000Z'),
+      holdings: [{ symbol: 'BTC', quantity: 1.25, averageCostUsd: 50000 }],
+    });
+
+    const response = await getWalletDetail(
+      new Request(`http://localhost/api/v1/wallets/${walletId}`),
+      walletContext,
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.getWallet).toHaveBeenCalledWith('user-1', walletId);
+    await expect(response.json()).resolves.toMatchObject({
+      data: { wallet: { holdings: [{ symbol: 'BTC' }] } },
+    });
+  });
+
+  it('updates/removes holdings and hides wallets outside the session scope', async () => {
+    mocks.upsertHolding.mockResolvedValue(true);
+    mocks.removeHolding.mockResolvedValue(false);
+
+    const update = await putHolding(
+      new Request(`http://localhost/api/v1/wallets/${walletId}/holdings/btc`, {
+        method: 'PUT',
+        body: JSON.stringify({ quantity: 2, averageCostUsd: 45000 }),
+      }),
+      holdingContext,
+    );
+    const remove = await deleteHolding(
+      new Request(`http://localhost/api/v1/wallets/${walletId}/holdings/btc`, { method: 'DELETE' }),
+      holdingContext,
+    );
+
+    expect(update.status).toBe(204);
+    expect(mocks.upsertHolding).toHaveBeenCalledWith('user-1', walletId, 'BTC', {
+      quantity: 2,
+      averageCostUsd: 45000,
+    });
+    expect(remove.status).toBe(404);
+    expect(mocks.removeHolding).toHaveBeenCalledWith('user-1', walletId, 'BTC');
   });
 });

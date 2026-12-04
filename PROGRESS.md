@@ -97,8 +97,11 @@ F4 — Camada de API.
 - `GET /api/v1/watchlist`, `PUT /api/v1/watchlist/{symbol}` e `DELETE /api/v1/watchlist/{symbol}` usam exclusivamente a sessão Better Auth. O cliente não informa `userId`; inclusões e remoções são idempotentes e símbolos desconhecidos retornam `404`.
 - A validação Zod de identificador de mercado e o catálogo permitido foram centralizados para manter Server Actions e API sob a mesma regra. O contrato está documentado em `docs/api/v1.md`.
 - Validações em 4 de dezembro de 2026: validators (lint/typecheck/2 testes), web (lint/typecheck/11 arquivos/22 testes/build) passaram. Contra o servidor local, `GET /api/v1/market` retornou `200` com cache declarado e `GET /api/v1/watchlist` sem cookie retornou `401`.
+- Segunda fatia: `GET`/`POST /api/v1/wallets`, `GET /api/v1/wallets/{walletId}` e `PUT`/`DELETE /api/v1/wallets/{walletId}/holdings/{symbol}` expõem somente carteiras e posições de simulação pertencentes à sessão. Carteiras de terceiros, UUIDs inválidos e recursos ausentes retornam o mesmo `404`; nenhuma rota aceita `userId` do cliente ou executa trading.
+- A migration `0005_wallet_holdings_constraints` foi aplicada ao Postgres local em 4 de dezembro de 2026. Ela cria unicidade de nome por titular e de símbolo por carteira, tornando criação e upsert de posição seguros contra repetição concorrente. Os índices foram confirmados por `pg_indexes`.
+- Validações da segunda fatia: validators têm 3 testes; web tem 12 arquivos/27 testes, lint, typecheck e build aprovados. O novo teste de integração real confirma unicidade de nome, upsert de holding, remoção e isolamento entre dois usuários.
 
 ## Pendências honestas — F4
 
-- A versão inicial cobre mercado e watchlist. Carteiras/holdings, alertas, cenários, administração e contratos de paginação ainda não foram expostos.
+- Mercado, watchlist e carteiras/holdings estão expostos. Alertas, cenários, administração e contratos de paginação ainda não foram expostos.
 - A autenticação da API nesta etapa é por cookie de sessão do aplicativo. Tokens pessoais/OAuth para integrações de terceiros não foram introduzidos.

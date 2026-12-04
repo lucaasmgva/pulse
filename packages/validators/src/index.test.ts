@@ -5,7 +5,7 @@
  * @modulo   M6 Formulários e segurança
  */
 import { describe, expect, it } from 'vitest';
-import { marketSymbolSchema, signUpSchema } from './index.js';
+import { createWalletSchema, holdingSchema, marketSymbolSchema, signUpSchema } from './index.js';
 
 describe('signUpSchema', () => {
   it('normalizes the email and rejects a short password', () => {
@@ -22,5 +22,16 @@ describe('marketSymbolSchema', () => {
   it('normalizes symbols and rejects unsafe identifiers', () => {
     expect(marketSymbolSchema.parse(' btc.d ')).toBe('BTC.D');
     expect(marketSymbolSchema.safeParse('../BTC').success).toBe(false);
+  });
+});
+
+describe('portfolio schemas', () => {
+  it('normalizes currency and rejects unsafe financial inputs', () => {
+    expect(createWalletSchema.parse({ name: ' Longo prazo ', baseCurrency: ' usd ' })).toEqual({
+      name: 'Longo prazo',
+      baseCurrency: 'USD',
+    });
+    expect(holdingSchema.safeParse({ quantity: 0, averageCostUsd: 100 }).success).toBe(false);
+    expect(holdingSchema.safeParse({ quantity: 1, averageCostUsd: -1 }).success).toBe(false);
   });
 });

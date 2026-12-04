@@ -183,3 +183,11 @@ Completar as lacunas do F3 original antes da F4, mantendo o uso de REST/CoinGeck
 - A primeira tentativa de typecheck do web falhou porque workspaces consomem o `dist` já publicado de `@pulse/validators`; depois de `pnpm --filter @pulse/validators build`, o tipo novo ficou disponível e typecheck/testes passaram. Isso confirma que alterações no contrato compartilhado exigem build antes de validar consumidores isolados.
 - Foram adicionados cinco testes de handlers: serialização de `Date`, ausência de sessão, isolamento por usuário, normalização e mutações idempotentes, e rejeição de símbolo desconhecido. Resultado: validators 2 testes e web 11 arquivos/22 testes, lint, typecheck e build passaram.
 - Smoke HTTP contra o servidor Next já ativo: mercado retornou `200` com `Cache-Control: public, max-age=30, stale-while-revalidate=30`; watchlist sem sessão retornou `401`.
+
+### Carteiras e holdings em 4 de dezembro de 2026
+
+- O schema inicial possuía tabelas `wallets`/`holdings`, mas não tinha unicidade suficiente para um upsert correto. A migration aditiva `0005_wallet_holdings_constraints` cria `wallets_user_name_unique` e `holdings_wallet_symbol_unique`; ela foi aplicada no Postgres local e os dois índices foram consultados diretamente.
+- Foram adicionados validadores para ID de carteira UUID, criação de carteira e posição simulada (quantidade finita e positiva, custo médio finito e não negativo). Símbolos continuam restritos ao catálogo compartilhado do mercado.
+- O domínio incorpora o titular (`userId`) nas predicates SQL de leitura, detalhe, upsert e remoção, em vez de depender apenas do handler. Isso evita que conhecer um UUID permita ler ou alterar uma carteira de outra conta.
+- A API v1 agora expõe coleção/detalhe de carteiras e PUT/DELETE de holdings. Nome duplicado retorna `409`; corpo JSON inválido ou valores fora do contrato retornam `400`; carteira fora do escopo retorna `404` indistinguível de uma ausente. Não há corretora, custódia nem ordem real.
+- Foram incluídos quatro cenários de handlers e um teste de integração PostgreSQL que cobre unicidade, upsert, remoção e isolamento. Após corrigir apenas a ordenação automática de imports exigida pelo Biome, validators passaram com 3 testes e web passou com 12 arquivos/27 testes, além de lint, typecheck e build.

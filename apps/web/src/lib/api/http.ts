@@ -6,7 +6,12 @@
  */
 import { NextResponse } from 'next/server';
 
-export type ApiErrorCode = 'UNAUTHORIZED' | 'VALIDATION_ERROR' | 'NOT_FOUND' | 'INTERNAL_ERROR';
+export type ApiErrorCode =
+  | 'UNAUTHORIZED'
+  | 'VALIDATION_ERROR'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'INTERNAL_ERROR';
 
 export function apiError(status: number, code: ApiErrorCode, message: string): NextResponse {
   return NextResponse.json(
