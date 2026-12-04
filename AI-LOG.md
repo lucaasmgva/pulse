@@ -1,0 +1,185 @@
+# AI Log — Pulse
+
+## F0 — Fundação
+
+### Pedido
+
+Criar a base verificável do monorepo Pulse em modo mock-first, sem iniciar F1.
+
+### Acertos de primeira
+
+- Diretório de destino vazio identificado antes de criar arquivos.
+- Node v26.14.0 LTS, Git e Docker Compose confirmados no ambiente.
+- PowerShell bloqueou `pnpm.ps1`; o procedimento documentado usa `pnpm.cmd` como alternativa sem mudar a política do sistema.
+
+### Correções e aprendizados
+
+- A consulta coletiva ao registry do pnpm interrompeu após alguns pacotes; versões serão validadas definitivamente por `pnpm install` e pelo lockfile gerado.
+
+### Resultado
+
+- `pnpm lint`: passou.
+- `pnpm typecheck`: passou.
+- `pnpm test`: passou (2 arquivos, 3 testes).
+- `pnpm build`: passou.
+- `docker compose up -d`: bloqueado pelo daemon Docker Desktop indisponível (`dockerDesktopLinuxEngine` não encontrado); não foi possível validar Postgres e Redis.
+- Commit convencional: bloqueado porque o Git não possui identidade de autor configurada; nenhum commit foi criado.
+
+### Correções aplicadas
+
+- O Biome 2.6 mudou `rules.recommended` para `rules.preset`; a configuração foi migrada e formatada.
+- Vitest 5.1.2 removeu a flag `--workspace` e a API `defineWorkspace`. A suíte usa agora uma configuração raiz com `defineConfig`, conferida contra os tipos instalados.
+- A raiz passou a declarar `type: module`, removendo o aviso de configuração ESM do Vite/Vitest.
+
+## F1 — Design system e CSS Lab
+
+### Pedido
+
+Construir tokens, componentes, Storybook e CSS Lab, sem iniciar dados/autenticação.
+
+### Acertos de primeira
+
+- Tokens semânticos usam OKLCH e o gerador de cor-base tem teste determinístico.
+- O CSS Lab é um app Vite sem framework, mantendo as técnicas CSS observáveis diretamente.
+- A auditoria axe foi incorporada ao teste do pacote UI.
+
+### Correções e aprendizados
+
+- Storybook 11 exige `.tsx` para arquivo de preview que contém JSX; `preview.ts` foi renomeado.
+- Vitest 5 não aceita o antigo filtro `--project` na configuração usada; componentes usam configuração local jsdom.
+- `vitest-axe` 0.1 não fornece o matcher Jest legado; o teste verifica diretamente `violations`.
+- Artefatos `storybook-static` precisaram ser ignorados pelo Biome e Git para não lintar bundles minificados.
+
+### Resultado
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build`: passaram.
+- Storybook e CSS Lab construíram com sucesso.
+- Storybook mantém avisos não bloqueantes sobre TypeScript 7/docgen e minificação de diretivas Tailwind v4; ver `PROGRESS.md`.
+
+## F2 — Dados e autenticação
+
+### Pedido
+
+Construir dados e autenticação local/mock com Drizzle, Better Auth, RBAC, i18n base e Next.
+
+### Implementado antes do bloqueio
+
+- Schema Drizzle e migration inicial para usuários, sessões, passkeys, contas, carteira, alertas, IA, flags e cache.
+- Validação Zod compartilhada, RBAC puro e fluxo local mock de credenciais em Server Actions.
+- App Next com rotas públicas/protegidas, proxy Edge-safe e pt-BR/en iniciais.
+
+### Bloqueio e correções
+
+- Docker Desktop continuou sem daemon, bloqueando banco e passkeys reais.
+- O pnpm bloqueou builds nativos de Next/SWC; as aprovações foram declaradas, mas a sessão do terminal não concluiu a reinstalação verificável.
+- O primeiro build revelou que proxy Edge não pode importar o adaptador que usa `node:crypto`; a constante do cookie foi isolada em módulo Edge-safe e `middleware` foi migrado para `proxy` do Next 16.
+
+### Resultado
+
+F2 não foi aceita e F3 não foi iniciada. Consulte `PROGRESS.md` para os comandos de retomada.
+
+### Retomada em 4 de dezembro de 2026
+
+- Docker Desktop foi iniciado; `pulse-postgres-1` e `pulse-redis-1` ficaram saudáveis.
+- A migration Drizzle inicial foi aplicada ao Postgres local. O seed foi corrigido para carregar `../../.env` ao executar pelo pacote `@pulse/db`.
+- Corrigidos: `pgcrypto` na migration para UUIDs, normalização de e-mail antes da validação Zod, resolução TypeScript do Next e imports relativos incompatíveis com Turbopack.
+- `pnpm typecheck` e `pnpm test` passaram. O build isolado de `@pulse/web` compilou, concluiu o typecheck, coletou dados e gerou as páginas estáticas.
+- A F2 continua não aceita: Better Auth real, OAuth e passkeys ainda não foram implementados nem validados. O postinstall de `@swc/core` também relatou uma limitação de permissões do cache nativo do Windows, embora o build do Next tenha funcionado.
+
+### Continuação em 4 de dezembro de 2026
+
+- Adicionados `better-auth` e `@better-auth/drizzle-adapter` ao `@pulse/web` para a próxima etapa de handlers e plugins.
+- Implementado `realAuthAdapter` com Drizzle/Postgres para `MOCK_MODE=false`: bcrypt com custo 12, tabela `accounts` para credenciais, sessões persistidas de sete dias e logout que remove a sessão.
+- Criado teste de integração contra Postgres para cadastro, hash de senha, sessão, login e revogação; passou e removeu os registros de teste ao final.
+- `pnpm lint` e `pnpm typecheck` passaram após a implementação. A F2 permanece parcial: Better Auth ainda não está exposto por handlers HTTP e OAuth/passkeys exigem configuração adicional.
+
+### Preparação Better Auth em 4 de dezembro de 2026
+
+- Adicionada migration não destrutiva com colunas de sessão/conta compatíveis e tabela `verifications`; aplicada no Postgres local.
+- Criados `better-auth.ts`, cliente React e rota `/api/auth/[...all]` usando adapter Drizzle, UUIDs, tabelas plurais, campo adicional `role` e `nextCookies()`.
+- Adicionado `seed:admin` idempotente. Ele criou/promoveu `admin@pulse.local` como `ADMIN` e vinculou credencial bcrypt local.
+- Lint e typecheck passam. A troca das Server Actions para o handler Better Auth será feita após validação HTTP de ponta a ponta para não regressar o fluxo persistido atual.
+- O primeiro build com o handler exposto confirmou a proteção do Better Auth contra segredo padrão. Um segredo local aleatório de 64 caracteres foi configurado no `.env` ignorado pelo Git; o build voltou a compilar e concluir TypeScript.
+
+### Continuação Better Auth em 4 de dezembro de 2026
+
+- Corrigido o schema do adapter Drizzle: com `usePlural: true`, Better Auth exige as chaves `users`, `sessions`, `accounts` e `verifications`. `GET /api/auth/get-session` retornou `200` com `null`, confirmando o handler HTTP sem sessão.
+- Google OAuth foi habilitado de forma condicional e a página de login recebeu o botão correspondente. As variáveis locais necessárias são sincronizadas para `apps/web/.env.local`, pois o app roda em `apps/web`.
+- Criada a migration `0002_auth_audit` e auditoria mínima de cadastro, login bem-sucedido/falhou e logout. Senhas e tokens não são registrados.
+- Validações após a alteração de schema: `pnpm --filter @pulse/db build`, `pnpm --filter @pulse/web typecheck`, `pnpm --filter @pulse/web test` e `pnpm lint` passaram. A validação interativa do Google e passkeys ainda requer navegador/conta/dispositivo.
+
+### Migração integral para Better Auth em 4 de dezembro de 2026
+
+- Server Actions de cadastro/login/logout, dashboard e admin foram migrados para a sessão Better Auth; o cookie próprio `pulse_session` e os adaptadores mock/real de credenciais foram removidos.
+- Better Auth foi configurado para bcrypt com custo 12, preservando compatibilidade com a credencial administrativa já existente.
+- Validado por HTTP: cadastro → cookie/sessão → dashboard → logout com `Origin` CSRF → dashboard redireciona para login.
+
+### Reset, rate limiting e auditoria em 4 de dezembro de 2026
+
+- Adicionado Mailpit ao Docker Compose: SMTP local em `localhost:1025` e caixa de entrada em `http://localhost:8025`.
+- Implementado reset de senha Better Auth com token de uso único, tela de solicitação, tela de nova senha e revogação das sessões ao concluir a troca.
+- Adicionado Redis como rate limiter para cadastro/login/reset; o fluxo fecha quando Redis está indisponível.
+- Auditoria local passou a registrar eventos de cadastro, login bem-sucedido/falhou, logout e reset. Nenhum segredo, senha, token ou link é gravado.
+
+### Passkeys WebAuthn em 4 de dezembro de 2026
+
+- Instalado e configurado o plugin oficial `@better-auth/passkey` com `rpID=localhost`, `rpName=Pulse Local`, origem Better Auth local e verificação obrigatória do usuário.
+- Migration `0003_better_auth_passkeys` aplicada para completar metadados WebAuthn obrigatórios na tabela `passkeys`.
+- Adicionadas a tela protegida `/settings/security`, o cadastro/listagem/remoção de passkeys e o botão de entrada por passkey na página de login.
+- Validado por HTTP que visitantes recebem `401` ao pedir opções de cadastro e que uma sessão autenticada recebe challenge WebAuthn com RP `localhost`; cadastro/uso/remoção físicos ainda dependem de Windows Hello ou outro autenticador real.
+
+## F3 — Mercado ao vivo (continuação)
+
+### Pedido
+
+Completar as lacunas do F3 original antes da F4, mantendo o uso de REST/CoinGecko atual sem introduzir WebSocket de terceiro.
+
+### Acertos de primeira
+
+- `ws@8.23.1`, `zustand@5.1.0` e `tsx@4.23.15` foram consultados no registry antes de serem adicionados.
+- O gateway usa replay fixo de fixtures, portanto inicia sem chaves de Binance/CoinGecko e o teste SSE não depende de rede externa.
+- Redis pub/sub é usado quando disponível, com barramento local como degradação para não bloquear demonstração em modo mock.
+
+### Correções e aprendizados
+
+- O primeiro teste SSE leu o comentário inicial de conexão em vez do evento seguinte; ele passou a consumir o stream até encontrar `market.tick`.
+- A variante Bun precisou ficar fora do typecheck Node, pois o runtime global Bun não existe nos tipos Node instalados. Ela continua executável por Bun; Node é o artefato compilado/testado padrão.
+- Um smoke test que tentou reiniciar o servidor web já existente não teve permissão para encerrar o processo da porta 3000. O gateway foi validado isoladamente por `/health`, stream SSE e teste Vitest.
+
+### Lista escalável, filtros URL e virtualização em 4 de dezembro de 2026
+
+- Consultadas versões antes da instalação: `nuqs@2.10.3` e `@tanstack/react-virtual@3.14.32`.
+- Expandida a fixture mock para 500 ativos determinísticos. Os seis ativos/inidicadores originais preservam sua ordem e séries explícitas; os 494 ativos adicionais são derivados somente da seed da fixture, sem aleatoriedade de runtime.
+- Criado `VirtualMarketList`: busca, tipo e filtro de watchlist sincronizam com `q`, `kind` e `watched` na URL via `nuqs`; TanStack Virtual renderiza apenas o recorte visível.
+- A primeira tentativa usou papéis ARIA de tabela sobre `div`; o Biome corretamente exigiu elementos semânticos/focáveis. O resultado final usa `<ul>/<li>` virtualizado, descrições acessíveis por linha e cabeçalho apenas visual, evitando tanto a violação de lint quanto o layout instável de `<table>` com linhas absolutas.
+- Adicionados sparkline SVG com fallback textual, destaque de watchlist por `:has()` e fallback `[data-watched]`, e testes puros para a combinação determinística dos filtros.
+- Resultado: fixtures 2/2, web lint, typecheck, testes web 14/14 e build web passaram.
+
+### Testes de componente e medição reproduzível em 4 de dezembro de 2026
+
+- Adicionados `msw@3.0.8`, `@testing-library/react@16.3.3` e `jsdom@31.0.1` explicitamente ao app web. A diretiva `@vitest-environment jsdom` evita transformar toda a suíte em teste DOM.
+- O componente `MarketOverview` agora é exercitado contra respostas CoinGecko interceptadas por MSW, falha HTTP 429 com disclosure de fallback e um `EventSource` controlado que verifica conexão, tolerância a JSON inválido, atualização de preço válida e erro de conexão. A lista virtual é mockada nesse teste específico porque filtros/virtualização já têm teste de lógica próprio.
+- Adicionado `autocannon@9.0.0` ao gateway e o script `benchmark`. Ele compara `/health` com 50 conexões durante 10 segundos, isola Redis usando `MARKET_TICK_BUS=local` e escreve o relatório em diretório ignorado pelo Git.
+- A adaptação Windows exigiu invocar o arquivo JS do Autocannon diretamente com Node, em vez de executar `pnpm.cmd` por `spawn`; a abordagem anterior retornou `EINVAL`. O runner também inicia runtimes sem `shell`, eliminando o healthcheck inconsistente e o aviso de segurança de argumentos.
+- Resultado executado em 4 de dezembro de 2026: Node v26.14.0 completou a carga sem erros/timeouts; a última execução registrou 41.090 req/s médios e latência p99 de 3 ms. Bun não estava instalado e foi corretamente marcado como `BUN_NOT_INSTALLED`, sem comparação artificial.
+- Adicionado `@playwright/test@1.65.2` e `measure:market`. O script usa o Chrome local para coletar Event Timing e long tasks ao digitar no filtro do dashboard, mas exige `MARKET_MEASURE_URL` autenticada e falha se o campo não estiver presente. Não foi executado sem uma sessão válida, preservando a honestidade da métrica INP.
+
+### Fechamento mensurado da F3 em 4 de dezembro de 2026
+
+- `tsx` foi adicionado explicitamente ao `@pulse/web`, pois o script de medição não pode depender do binário transitivo/de outro workspace. A primeira execução então confirmou corretamente que Chrome headless não compartilha a sessão do navegador normal.
+- O medidor foi evoluído para carregar o `.env` local, garantir o administrador com `seed:admin` e criar cookie no contexto Playwright através de `POST /api/auth/sign-in/email`, endpoint oficial Better Auth. Isso evita depender do perfil do navegador e evita repetir a Server Action protegida por rate limit.
+- O pacote oficial `Oven-sh.Bun` 1.4.5 foi verificado e instalado por Winget. Como a sessão PowerShell antiga não recebeu o PATH atualizado, o benchmark aceita `BUN_EXECUTABLE_PATH`; o executável oficial foi localizado e usado explicitamente.
+- Benchmark comparativo executado no mesmo host Windows, `GET /health`, 50 conexões, 10 segundos e `MARKET_TICK_BUS=local`: Node v26.14.0 teve 65.392 req/s médios, 0,22 ms médios e p99 de 2 ms; Bun 1.4.5 teve 62.674 req/s médios, 0,24 ms médios e p99 de 2 ms. Ambos tiveram zero erros/timeouts. O resultado vale somente para este endpoint/carga local.
+- Medição autenticada do filtro concluída: Event Timing de entrada máximo de 40 ms, nenhuma long task e 58 ms para a lista refletir a busca única. O relatório separa explicitamente `worstInputInteractionMilliseconds` de `filterUpdateMilliseconds`; não trata a amostra sintética como INP de campo.
+- F3 está concluída. F4 — Camada de API passa a ser a próxima fase autorizada.
+
+## F4 — Camada de API
+
+### Primeira fatia REST em 4 de dezembro de 2026
+
+- Como o repositório não continha escopo detalhado próprio para F4, a primeira entrega foi limitada ao domínio já funcional e verificável: snapshot de mercado público e watchlist privada. Não foram inferidos endpoints de trading ou recomendações financeiras.
+- Criado `/api/v1` para explicitar versionamento desde o início. Sucesso usa `data`/`meta.apiVersion`; erros usam código estável e mensagem, sem detalhes internos. O documento `docs/api/v1.md` registra cache, autenticação e idempotência.
+- `GET /api/v1/market` reutiliza `getMarketSnapshot`, serializa datas para ISO e não expõe provider/configuração. `GET /api/v1/watchlist` e `PUT`/`DELETE /api/v1/watchlist/{symbol}` obtêm o titular pela sessão Better Auth, portanto não aceitam `userId` controlado pelo cliente.
+- A primeira tentativa de typecheck do web falhou porque workspaces consomem o `dist` já publicado de `@pulse/validators`; depois de `pnpm --filter @pulse/validators build`, o tipo novo ficou disponível e typecheck/testes passaram. Isso confirma que alterações no contrato compartilhado exigem build antes de validar consumidores isolados.
+- Foram adicionados cinco testes de handlers: serialização de `Date`, ausência de sessão, isolamento por usuário, normalização e mutações idempotentes, e rejeição de símbolo desconhecido. Resultado: validators 2 testes e web 11 arquivos/22 testes, lint, typecheck e build passaram.
+- Smoke HTTP contra o servidor Next já ativo: mercado retornou `200` com `Cache-Control: public, max-age=30, stale-while-revalidate=30`; watchlist sem sessão retornou `401`.

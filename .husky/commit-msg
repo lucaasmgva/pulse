@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# @arquivo  .husky/commit-msg
+# @resumo   Valida a mensagem de commit antes de gravar o histórico.
+# @porque   Releases automatizados dependem de convenções de mensagem consistentes.
+# @modulo   M1 Fundação
+pnpm exec commitlint --edit "$1"

@@ -1,0 +1,42 @@
+/**
+ * @arquivo  packages/ui/src/styles.css
+ * @resumo   Estilos de componentes Pulse sobre os tokens e camadas do Tailwind v4.
+ * @porque   O CSS de componentes fica em uma camada previsível, permitindo que aplicações o estendam sem especificidade excessiva.
+ * @modulo   M3 CSS moderno
+ */
+@import "tailwindcss";
+@import "@pulse/design-tokens/theme.css";
+
+@layer components {
+  .pulse-price-tile {
+    display: grid;
+    gap: var(--pulse-space-1);
+    padding: var(--pulse-space-4);
+    border: 1px solid var(--pulse-border);
+    border-radius: var(--pulse-radius-lg);
+    background: var(--pulse-surface-raised);
+    box-shadow: var(--pulse-shadow);
+  }
+
+  .pulse-label {
+    color: var(--pulse-muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+  .pulse-price {
+    color: var(--pulse-text);
+    font-family: var(--pulse-font-mono);
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .pulse-change {
+    font-family: var(--pulse-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .pulse-positive {
+    color: var(--pulse-accent);
+  }
+  .pulse-negative {
+    color: var(--pulse-negative);
+  }
+}

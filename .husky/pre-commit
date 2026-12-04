@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# @arquivo  .husky/pre-commit
+# @resumo   Executa validações rápidas apenas nos arquivos preparados para commit.
+# @porque   A barreira local reduz falhas banais sem substituir a validação completa do CI.
+# @modulo   M1 Fundação
+pnpm exec lint-staged

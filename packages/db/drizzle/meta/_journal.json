@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796380000000,
+      "tag": "0000_f2_auth",
+      "breakpoints": false
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796381000000,
+      "tag": "0001_better_auth_core",
+      "breakpoints": false
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796382000000,
+      "tag": "0002_auth_audit",
+      "breakpoints": false
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796406000000,
+      "tag": "0003_better_auth_passkeys",
+      "breakpoints": false
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796407200000,
+      "tag": "0004_watchlist_items",
+      "breakpoints": false
+    }
+  ]
+}

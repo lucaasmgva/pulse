@@ -1,0 +1,59 @@
+/**
+ * @arquivo  packages/design-tokens/src/theme.css
+ * @resumo   Define tokens semânticos do sistema Pulse nos temas claro, escuro e gerado.
+ * @porque   Tokens semânticos desacoplam componentes de pigmentos e viabilizam contrastes auditáveis.
+ * @antes    Valores RGB e hex eram repetidos nas regras de cada componente.
+ * @agora    OKLCH e propriedades lógicas preservam percepção de cor e funcionam em RTL.
+ * @modulo   M3 CSS moderno
+ */
+@layer pulse.tokens {
+  :root {
+    color-scheme: dark;
+    --pulse-accent: oklch(0.78 0.18 155);
+    --pulse-accent-strong: oklch(0.65 0.18 155);
+    --pulse-accent-soft: oklch(0.78 0.18 155 / 18%);
+    --pulse-negative: oklch(0.68 0.2 25);
+    --pulse-surface: oklch(0.17 0.018 260);
+    --pulse-surface-raised: oklch(0.22 0.02 260 / 88%);
+    --pulse-text: oklch(0.96 0.01 260);
+    --pulse-muted: oklch(0.73 0.02 260);
+    --pulse-border: oklch(0.48 0.02 260 / 45%);
+    --pulse-shadow: 0 1.25rem 4rem oklch(0 0 0 / 32%);
+    --pulse-radius-sm: 0.5rem;
+    --pulse-radius-md: 0.875rem;
+    --pulse-radius-lg: 1.25rem;
+    --pulse-space-1: 0.25rem;
+    --pulse-space-2: 0.5rem;
+    --pulse-space-3: 0.75rem;
+    --pulse-space-4: 1rem;
+    --pulse-space-6: 1.5rem;
+    --pulse-space-8: 2rem;
+    --pulse-font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+    --pulse-font-mono: "SFMono-Regular", Consolas, monospace;
+  }
+
+  [data-pulse-theme="light"] {
+    color-scheme: light;
+    --pulse-surface: oklch(0.98 0.006 260);
+    --pulse-surface-raised: oklch(1 0 0 / 88%);
+    --pulse-text: oklch(0.22 0.02 260);
+    --pulse-muted: oklch(0.43 0.02 260);
+    --pulse-border: oklch(0.65 0.02 260 / 55%);
+    --pulse-shadow: 0 1.25rem 4rem oklch(0.23 0.02 260 / 14%);
+  }
+
+  /* light-dark(): substitui duplicação de cores quando o navegador suporta color-scheme. */
+  @supports (color: light-dark(white, black)) {
+    [data-pulse-theme="system"] {
+      color-scheme: light dark;
+      --pulse-surface: light-dark(oklch(0.98 0.006 260), oklch(0.17 0.018 260));
+      --pulse-text: light-dark(oklch(0.22 0.02 260), oklch(0.96 0.01 260));
+    }
+  }
+
+  [data-pulse-theme="custom"] {
+    --pulse-accent: var(--pulse-custom-accent, oklch(0.78 0.18 155));
+    --pulse-accent-strong: var(--pulse-custom-accent-strong, oklch(0.65 0.18 155));
+    --pulse-accent-soft: var(--pulse-custom-accent-soft, oklch(0.78 0.18 155 / 18%));
+  }
+}

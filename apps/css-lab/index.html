@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Pulse CSS Lab</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo">Pular para demonstrações</a>
+    <header class="hero"><p>Pulse / CSS Lab</p><h1>CSS moderno, com fallback e propósito.</h1><p>Laboratório estático: cada cartão mostra a técnica e o padrão que ela substitui.</p></header>
+    <main id="conteudo" class="lab-grid">
+      <section class="demo demo-has"><h2>:has() — watchlist</h2><label><input type="checkbox" /> Seguir BTC</label><p>A borda reage sem JavaScript de classe.</p></section>
+      <section class="demo demo-container"><h2>Container query</h2><div class="quote-card"><b>BTC / USD</b><span>$64,320.40</span></div><p>Substitui media query + JavaScript de resize.</p></section>
+      <section class="demo demo-subgrid"><h2>Subgrid</h2><div class="order-book"><b>Preço</b><b>Quantidade</b><span>$64,310</span><span>0.82</span></div><p>Alinha colunas com a grade pai, não valores copiados.</p></section>
+      <section class="demo demo-color"><h2>color-mix() e cores relativas</h2><div class="swatch"></div><p>Substitui pré-processador para variações simples de cor.</p></section>
+      <section class="demo demo-property"><h2>@property — preço rolante</h2><output aria-live="polite">$<span>64320</span></output><p>Substitui animação opaca de texto sem interpolação tipada.</p></section>
+      <section class="demo demo-starting"><h2>@starting-style</h2><button type="button" popovertarget="status-popover">Abrir status</button><div id="status-popover" popover>Mercado conectado <button type="button" popovertarget="status-popover" popovertargetaction="hide">Fechar</button></div><p>Popover nativo reduz gerenciamento manual de foco.</p></section>
+      <section class="demo demo-scope"><h2>@scope e nesting</h2><div class="scoped"><strong>Contexto isolado</strong><p>O escopo evita nomes globais inventados.</p></div></section>
+      <section class="demo demo-scroll"><h2>Scroll-driven</h2><div class="scroll-track"><i></i></div><p>Substitui listener de scroll para progresso decorativo.</p></section>
+      <section class="demo demo-fields"><h2>field-sizing</h2><label>Alerta <input value="BTC ≥ 70k" aria-label="Regra de alerta" /></label><p>Substitui medição em JavaScript para campos curtos.</p></section>
+      <section class="demo demo-logical"><h2>Propriedades lógicas e RTL</h2><p dir="rtl">سعر البيتكوين <b>$64,320</b></p><p>Substitui left/right por início/fim lógico.</p></section>
+    </main>
+    <footer>Pulse é visualização e simulação. Não é recomendação financeira.</footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

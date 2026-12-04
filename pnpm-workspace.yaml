@@ -1,0 +1,12 @@
+# @arquivo  pnpm-workspace.yaml
+# @resumo   Declara os limites do monorepo gerenciados pelo pnpm.
+# @porque   Apps e pacotes compartilham uma instalação, lockfile e dependências internas explícitas.
+# @modulo   M1 Fundação
+
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": true
+  esbuild: true

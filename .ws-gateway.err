@@ -1,0 +1,49 @@
+$ tsx watch src/server.ts
+node:events:505
+    throw er; // Unhandled 'error' event
+    ^
+
+Error: listen EADDRINUSE: address already in use :::3001
+    at Server.setupListenHandle [as _listen2] (node:net:2391:16)
+    at listenInCluster (node:net:2500:12)
+    at Server.listen (node:net:2625:7)
+    at <anonymous> (C:\Users\lucas\Documents\pulse\apps\ws-gateway\src\gateway.ts:65:47)
+    at new Promise (<anonymous>)
+    at startMarketGateway (C:\Users\lucas\Documents\pulse\apps\ws-gateway\src\gateway.ts:65:9)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async <anonymous> (C:\Users\lucas\Documents\pulse\apps\ws-gateway\src\server.ts:16:17)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:2479:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 3001
+}
+
+Node.js v26.14.0
+node:events:505
+    throw er; // Unhandled 'error' event
+    ^
+
+Error: listen EADDRINUSE: address already in use :::3001
+    at Server.setupListenHandle [as _listen2] (node:net:2391:16)
+    at listenInCluster (node:net:2500:12)
+    at Server.listen (node:net:2625:7)
+    at <anonymous> (C:\Users\lucas\Documents\pulse\apps\ws-gateway\src\gateway.ts:65:47)
+    at new Promise (<anonymous>)
+    at startMarketGateway (C:\Users\lucas\Documents\pulse\apps\ws-gateway\src\gateway.ts:65:9)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async <anonymous> (C:\Users\lucas\Documents\pulse\apps\ws-gateway\src\server.ts:17:17)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:2479:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 3001
+}
+
+Node.js v26.14.0

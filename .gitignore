@@ -1,0 +1,19 @@
+# @arquivo  .gitignore
+# @resumo   Impede que artefatos locais, segredos e saídas de build entrem no repositório.
+# @porque   Um clone reproduzível não deve carregar estado de máquina nem credenciais.
+# @modulo   M1 Fundação
+
+node_modules/
+.turbo/
+dist/
+storybook-static/
+coverage/
+.next/
+.env
+.env.local
+!.env.example
+playwright-report/
+test-results/
+*.tsbuildinfo
+apps/ws-gateway/benchmarks/results/
+apps/web/measurements/results/

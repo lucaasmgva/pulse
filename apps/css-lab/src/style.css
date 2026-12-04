@@ -1,0 +1,220 @@
+/**
+ * @arquivo  apps/css-lab/src/style.css
+ * @resumo   Demonstra técnicas CSS modernas isoladas e acessíveis no CSS Lab.
+ * @porque   Cada técnica inclui fallback ou melhoria progressiva, evitando tratar suporte recente como universal.
+ * @modulo   M3 CSS moderno
+ */
+@layer reset, base, components, utilities;
+
+@layer reset {
+  * {
+    box-sizing: border-box;
+  }
+  body,
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  button,
+  input {
+    font: inherit;
+  }
+}
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-family: Inter, ui-sans-serif, system-ui;
+    background: oklch(0.16 0.018 260);
+    color: oklch(0.96 0.01 260);
+  }
+  body {
+    min-inline-size: 20rem;
+    padding: clamp(1rem, 4vw, 4rem);
+  }
+  h1 {
+    font-size: clamp(2.25rem, 8vw, 5.5rem);
+    max-inline-size: 11ch;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 1rem;
+  }
+  p {
+    color: oklch(0.76 0.02 260);
+    line-height: 1.5;
+  }
+  button,
+  input {
+    border-radius: 0.5rem;
+    padding: 0.55rem 0.75rem;
+  }
+}
+@layer components {
+  .skip-link {
+    position: absolute;
+    inset-inline-start: 1rem;
+    inset-block-start: -4rem;
+  }
+  .skip-link:focus {
+    inset-block-start: 1rem;
+  }
+  .hero {
+    display: grid;
+    gap: 1rem;
+    max-inline-size: 70rem;
+    margin-inline: auto;
+    margin-block-end: 2rem;
+  }
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1rem;
+    max-inline-size: 70rem;
+    margin-inline: auto;
+  }
+  .demo {
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+    min-block-size: 13rem;
+    padding: 1.25rem;
+    border: 1px solid oklch(0.5 0.02 260 / 45%);
+    border-radius: 1rem;
+    background: oklch(0.22 0.02 260 / 88%);
+  }
+  /* :has(): substitui callback JS só para refletir estado descendente. */ .demo-has:has(
+    input:checked
+  ) {
+    border-color: oklch(0.78 0.18 155);
+    box-shadow: 0 0 0 0.2rem oklch(0.78 0.18 155 / 20%);
+  }
+  /* container query: substitui media query + JS de resize. */ .demo-container {
+    container-type: inline-size;
+  }
+  .quote-card {
+    display: flex;
+    gap: 0.5rem;
+    flex-direction: column;
+    font-variant-numeric: tabular-nums;
+  }
+  @container (min-width: 20rem) {
+    .quote-card {
+      flex-direction: row;
+      justify-content: space-between;
+    }
+  }
+  /* subgrid: substitui repetição manual de templates em linhas filhas. */ .order-book {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: span 2;
+  }
+  .demo-subgrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .demo-subgrid > :not(.order-book) {
+    grid-column: 1 / -1;
+  }
+  /* color-mix/relative color: substitui Sass para tons calculados em runtime. */ .swatch {
+    min-block-size: 4rem;
+    border-radius: 0.75rem;
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklch, oklch(0.78 0.18 155), transparent 20%),
+      oklch(from oklch(0.78 0.18 155) calc(l - 0.18) c h)
+    );
+  }
+  /* @property: substitui valor textual não interpolável por propriedade com sintaxe explícita. */ @property --pulse-price {
+    syntax: "<integer>";
+    inherits: false;
+    initial-value: 64000;
+  }
+  .demo-property output {
+    --pulse-price: 64000;
+    font: 700 2rem / 1 ui-monospace;
+    font-variant-numeric: tabular-nums;
+    animation: tick 2s ease-in-out infinite alternate;
+  }
+  @keyframes tick {
+    to {
+      --pulse-price: 64320;
+    }
+  }
+  /* @starting-style: substitui classe de entrada criada pelo JavaScript. */ [popover] {
+    margin: auto;
+    padding: 1rem;
+    color: inherit;
+    border: 1px solid oklch(0.78 0.18 155);
+    border-radius: 0.75rem;
+    background: oklch(0.2 0.02 260);
+    transition:
+      opacity 0.2s,
+      translate 0.2s,
+      display 0.2s allow-discrete,
+      overlay 0.2s allow-discrete;
+  }
+  [popover]:popover-open {
+    opacity: 1;
+    translate: 0;
+    @starting-style {
+      opacity: 0;
+      translate: 0 1rem;
+    }
+  }
+  /* @scope + nesting: substitui prefixos BEM longos para isolamento local. */ @scope (.scoped) {
+    :scope {
+      padding: 0.75rem;
+      border-inline-start: 0.25rem solid oklch(0.78 0.18 155);
+    }
+    & p {
+      margin-block-start: 0.5rem;
+    }
+  }
+  /* scroll timeline: substitui listener JS de scroll para efeito puramente decorativo. */ .scroll-track {
+    block-size: 0.5rem;
+    background: oklch(0.35 0.02 260);
+    overflow: clip;
+  }
+  .scroll-track i {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    background: oklch(0.78 0.18 155);
+    transform-origin: left;
+    animation: grow linear;
+    animation-timeline: scroll();
+  }
+  @keyframes grow {
+    from {
+      scale: 0 1;
+    }
+    to {
+      scale: 1 1;
+    }
+  }
+  /* field-sizing: substitui medição JS de conteúdo no input. */ .demo-fields input {
+    field-sizing: content;
+    max-inline-size: 100%;
+  }
+  /* propriedades lógicas: substituem left/right e funcionam com RTL. */ .demo-logical
+    p[dir="rtl"] {
+    padding-inline-start: 1rem;
+    border-inline-start: 0.25rem solid oklch(0.78 0.18 155);
+  }
+  footer {
+    max-inline-size: 70rem;
+    margin: 2rem auto 0;
+    color: oklch(0.76 0.02 260);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Fallback explícito: substitui !important global, que costuma quebrar a cascata. */
+  .demo-property output,
+  .scroll-track i {
+    animation: none;
+  }
+  [popover] {
+    transition: none;
+  }
+}
