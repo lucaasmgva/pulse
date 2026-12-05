@@ -5,7 +5,7 @@
  * @modulo   M8 Camada de API
  */
 import { createDatabaseConnection, holdings, wallets } from '@pulse/db';
-import type { CreateWalletInput, HoldingInput } from '@pulse/validators';
+import type { CreateWalletInput, HoldingInput, UpdateWalletInput } from '@pulse/validators';
 import { and, asc, eq, gt, or } from 'drizzle-orm';
 
 const localDatabaseUrl = 'postgresql://pulse:pulse_local_only@localhost:5432/pulse';
@@ -117,6 +117,42 @@ export async function createWallet(
         createdAt: wallets.createdAt,
       });
     return wallet ?? null;
+  } finally {
+    await close();
+  }
+}
+
+export async function updateWallet(
+  userId: string,
+  walletId: string,
+  input: UpdateWalletInput,
+): Promise<WalletRecord | null> {
+  const { close, db } = openDatabase();
+  try {
+    const [wallet] = await db
+      .update(wallets)
+      .set({ name: input.name, baseCurrency: input.baseCurrency })
+      .where(and(eq(wallets.id, walletId), eq(wallets.userId, userId)))
+      .returning({
+        id: wallets.id,
+        name: wallets.name,
+        baseCurrency: wallets.baseCurrency,
+        createdAt: wallets.createdAt,
+      });
+    return wallet ?? null;
+  } finally {
+    await close();
+  }
+}
+
+export async function removeWallet(userId: string, walletId: string): Promise<boolean> {
+  const { close, db } = openDatabase();
+  try {
+    const removed = await db
+      .delete(wallets)
+      .where(and(eq(wallets.id, walletId), eq(wallets.userId, userId)))
+      .returning({ id: wallets.id });
+    return removed.length === 1;
   } finally {
     await close();
   }

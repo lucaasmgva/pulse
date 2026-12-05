@@ -132,3 +132,30 @@ F4 — Camada de API.
 ## Próxima fase autorizável
 
 F6 — Carteira e alertas, somente após aceite da F5.
+
+## F6 — Carteira e alertas
+
+- **Status:** concluída e validada localmente em 4 de dezembro de 2026.
+- As rotas protegidas `/portfolio`, `/portfolio/[walletId]` e `/alerts` usam sessão Better Auth no RSC e também estão cobertas pelo proxy do Next.
+- Carteiras e posições possuem criação, edição e remoção. React Hook Form + Zod validam criação de carteira e upsert de posição; TanStack Query mantém dados remotos e aplica snapshots com rollback em erro nas mutations otimistas.
+- Métricas puras calculam valor, custo, lucro/prejuízo absoluto e percentual e alocação. A visualização usa Recharts Treemap e a tabela de posições combina TanStack Table 9 com TanStack Virtual.
+- A otimização didática de peso igual calcula deltas de rebalanceamento sem executar ordens e é apresentada explicitamente como não recomendação financeira.
+- Alertas permitem criar, editar símbolo/condição/limite/status e remover. A tela usa `useActionState` para persistência por Server Action e `useOptimistic` para projeção/rollback; Jotai mantém somente o filtro local de alertas ativos.
+- O evaluator persiste o último preço avaliado e dispara somente em cruzamentos `ABOVE`/`BELOW`. Cada disparo cria `alert_events` e duas entradas idempotentes na `notification_outbox` (`PUSH` e `EMAIL`).
+- Push local usa Service Worker e permissão explícita do navegador. O provider mock é persistido em `push_subscriptions`; nenhuma credencial externa é necessária. FCM real não foi instalado porque o requisito aceita mock e adicionar o SDK sem uso aumentaria a superfície de supply chain.
+- E-mail transacional é entregue por SMTP ao Mailpit. O despachante persiste `DELIVERED`/`FAILED`, número de tentativas, erro e horário; a API do Mailpit confirmou três mensagens reais de alerta durante a integração.
+- A migration `0010_portfolio_alert_delivery` adiciona estado de avaliação, subscriptions e outbox. Ownership permanece nas predicates SQL e o tick tRPC/Server Action só avalia alertas do usuário autenticado.
+- Testes adicionados cobrem métricas, rebalanceamento, cruzamentos, projeção otimista sem mutar o snapshot de rollback, ownership, CRUD, evento, outbox e entrega SMTP. A suíte web passou com 20 arquivos/31 testes.
+- O smoke Chrome/Playwright `pnpm --filter @pulse/web smoke:f6` criou/editou/removeu carteira e posição, criou/editou/disparou/removeu alerta, verificou evento e duas entregas, e removeu sua conta temporária no `finally`.
+- Validações da fase: `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build` passaram em 12/12 pacotes; a suíte web terminou com 20 arquivos/31 testes. O smoke F6 também passou e o build lista `/portfolio`, `/portfolio/[walletId]` e `/alerts` como rotas dinâmicas protegidas.
+
+## Pendências honestas — F6
+
+- O disparo de aceite é manual por tick mock e determinístico. Um scheduler/worker contínuo, concorrência distribuída, retries com backoff e dead-letter queue são requisitos de produção futuros, não foram simulados como já existentes.
+- O push real FCM permanece opcional por ambiente; o fluxo local validado usa Service Worker + provider mock persistido. A F16 ampliará PWA/cache offline/fila de ações.
+- A tabela usa a camada oficial `@tanstack/react-table/legacy` da versão 9 para preservar tipagem estável durante a migração da API v8; uma futura limpeza pode adotar integralmente `tableFeatures()` quando a API v9 estabilizar no projeto.
+- Histórico de mercado global desde 2020 continua inexistente e será necessário para a F7; a F6 usa somente o snapshot determinístico vigente.
+
+## Próxima fase autorizável
+
+F7 — Motor da Máquina do Tempo, somente após aceite da F6.

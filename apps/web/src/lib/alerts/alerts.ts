@@ -4,9 +4,23 @@
  * @porque   Escopo e cursor precisam integrar a consulta SQL para evitar vazamento e páginas instáveis.
  * @modulo   M8 Camada de API
  */
-import { alerts, createDatabaseConnection } from '@pulse/db';
-import type { AlertCondition, CreateAlertInput } from '@pulse/validators';
+import {
+  alertEvents,
+  alerts,
+  createDatabaseConnection,
+  notificationOutbox,
+  pushSubscriptions,
+  users,
+} from '@pulse/db';
+import type {
+  AlertCondition,
+  CreateAlertInput,
+  PushSubscriptionInput,
+  UpdateAlertInput,
+} from '@pulse/validators';
 import { and, desc, eq, lt, or } from 'drizzle-orm';
+import { sendPriceAlertEmail } from '../auth/mail';
+import { crossedThreshold } from './crossing';
 
 const localDatabaseUrl = 'postgresql://pulse:pulse_local_only@localhost:5432/pulse';
 
@@ -20,6 +34,8 @@ export interface AlertRecord {
   readonly condition: AlertCondition;
   readonly threshold: number;
   readonly active: boolean;
+  readonly previousPrice: number | null;
+  readonly lastEvaluatedAt: Date | null;
   readonly createdAt: Date;
 }
 
@@ -65,6 +81,8 @@ const selection = {
   condition: alerts.condition,
   threshold: alerts.threshold,
   active: alerts.active,
+  previousPrice: alerts.previousPrice,
+  lastEvaluatedAt: alerts.lastEvaluatedAt,
   createdAt: alerts.createdAt,
 };
 
@@ -120,19 +138,212 @@ export async function createAlert(userId: string, input: CreateAlertInput): Prom
   }
 }
 
-export async function updateAlertActive(
+export async function updateAlert(
   userId: string,
   alertId: string,
-  active: boolean,
+  input: UpdateAlertInput,
 ): Promise<boolean> {
   const { close, db } = openDatabase();
   try {
     const updated = await db
       .update(alerts)
-      .set({ active })
+      .set({ ...input, previousPrice: null, lastEvaluatedAt: null })
       .where(and(eq(alerts.id, alertId), eq(alerts.userId, userId)))
       .returning({ id: alerts.id });
     return updated.length === 1;
+  } finally {
+    await close();
+  }
+}
+
+export async function savePushSubscription(userId: string, input: PushSubscriptionInput) {
+  const { close, db } = openDatabase();
+  try {
+    const [subscription] = await db
+      .insert(pushSubscriptions)
+      .values({ userId, ...input })
+      .onConflictDoUpdate({
+        target: [pushSubscriptions.userId, pushSubscriptions.endpoint],
+        set: { provider: input.provider },
+      })
+      .returning({
+        id: pushSubscriptions.id,
+        endpoint: pushSubscriptions.endpoint,
+        provider: pushSubscriptions.provider,
+      });
+    return subscription;
+  } finally {
+    await close();
+  }
+}
+
+export async function listAlertEvents(userId: string) {
+  const { close, db } = openDatabase();
+  try {
+    return await db
+      .select({
+        id: alertEvents.id,
+        alertId: alertEvents.alertId,
+        price: alertEvents.price,
+        triggeredAt: alertEvents.triggeredAt,
+      })
+      .from(alertEvents)
+      .innerJoin(alerts, and(eq(alerts.id, alertEvents.alertId), eq(alerts.userId, userId)))
+      .orderBy(desc(alertEvents.triggeredAt))
+      .limit(100);
+  } finally {
+    await close();
+  }
+}
+
+export async function listNotificationOutbox(userId: string) {
+  const { close, db } = openDatabase();
+  try {
+    return await db
+      .select({
+        id: notificationOutbox.id,
+        channel: notificationOutbox.channel,
+        status: notificationOutbox.status,
+        payload: notificationOutbox.payload,
+        attempts: notificationOutbox.attempts,
+        createdAt: notificationOutbox.createdAt,
+        deliveredAt: notificationOutbox.deliveredAt,
+      })
+      .from(notificationOutbox)
+      .where(eq(notificationOutbox.userId, userId))
+      .orderBy(desc(notificationOutbox.createdAt))
+      .limit(100);
+  } finally {
+    await close();
+  }
+}
+
+interface AlertNotificationPayload {
+  readonly symbol: string;
+  readonly condition: string;
+  readonly threshold: number;
+  readonly priceUsd: number;
+}
+
+function notificationPayload(value: unknown): AlertNotificationPayload | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.symbol === 'string' &&
+    typeof candidate.condition === 'string' &&
+    typeof candidate.threshold === 'number' &&
+    typeof candidate.priceUsd === 'number'
+    ? {
+        symbol: candidate.symbol,
+        condition: candidate.condition,
+        threshold: candidate.threshold,
+        priceUsd: candidate.priceUsd,
+      }
+    : null;
+}
+
+export async function dispatchNotificationOutbox(
+  userId: string,
+): Promise<{ delivered: number; failed: number }> {
+  const { close, db } = openDatabase();
+  try {
+    const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId));
+    if (!user) return { delivered: 0, failed: 0 };
+    const pending = await db
+      .select({
+        id: notificationOutbox.id,
+        channel: notificationOutbox.channel,
+        payload: notificationOutbox.payload,
+        attempts: notificationOutbox.attempts,
+      })
+      .from(notificationOutbox)
+      .where(and(eq(notificationOutbox.userId, userId), eq(notificationOutbox.status, 'PENDING')))
+      .orderBy(notificationOutbox.createdAt)
+      .limit(100);
+    let delivered = 0;
+    let failed = 0;
+    for (const item of pending) {
+      try {
+        const payload = notificationPayload(item.payload);
+        if (!payload) throw new Error('PAYLOAD_INVALID');
+        if (item.channel === 'EMAIL') await sendPriceAlertEmail({ email: user.email, ...payload });
+        await db
+          .update(notificationOutbox)
+          .set({
+            status: 'DELIVERED',
+            attempts: item.attempts + 1,
+            lastError: null,
+            deliveredAt: new Date(),
+          })
+          .where(and(eq(notificationOutbox.id, item.id), eq(notificationOutbox.userId, userId)));
+        delivered += 1;
+      } catch (error) {
+        await db
+          .update(notificationOutbox)
+          .set({
+            status: 'FAILED',
+            attempts: item.attempts + 1,
+            lastError: error instanceof Error ? error.message.slice(0, 500) : 'UNKNOWN_ERROR',
+          })
+          .where(and(eq(notificationOutbox.id, item.id), eq(notificationOutbox.userId, userId)));
+        failed += 1;
+      }
+    }
+    return { delivered, failed };
+  } finally {
+    await close();
+  }
+}
+
+export async function evaluateAlertTick(
+  userId: string,
+  symbol: string,
+  priceUsd: number,
+  observedAt = new Date(),
+): Promise<{ evaluated: number; triggered: number }> {
+  const { close, db } = openDatabase();
+  try {
+    return await db.transaction(async (transaction) => {
+      const candidates = await transaction
+        .select({
+          id: alerts.id,
+          userId: alerts.userId,
+          condition: alerts.condition,
+          threshold: alerts.threshold,
+          previousPrice: alerts.previousPrice,
+        })
+        .from(alerts)
+        .where(and(eq(alerts.userId, userId), eq(alerts.symbol, symbol), eq(alerts.active, true)));
+      let triggered = 0;
+      for (const alert of candidates) {
+        const condition = alert.condition as AlertCondition;
+        if (crossedThreshold(condition, alert.threshold, alert.previousPrice, priceUsd)) {
+          const [event] = await transaction
+            .insert(alertEvents)
+            .values({ alertId: alert.id, price: priceUsd, triggeredAt: observedAt })
+            .returning({ id: alertEvents.id });
+          if (event) {
+            const payload = {
+              alertId: alert.id,
+              symbol,
+              condition,
+              threshold: alert.threshold,
+              priceUsd,
+              observedAt: observedAt.toISOString(),
+            };
+            await transaction.insert(notificationOutbox).values([
+              { userId: alert.userId, alertEventId: event.id, channel: 'PUSH', payload },
+              { userId: alert.userId, alertEventId: event.id, channel: 'EMAIL', payload },
+            ]);
+            triggered += 1;
+          }
+        }
+        await transaction
+          .update(alerts)
+          .set({ previousPrice: priceUsd, lastEvaluatedAt: observedAt })
+          .where(eq(alerts.id, alert.id));
+      }
+      return { evaluated: candidates.length, triggered };
+    });
   } finally {
     await close();
   }

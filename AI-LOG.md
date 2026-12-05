@@ -1,5 +1,19 @@
 # AI Log — Pulse
 
+## F6 — Carteira e alertas — 4 de dezembro de 2026
+
+- O pedido foi implementar somente a F6: carteira/alocação/P&L, treemap, TanStack Table + Virtual, RHF/Zod, alertas com `useActionState` + `useOptimistic`, push mock/real e e-mail com outbox, incluindo rollback verificável.
+- A base F4 foi reutilizada: tabelas, ownership, cursores e tRPC já existiam. A implementação completou CRUD, métricas, UI protegida, evaluator e entrega sem criar uma API paralela.
+- A instalação inicial de `firebase-admin` revelou dois riscos: scripts transitivos bloqueados pelo pnpm e resolução distinta do peer opcional de Drizzle. Como o prompt aceita push mock, o SDK sem uso foi removido. `@opentelemetry/api` foi mantido explicitamente em `@pulse/db` porque já existe no grafo Better Auth e unifica a identidade física dos tipos Drizzle.
+- TanStack Table instalada era 9.3.1, cuja API principal mudou. A tabela usa a camada oficial `legacy` exportada pela própria v9, junto de `helper.columns()` para preservar tipos de accessors; isso evita inventar APIs e mantém Table + Virtual funcionais.
+- O primeiro typecheck da UI expôs corretamente a diferença entre input/output de schemas Zod com `coerce`/`default`. Formulários passaram a usar schemas locais de input obrigatório e `valueAsNumber`, mantendo os contratos de servidor compartilhados.
+- A primeira integração de alertas encontrou uma conexão fechada: duas funções retornavam o query builder sem `await` e o `finally` encerrava o pool. O `await` explícito corrigiu a execução antes do fechamento.
+- O evaluator guarda `previousPrice` e só dispara ao mudar para o lado configurado do threshold. Evento e outbox são criados na mesma transação; o tick é escopado ao titular autenticado.
+- Carteiras/posições usam snapshots do TanStack Query em `onMutate` e restauração em `onError`. Alertas usam reducer puro com `useOptimistic`; a resposta do `useActionState` substitui a projeção, produzindo rollback em erro.
+- O primeiro smoke de navegador chegou até a edição de alerta e revelou dois rótulos “Ativo” no mesmo card. O campo de símbolo foi renomeado para “Símbolo”, melhorando a acessibilidade. O smoke foi isolado em conta temporária removida por cascade no `finally` e a segunda execução passou integralmente.
+- Push mock exige opt-in de Notification e registra `/sw.js`; e-mail usa o mesmo transporte SMTP do reset de senha e chega ao Mailpit. O despachante persiste status, tentativas, erro e horário de entrega.
+- Resultado da fase: `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build` passaram em 12/12 pacotes; web terminou com 20 arquivos/31 testes; tRPC com 3 testes; o smoke Chrome comprovou CRUD de carteira/posição, edição/disparo de alerta e duas entregas da outbox.
+
 ## F5 — Detalhe da moeda — 4 de dezembro de 2026
 
 - A rota direta foi mantida pública para que ISR seja efetivo; autenticação ficou apenas no contexto de origem do dashboard. O conteúdo é compartilhado entre `/coins/[symbol]` e o slot `dashboard/@modal/(..)coins/[symbol]`, evitando duas implementações visuais.

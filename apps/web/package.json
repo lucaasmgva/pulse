@@ -10,12 +10,14 @@
     "test": "vitest run --config vitest.config.ts",
     "build": "next build",
     "measure:market": "tsx --env-file=../../.env scripts/measure-market-interactions.ts",
-    "smoke:coin": "tsx --env-file=../../.env scripts/smoke-coin-detail.ts"
+    "smoke:coin": "tsx --env-file=../../.env scripts/smoke-coin-detail.ts",
+    "smoke:f6": "tsx --env-file=../../.env scripts/smoke-portfolio-alerts.ts"
   },
   "dependencies": {
     "@apollo/client": "4.3.9",
     "@better-auth/drizzle-adapter": "^1.7.29",
     "@better-auth/passkey": "1.7.29",
+    "@hookform/resolvers": "7.0.12",
     "@pulse/api-gql-client": "workspace:*",
     "@pulse/api-trpc": "workspace:*",
     "@pulse/config": "workspace:*",
@@ -24,6 +26,8 @@
     "@pulse/fixtures": "workspace:*",
     "@pulse/ui": "workspace:*",
     "@pulse/validators": "workspace:*",
+    "@tanstack/react-query": "5.108.5",
+    "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.14.32",
     "@trpc/client": "11.36.3",
     "@trpc/server": "11.36.3",
@@ -39,6 +43,8 @@
     "nuqs": "2.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hook-form": "7.92.0",
+    "recharts": "3.11.3",
     "redis": "6.4.0",
     "urql": "5.0.4",
     "zod": "^4.3.6",

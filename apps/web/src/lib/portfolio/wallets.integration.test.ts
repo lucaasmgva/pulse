@@ -14,6 +14,8 @@ import {
   getWallet,
   listWallets,
   removeHolding,
+  removeWallet,
+  updateWallet,
   upsertHolding,
 } from './wallets';
 
@@ -92,6 +94,14 @@ integration('wallet persistence', () => {
       expect(await removeHolding(second.id, walletId, 'BTC')).toBe(false);
       expect(await removeHolding(first.id, walletId, 'BTC')).toBe(true);
       await expect(getWallet(first.id, walletId)).resolves.toMatchObject({ holdings: [] });
+      await expect(
+        updateWallet(second.id, walletId, { name: 'Inválida', baseCurrency: 'USD' }),
+      ).resolves.toBeNull();
+      await expect(
+        updateWallet(first.id, walletId, { name: 'Principal editada', baseCurrency: 'USD' }),
+      ).resolves.toMatchObject({ name: 'Principal editada' });
+      expect(await removeWallet(second.id, reserveId)).toBe(false);
+      expect(await removeWallet(first.id, reserveId)).toBe(true);
     } finally {
       await close();
     }

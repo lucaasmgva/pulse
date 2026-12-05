@@ -57,6 +57,8 @@ export const createWalletSchema = z.object({
     .default('USD'),
 });
 export type CreateWalletInput = z.infer<typeof createWalletSchema>;
+export const updateWalletSchema = createWalletSchema;
+export type UpdateWalletInput = z.infer<typeof updateWalletSchema>;
 
 export const ownedCollectionListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -70,6 +72,11 @@ export const holdingSchema = z.object({
   averageCostUsd: z.number().finite().min(0, 'O custo médio não pode ser negativo.'),
 });
 export type HoldingInput = z.infer<typeof holdingSchema>;
+export const holdingMutationSchema = z.object({
+  walletId: walletIdSchema,
+  symbol: marketSymbolSchema,
+  holding: holdingSchema,
+});
 
 export const alertIdSchema = z.uuid('Identificador de alerta inválido.');
 export const alertConditionSchema = z.enum(['ABOVE', 'BELOW']);
@@ -82,8 +89,20 @@ export const createAlertSchema = z.object({
 });
 export type CreateAlertInput = z.infer<typeof createAlertSchema>;
 
-export const updateAlertSchema = z.object({ active: z.boolean() });
+export const updateAlertSchema = createAlertSchema.extend({ active: z.boolean() });
 export type UpdateAlertInput = z.infer<typeof updateAlertSchema>;
+
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.string().trim().min(1).max(4096),
+  provider: z.enum(['MOCK', 'FCM']).default('MOCK'),
+});
+export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
+
+export const alertTickSchema = z.object({
+  symbol: marketSymbolSchema,
+  priceUsd: z.number().finite().nonnegative(),
+  observedAt: z.coerce.date().optional(),
+});
 
 export const alertListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),

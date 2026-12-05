@@ -208,6 +208,8 @@ export const alerts = pgTable(
     condition: varchar('condition', { length: 20 }).notNull(),
     threshold: real('threshold').notNull(),
     active: boolean('active').default(true).notNull(),
+    previousPrice: real('previous_price'),
+    lastEvaluatedAt: timestamp('last_evaluated_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -222,6 +224,45 @@ export const alertEvents = pgTable('alert_events', {
   price: real('price').notNull(),
   triggeredAt: timestamp('triggered_at', { withTimezone: true }).defaultNow().notNull(),
 });
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    provider: varchar('provider', { length: 20 }).default('MOCK').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('push_subscriptions_user_endpoint_unique').on(table.userId, table.endpoint),
+  ],
+);
+export const notificationOutbox = pgTable(
+  'notification_outbox',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    alertEventId: uuid('alert_event_id')
+      .notNull()
+      .references(() => alertEvents.id, { onDelete: 'cascade' }),
+    channel: varchar('channel', { length: 20 }).notNull(),
+    status: varchar('status', { length: 20 }).default('PENDING').notNull(),
+    payload: jsonb('payload').notNull(),
+    attempts: integer('attempts').default(0).notNull(),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('notification_outbox_event_channel_unique').on(table.alertEventId, table.channel),
+    index('notification_outbox_user_created_index').on(table.userId, table.createdAt.desc()),
+    index('notification_outbox_status_created_index').on(table.status, table.createdAt),
+  ],
+);
 export const aiRuns = pgTable('ai_runs', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),

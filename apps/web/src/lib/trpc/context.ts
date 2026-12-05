@@ -11,9 +11,13 @@ import { decodeAdminCursor, listAdminAuditLogs, listAdminUsers } from '../admin/
 import {
   createAlert,
   decodeAlertCursor,
+  evaluateAlertTick,
+  listAlertEvents,
   listAlerts,
+  listNotificationOutbox,
   removeAlert,
-  updateAlertActive,
+  savePushSubscription,
+  updateAlert,
 } from '../alerts/alerts';
 import { getPulseSession } from '../auth/session';
 import {
@@ -22,6 +26,8 @@ import {
   getWallet,
   listWallets,
   removeHolding,
+  removeWallet,
+  updateWallet,
   upsertHolding,
 } from '../portfolio/wallets';
 
@@ -41,6 +47,8 @@ export const trpcServices: TrpcServices = {
   },
   createWallet,
   getWallet,
+  updateWallet,
+  removeWallet,
   upsertHolding,
   removeHolding,
   listAlerts: (userId, input) => {
@@ -48,8 +56,12 @@ export const trpcServices: TrpcServices = {
     return listAlerts(userId, cursor ? { limit: input.limit, cursor } : { limit: input.limit });
   },
   createAlert,
-  updateAlert: updateAlertActive,
+  updateAlert,
   removeAlert,
+  listAlertEvents,
+  listNotificationOutbox,
+  savePushSubscription,
+  evaluateAlertTick,
   listAdminUsers: (input) => {
     const options = {
       limit: input.limit,

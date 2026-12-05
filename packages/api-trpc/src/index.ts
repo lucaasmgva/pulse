@@ -5,12 +5,15 @@ import {
   adminUserListQuerySchema,
   alertIdSchema,
   alertListQuerySchema,
+  alertTickSchema,
   createAlertSchema,
   createWalletSchema,
   holdingSchema,
   marketSymbolSchema,
+  pushSubscriptionSchema,
   type Role,
   updateAlertSchema,
+  updateWalletSchema,
   walletIdSchema,
   walletListQuerySchema,
 } from '@pulse/validators';
@@ -33,6 +36,12 @@ export interface TrpcServices {
     input: { name: string; baseCurrency: string },
   ) => Promise<unknown | null>;
   readonly getWallet: (userId: string, walletId: string) => Promise<unknown | null>;
+  readonly updateWallet: (
+    userId: string,
+    walletId: string,
+    input: { name: string; baseCurrency: string },
+  ) => Promise<unknown | null>;
+  readonly removeWallet: (userId: string, walletId: string) => Promise<boolean>;
   readonly upsertHolding: (
     userId: string,
     walletId: string,
@@ -48,8 +57,24 @@ export interface TrpcServices {
     userId: string,
     input: { symbol: string; condition: 'ABOVE' | 'BELOW'; threshold: number },
   ) => Promise<unknown>;
-  readonly updateAlert: (userId: string, alertId: string, active: boolean) => Promise<boolean>;
+  readonly updateAlert: (
+    userId: string,
+    alertId: string,
+    input: { symbol: string; condition: 'ABOVE' | 'BELOW'; threshold: number; active: boolean },
+  ) => Promise<boolean>;
   readonly removeAlert: (userId: string, alertId: string) => Promise<boolean>;
+  readonly listAlertEvents: (userId: string) => Promise<unknown>;
+  readonly listNotificationOutbox: (userId: string) => Promise<unknown>;
+  readonly savePushSubscription: (
+    userId: string,
+    input: { endpoint: string; provider: 'MOCK' | 'FCM' },
+  ) => Promise<unknown>;
+  readonly evaluateAlertTick: (
+    userId: string,
+    symbol: string,
+    priceUsd: number,
+    observedAt?: Date,
+  ) => Promise<unknown>;
   readonly listAdminUsers: (input: {
     limit: number;
     cursor?: string | undefined;
@@ -97,6 +122,22 @@ const portfolio = t.router({
     if (!wallet) throw new TRPCError({ code: 'NOT_FOUND', message: 'Carteira não encontrada.' });
     return wallet;
   }),
+  update: protectedProcedure
+    .input(z.object({ walletId: walletIdSchema, update: updateWalletSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const wallet = await ctx.services.updateWallet(
+        ctx.session.user.id,
+        input.walletId,
+        input.update,
+      );
+      if (!wallet) throw new TRPCError({ code: 'NOT_FOUND' });
+      return wallet;
+    }),
+  remove: protectedProcedure.input(walletIdSchema).mutation(async ({ ctx, input }) => {
+    const removed = await ctx.services.removeWallet(ctx.session.user.id, input);
+    if (!removed) throw new TRPCError({ code: 'NOT_FOUND' });
+    return { removed: true } as const;
+  }),
   upsertHolding: protectedProcedure
     .input(
       z.object({ walletId: walletIdSchema, symbol: marketSymbolSchema, holding: holdingSchema }),
@@ -142,7 +183,7 @@ const alerts = t.router({
       const updated = await ctx.services.updateAlert(
         ctx.session.user.id,
         input.alertId,
-        input.update.active,
+        input.update,
       );
       if (!updated) throw new TRPCError({ code: 'NOT_FOUND' });
       return { updated: true } as const;
@@ -152,6 +193,23 @@ const alerts = t.router({
     if (!removed) throw new TRPCError({ code: 'NOT_FOUND' });
     return { removed: true } as const;
   }),
+  events: protectedProcedure.query(({ ctx }) => ctx.services.listAlertEvents(ctx.session.user.id)),
+  outbox: protectedProcedure.query(({ ctx }) =>
+    ctx.services.listNotificationOutbox(ctx.session.user.id),
+  ),
+  subscribe: protectedProcedure
+    .input(pushSubscriptionSchema)
+    .mutation(({ ctx, input }) => ctx.services.savePushSubscription(ctx.session.user.id, input)),
+  tick: protectedProcedure
+    .input(alertTickSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.evaluateAlertTick(
+        ctx.session.user.id,
+        input.symbol,
+        input.priceUsd,
+        input.observedAt,
+      ),
+    ),
 });
 
 const admin = t.router({

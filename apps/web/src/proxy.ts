@@ -11,7 +11,11 @@ const betterAuthSessionCookie = 'better-auth.session_token';
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (
-    (path.startsWith('/dashboard') || path.startsWith('/admin') || path.startsWith('/settings')) &&
+    (path.startsWith('/dashboard') ||
+      path.startsWith('/admin') ||
+      path.startsWith('/settings') ||
+      path.startsWith('/portfolio') ||
+      path.startsWith('/alerts')) &&
     !request.cookies.get(betterAuthSessionCookie)?.value
   ) {
     const login = new URL('/sign-in', request.url);
@@ -20,4 +24,12 @@ export function proxy(request: NextRequest) {
   }
   return NextResponse.next();
 }
-export const config = { matcher: ['/dashboard/:path*', '/admin/:path*', '/settings/:path*'] };
+export const config = {
+  matcher: [
+    '/dashboard/:path*',
+    '/admin/:path*',
+    '/settings/:path*',
+    '/portfolio/:path*',
+    '/alerts/:path*',
+  ],
+};

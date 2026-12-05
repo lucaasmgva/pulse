@@ -24,6 +24,7 @@
     "seed:admin": "tsx --env-file=../../.env src/seed-admin.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.8"
