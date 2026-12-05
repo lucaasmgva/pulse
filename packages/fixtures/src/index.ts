@@ -133,6 +133,25 @@ export const marketQuotesFixture: readonly MarketQuoteFixture[] = [
   ...Array.from({ length: 494 }, (_, index) => generatedQuote(index)),
 ];
 
+export interface PublicMarketQuoteFixture {
+  readonly symbol: string;
+  readonly name: string;
+  readonly kind: MarketAssetKind;
+  readonly priceUsd: number;
+  readonly change24hPercent: number;
+  readonly marketCapUsd: number | null;
+  readonly volume24hUsd: number | null;
+  readonly sparkline: readonly number[];
+}
+
+/** Projeção wire-safe compartilhada por tRPC e GraphQL; nullable nunca depende de JSON omitir undefined. */
+export const publicMarketQuotesFixture: readonly PublicMarketQuoteFixture[] =
+  marketQuotesFixture.map((quote) => ({
+    ...quote,
+    marketCapUsd: quote.marketCapUsd ?? null,
+    volume24hUsd: quote.volume24hUsd ?? null,
+  }));
+
 /**
  * Replay curto e cíclico para o gateway mock. A sequência fixa permite testar atualização ao vivo sem aleatoriedade.
  */

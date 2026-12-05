@@ -1,0 +1,32 @@
+{
+  "name": "@pulse/gql-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "lint": "biome check src prisma.config.ts",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "test": "prisma generate && vitest run --dir src",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node dist/src/server.js",
+    "prisma:generate": "prisma generate"
+  },
+  "dependencies": {
+    "@envelop/core": "6.0.1",
+    "@graphile/depth-limit": "0.4.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@pulse/api-trpc": "workspace:*",
+    "@pulse/fixtures": "workspace:*",
+    "graphql": "17.1.0",
+    "graphql-query-complexity": "2.0.0",
+    "graphql-yoga": "6.1.1",
+    "pg": "8.16.3"
+  },
+  "devDependencies": {
+    "@types/pg": "8.15.5",
+    "prisma": "7.10.1",
+    "tsx": "4.23.15"
+  }
+}

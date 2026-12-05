@@ -13,6 +13,7 @@
       "!**/coverage",
       "!**/.turbo",
       "!**/next-env.d.ts",
+      "!packages/api-gql-client/src/generated",
       "!pnpm-lock.yaml"
     ]
   },

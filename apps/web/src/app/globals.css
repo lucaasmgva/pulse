@@ -59,6 +59,18 @@ select {
   gap: var(--pulse-space-4);
   margin-block: var(--pulse-space-8);
 }
+.api-client-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--pulse-space-4);
+  margin-block: var(--pulse-space-8);
+}
+.api-client-card {
+  border: 1px solid var(--pulse-border);
+  border-radius: var(--pulse-radius-lg);
+  background: var(--pulse-surface-raised);
+  padding: var(--pulse-space-6);
+}
 .market-refresh {
   display: flex;
   align-items: center;

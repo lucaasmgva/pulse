@@ -38,6 +38,9 @@ export default async function DashboardPage() {
       <p>
         <a href="/settings/security">Gerenciar passkeys e segurança</a>
       </p>
+      <p>
+        <a href="/api-comparison">Comparar urql e Apollo Client</a>
+      </p>
       {hasRole(session.user.role, 'ADMIN') ? (
         <p>
           <a href="/admin">Abrir administração</a>

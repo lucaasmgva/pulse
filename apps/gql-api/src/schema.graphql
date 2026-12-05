@@ -1,0 +1,33 @@
+type MarketQuote {
+  symbol: ID!
+  name: String!
+  kind: String!
+  priceUsd: Float!
+  change24hPercent: Float!
+  marketCapUsd: Float
+  volume24hUsd: Float
+  sparkline: [Float!]!
+}
+type ScenarioAuthor {
+  name: String!
+}
+type ScenarioAllocation {
+  symbol: ID!
+  allocationPercent: Float!
+}
+type ScenarioPayload {
+  initialCapitalUsd: Float!
+  horizonDays: Int!
+  allocations: [ScenarioAllocation!]!
+}
+type PublicScenario {
+  id: ID!
+  name: String!
+  payload: ScenarioPayload!
+  createdAt: String!
+  author: ScenarioAuthor!
+}
+type Query {
+  market: [MarketQuote!]!
+  publicScenarios(limit: Int = 20): [PublicScenario!]!
+}

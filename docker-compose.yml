@@ -57,6 +57,19 @@ services:
       redis:
         condition: service_healthy
 
+  gql-api:
+    build:
+      context: .
+      dockerfile: apps/gql-api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://pulse:pulse_local_only@postgres:5432/pulse
+      GQL_API_PORT: 4000
+    ports:
+      - "${GQL_API_PORT:-4000}:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   redis-data:

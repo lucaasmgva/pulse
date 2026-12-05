@@ -1,0 +1,31 @@
+{
+  "name": "@pulse/api-gql-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./gql": {
+      "types": "./dist/generated/gql.d.ts",
+      "default": "./dist/generated/gql.js"
+    }
+  },
+  "scripts": {
+    "codegen": "node -e \"require('node:fs').rmSync('src/generated',{recursive:true,force:true})\" && graphql-codegen --config codegen.ts",
+    "lint": "biome check src/index.ts codegen.ts",
+    "typecheck": "pnpm codegen && tsc --noEmit",
+    "test": "vitest run --dir src --passWithNoTests",
+    "build": "pnpm codegen && node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@graphql-typed-document-node/core": "3.2.0",
+    "graphql": "17.1.0"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "8.0.0",
+    "@graphql-codegen/client-preset": "7.0.1"
+  }
+}

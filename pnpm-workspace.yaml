@@ -8,5 +8,10 @@ packages:
   - packages/*
 allowBuilds:
   "@parcel/watcher": false
+  "@prisma/engines": true
   "@swc/core": true
   esbuild: true
+  prisma: true
+minimumReleaseAgeExclude:
+  - "@trpc/server@11.36.3"
+  - "@trpc/client@11.36.3"

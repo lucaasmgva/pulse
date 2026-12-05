@@ -91,32 +91,22 @@ F4 — Camada de API.
 
 ## F4 — Camada de API
 
-- **Status:** em andamento; seis fatias REST versionadas implementadas e validadas.
-- Criado o namespace `/api/v1` com envelopes estáveis de sucesso (`data`/`meta`) e erro (`error.code`/`error.message`), além de `X-Content-Type-Options: nosniff` nas respostas JSON.
-- `GET /api/v1/market` expõe somente o snapshot normalizado do contrato de mercado. A rota não revela configuração, chaves ou formato do provider; declara cache HTTP público de 30 segundos com stale-while-revalidate.
-- `GET /api/v1/watchlist`, `PUT /api/v1/watchlist/{symbol}` e `DELETE /api/v1/watchlist/{symbol}` usam exclusivamente a sessão Better Auth. O cliente não informa `userId`; inclusões e remoções são idempotentes e símbolos desconhecidos retornam `404`.
-- A validação Zod de identificador de mercado e o catálogo permitido foram centralizados para manter Server Actions e API sob a mesma regra. O contrato está documentado em `docs/api/v1.md`.
-- Validações em 4 de dezembro de 2026: validators (lint/typecheck/2 testes), web (lint/typecheck/11 arquivos/22 testes/build) passaram. Contra o servidor local, `GET /api/v1/market` retornou `200` com cache declarado e `GET /api/v1/watchlist` sem cookie retornou `401`.
-- Segunda fatia: `GET`/`POST /api/v1/wallets`, `GET /api/v1/wallets/{walletId}` e `PUT`/`DELETE /api/v1/wallets/{walletId}/holdings/{symbol}` expõem somente carteiras e posições de simulação pertencentes à sessão. Carteiras de terceiros, UUIDs inválidos e recursos ausentes retornam o mesmo `404`; nenhuma rota aceita `userId` do cliente ou executa trading.
-- A migration `0005_wallet_holdings_constraints` foi aplicada ao Postgres local em 4 de dezembro de 2026. Ela cria unicidade de nome por titular e de símbolo por carteira, tornando criação e upsert de posição seguros contra repetição concorrente. Os índices foram confirmados por `pg_indexes`.
-- Validações da segunda fatia: validators têm 3 testes; web tem 12 arquivos/27 testes, lint, typecheck e build aprovados. O novo teste de integração real confirma unicidade de nome, upsert de holding, remoção e isolamento entre dois usuários.
-- Terceira fatia: `GET`/`POST /api/v1/alerts` e `PATCH`/`DELETE /api/v1/alerts/{alertId}` permitem listar, criar, ativar/desativar e remover regras `ABOVE`/`BELOW`, sempre no escopo da sessão. Símbolos desconhecidos e limites negativos são rejeitados; alertas alheios retornam o mesmo `404` de recursos ausentes.
-- A primeira paginação de coleção da API usa cursor opaco composto por `createdAt + id`, ordem decrescente e limite entre 1 e 100. A migration `0006_alerts_pagination` foi aplicada e o índice `(user_id, created_at DESC, id DESC)` foi confirmado no PostgreSQL local.
-- Validações da terceira fatia: validators têm 4 testes; web tem 13 arquivos/31 testes, lint, typecheck e build aprovados. O teste de integração real cobre duas páginas estáveis, cursor, ativação, remoção e isolamento entre usuários.
-- Quarta fatia: `GET`/`POST /api/v1/scenarios` e `GET`/`PUT`/`DELETE /api/v1/scenarios/{scenarioId}` expõem documentos de simulação privados e paginados. O payload exige capital inicial, horizonte de 1 a 3650 dias e de 1 a 50 alocações únicas que somem 100%, todas em símbolos conhecidos.
-- Publicação de cenário exige papel mínimo `PRO`; usuários `USER` recebem `403`, mas continuam podendo criar cenários privados. A migration `0007_scenarios_api` garante nome único por titular e índice de cursor `(user_id, created_at DESC, id DESC)`, ambos confirmados no Postgres local.
-- Validações da quarta fatia: validators têm 5 testes; web tem 14 arquivos/36 testes, lint, typecheck e build aprovados. A integração PostgreSQL cobre unicidade, duas páginas, substituição integral, remoção e isolamento entre usuários.
-- Quinta fatia: `GET /api/v1/admin/users` e `GET /api/v1/admin/audit-logs` exigem papel `ADMIN`; sessões `USER` e `PRO` recebem `403`. Ambas usam cursor opaco, limite 1–100 e filtros enumerados (`role` e `event`).
-- A projeção de usuários não seleciona senha, contas OAuth, tokens, sessões ou passkeys. A auditoria omite deliberadamente o `detail` livre e expõe somente identidade mínima, evento e data. A migration `0008_admin_api` foi aplicada em 4 de dezembro de 2026 e os quatro índices globais/filtrados de paginação foram confirmados no PostgreSQL.
-- Validações da quinta fatia: validators têm 6 testes; web tem 15 arquivos/41 testes, todos executados com PostgreSQL real. Lint, typecheck e build dos 9 pacotes passaram, e o build reconheceu as duas novas rotas administrativas dinâmicas.
-- Sexta fatia: `GET /api/v1/watchlist` e `GET /api/v1/wallets` agora aceitam `limit` entre 1 e 100 e cursor opaco `createdAt + id`. As respostas preservam `data.symbols` e `data.wallets`, acrescentando somente `meta.nextCursor`; a ordenação continua histórica (mais antigo primeiro) para não inverter o contrato v1 existente.
-- A migration `0009_owned_collections_pagination` foi aplicada em 4 de dezembro de 2026. Ela substitui o índice incompleto da watchlist e cria índices `(user_id, created_at, id)` para watchlist e carteiras, ambos confirmados no PostgreSQL local. As integrações reais cobrem duas páginas e isolamento por titular.
-- Validações da sexta fatia: validators mantêm 6 testes; web tem 15 arquivos/43 testes executados com PostgreSQL real. Lint, typecheck, testes e build dos 9 pacotes passaram.
+- **Status:** concluída e validada localmente em 4 de dezembro de 2026.
+- O REST paralelo de domínio foi reconhecido como desvio e removido após auditoria confirmar ausência de consumidores. REST fica restrito a `GET /api/health`, futuros webhooks e imagem OG; Better Auth mantém os handlers HTTP próprios exigidos pela biblioteca.
+- `@pulse/api-trpc` expõe mercado comparativo, carteiras/holdings, alertas e administração. Procedures protegidas derivam identidade/papel da sessão Better Auth; serviços Drizzle são injetados pelo app e preservam ownership nas predicates SQL.
+- `@pulse/gql-api` usa GraphQL Yoga 6 e Prisma 7 para mercado e galeria pública de cenários publicados. A API limita profundidade (6), complexidade (200), nós (500), batching (5) e body (100 KB).
+- `@pulse/api-gql-client` usa GraphQL Code Generator/client preset e publica `TypedDocumentNode`. A tela `/api-comparison` executa o mesmo `MarketDocument` com urql e Apollo Client.
+- MSW 3 possui handlers REST, tRPC e GraphQL. O teste de contrato cruzado confirma dados idênticos de mercado por tRPC e GraphQL; testes separados rejeitam queries por complexidade e profundidade.
+- ADR `0002-trpc-graphql-rest.md` registra a decisão e `docs/api/f4-architecture.md` documenta os contratos vigentes.
+- As migrations `0005`–`0009`, validadores e integrações PostgreSQL produzidos durante o desvio REST foram preservados como infraestrutura reutilizável.
+- Gates integrais passaram após a remoção REST: `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build`, todos com 12/12 pacotes do workspace concluídos. A suíte web passou com 15 arquivos/23 testes; tRPC com 3 testes; GraphQL com 2 arquivos/4 testes, além das suítes existentes dos demais pacotes.
+- O build Next lista apenas `/api/auth/[...all]`, `/api/health` e `/api/trpc/[trpc]` sob `/api`; nenhuma rota `/api/v1/*` permanece. `docker compose build gql-api` concluiu e o contêiner `pulse-gql-api-1` iniciou em `localhost:4000`.
+- Smokes reais passaram: web `GET /api/health` retornou `status=ok`; tRPC `market.list` retornou os 500 ativos determinísticos começando por BTC; Yoga `GET /health` retornou HTTP 200; GraphQL `{ market { symbol } }` retornou os mesmos 500 ativos começando por BTC.
+- `git diff --check` passou. O Prisma Client continua ignorado e regenerado pelos scripts; os documentos `TypedDocumentNode` do cliente GraphQL são gerados de forma reproduzível e versionados com o pacote.
 
 ## Pendências honestas — F4
 
-- Mercado, watchlist, carteiras/holdings, alertas, cenários e administração somente leitura estão expostos; todas as coleções potencialmente crescentes da API possuem limite e paginação por cursor.
-- Administração ainda não permite alterar papel, suspender contas ou revogar sessões; essas mutações exigem política de reautenticação, proteção contra remover o último admin e auditoria própria antes de serem expostas.
+- Administração permanece somente leitura; alteração de papel, suspensão e revogação exigem reautenticação, proteção do último admin e auditoria dedicada.
 - A API de alertas persiste regras, mas o worker de avaliação de preços, o histórico de disparos e a entrega de notificações pertencem a uma fase de processamento/observabilidade posterior.
-- Cenários persistem premissas estruturadas, mas ainda não há motor de projeção financeira nem catálogo público de cenários publicados.
-- A autenticação da API nesta etapa é por cookie de sessão do aplicativo. Tokens pessoais/OAuth para integrações de terceiros não foram introduzidos.
+- A galeria GraphQL publica premissas, mas o motor de projeção financeira pertence a fase posterior.
+- A imagem local `pulse-gql-api` ficou com aproximadamente 1,64 GB porque o estágio runner copia o `node_modules` completo do workspace. Isso não bloqueia o contrato F4, mas um prune/deploy dedicado do pnpm deve reduzir a imagem antes de produção.

@@ -1,0 +1,12 @@
+query Market {
+  market {
+    symbol
+    name
+    kind
+    priceUsd
+    change24hPercent
+    marketCapUsd
+    volume24hUsd
+    sparkline
+  }
+}

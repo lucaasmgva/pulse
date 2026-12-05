@@ -1,0 +1,18 @@
+query PublicScenarios($limit: Int = 20) {
+  publicScenarios(limit: $limit) {
+    id
+    name
+    createdAt
+    author {
+      name
+    }
+    payload {
+      initialCapitalUsd
+      horizonDays
+      allocations {
+        symbol
+        allocationPercent
+      }
+    }
+  }
+}

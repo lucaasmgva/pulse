@@ -17,3 +17,4 @@ test-results/
 *.tsbuildinfo
 apps/ws-gateway/benchmarks/results/
 apps/web/measurements/results/
+apps/gql-api/generated/

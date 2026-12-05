@@ -1,5 +1,18 @@
 # AI Log — Pulse
 
+## Correção arquitetural da F4 — 4 de dezembro de 2026
+
+- O primeiro avanço da F4 implementou uma API REST completa para mercado, watchlist, carteiras, alertas, cenários e administração. Essa base tinha validação, ownership, RBAC, paginação e testes úteis, mas contrariava a divisão explícita do prompt original.
+- A correção criou `@pulse/api-trpc` para acesso interno autenticado, `@pulse/gql-api` com Yoga + Prisma para mercado/galeria pública e `@pulse/api-gql-client` com Codegen. REST foi reduzido a health; os endpoints `/api/v1/*` foram removidos depois de confirmar que não tinham consumidores.
+- As camadas Drizzle, migrations `0005`–`0009`, validadores e integrações PostgreSQL foram reutilizados, evitando reescrever regras de ownership.
+- Prisma 8 foi descartado por ainda estar em `8.0.0-rc.40`; a implementação fixa Prisma/Client/adapter-pg `7.10.1`. GraphQL `17.1.0`, Yoga `6.1.1` e tRPC `11.36.3` foram confirmados contra documentação/tipos atuais.
+- O contrato de mercado usa uma projeção compartilhada com `null` explícito para campos nullable, eliminando a diferença entre JSON GraphQL e objetos tRPC. Um teste cruzado compara os dois protocolos e queries abusivas são rejeitadas por profundidade/complexidade.
+- A tela `/api-comparison` usa o mesmo documento gerado em urql e Apollo Client; MSW 3 cobre REST, tRPC e GraphQL.
+- Fechamento integral: `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build` passaram em 12/12 pacotes. O web registrou 15 arquivos/23 testes, tRPC 3 testes e GraphQL 2 arquivos/4 testes; o teste de contrato comparou os protocolos e os testes de abuso confirmaram os limites de profundidade/complexidade.
+- `docker compose build gql-api` concluiu; o contêiner iniciou em `localhost:4000`. Smokes retornaram HTTP 200 no health Yoga, 500 símbolos GraphQL começando por BTC, health web `status=ok` e 500 itens no `market.list` tRPC começando por BTC.
+- O primeiro smoke web tentou um caminho `.next/standalone` inexistente. A configuração não usa `output: 'standalone'`; o smoke correto foi repetido com `next start` e passou. Não houve alteração de configuração para mascarar o erro operacional do comando.
+- A imagem GraphQL mede aproximadamente 1,64 GB porque o runner copia o `node_modules` integral. A otimização com prune/deploy fica registrada como melhoria de produção, sem bloquear a arquitetura ou os gates funcionais da F4.
+
 ## F0 — Fundação
 
 ### Pedido
