@@ -1,5 +1,9 @@
 # AI Log — Pulse
 
+## M0 — Sincronização do prompt mestre v2 — 4 de dezembro de 2026
+
+- O prompt v2 foi relido antes da F08-A. As regras permanentes foram instaladas em `AGENTS.md`, `CLAUDE.md`, Copilot e Cursor; `pnpm verify` foi criado e passou em 13/13 pacotes. O contrato real da F7 e a ausência atual de prefixo `[locale]` foram registrados como divergências que não serão “corrigidas” fora de escopo.
+
 ## F7 — Motor da Máquina do Tempo — 4 de dezembro de 2026
 
 - O pedido foi implementar somente a F7 conforme o contrato original: motor puro em TDD, datas UTC, forward-fill, caixa para ativo sem histórico, rebalanceamento, taxa, baseline em dólar, eventos, Worker, cobertura mínima de 95% e benchmark de dez anos por dez moedas abaixo de 50 ms.

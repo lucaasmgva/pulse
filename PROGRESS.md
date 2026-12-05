@@ -1,4 +1,41 @@
-# Progresso do Pulse
+# PROGRESS
+
+## Estado atual
+
+Última sessão concluída: F07-B | Próxima: F08-A
+
+## Fases
+
+- [x] F00 [x] F01 [x] F02 [x] F03 [x] F04 [x] F05 [x] F06 [x] F07
+- [ ] F08 [ ] F10 [ ] F11 [ ] F15 [ ] F16 [ ] F17 [ ] F18 [ ] F19 [ ] F14 [ ] F20
+- Laboratório posterior: [ ] F09 [ ] F12 [ ] F13
+
+## Comandos que funcionam
+
+`pnpm verify` | `pnpm dev` | `pnpm --filter @pulse/simulation test:coverage` |
+`pnpm --filter @pulse/simulation benchmark`
+
+## Divergências do contrato (código real vs prompt mestre v2)
+
+- A F7 real publica `simulatePortfolio(input)` com `initialValueBrl`, `allocations` em percentuais,
+  `DatedValue.value`, `rebalancePolicy` e `feePercent`. O resultado inclui métricas USD/BRL, taxas e
+  eventos discriminados. Pela regra da v2, esse contrato real vence e será consumido pela F8 sem
+  reescrever a fase concluída.
+- As rotas atuais ainda não possuem prefixo `[locale]`; a migração completa pertence à F17. A F08-A
+  usará a estrutura vigente e não fará refatoração antecipada de i18n.
+
+## Decisões que afetam outras fases
+
+- Redux Toolkit é reservado à timeline/time-travel do replay e será introduzido na F08-A.
+- A F08-A reutilizará um Worker persistente; criação por interação distorceria o benchmark da F7.
+- Compartilhamento por URL, persistência de cenário, SSR `/s/[slug]`, OG e Motion pertencem à F08-B.
+
+## Pendências honestas gerais
+
+- O formato histórico abaixo antecede a v2 e é mantido para não apagar rastreabilidade. Novas sessões
+  devem atualizar primeiro este resumo canônico e depois acrescentar detalhes à fase correspondente.
+- `F01b` não existiu como sessão nomeada; os itens de fechamento devem ser auditados separadamente sem
+  reabrir F0/F1 ou bloquear F08-A, salvo se um requisito ausente bloquear o gate atual.
 
 ## F0 — Fundação
 

@@ -14,6 +14,7 @@
     "format": "biome format --write .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "test:watch": "vitest --config vitest.workspace.ts",
     "build": "turbo run build",
     "changeset": "changeset",
