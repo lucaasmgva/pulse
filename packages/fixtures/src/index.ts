@@ -35,6 +35,15 @@ export interface MarketTickFixture {
   readonly emittedAt: string;
 }
 
+export interface DailyCandleFixture {
+  readonly time: string;
+  readonly open: number;
+  readonly high: number;
+  readonly low: number;
+  readonly close: number;
+  readonly volume: number;
+}
+
 /** Snapshot sintético e imutável: demonstra UI sem aparentar cotação em tempo real. */
 const marketCoreQuotes: readonly MarketQuoteFixture[] = [
   {
@@ -163,3 +172,44 @@ export const marketTicksFixture: readonly MarketTickFixture[] = [
   { symbol: 'BTC', priceUsd: 97_401.45, emittedAt: '2026-12-04T12:00:05.000Z' },
   { symbol: 'ETH', priceUsd: 3_641.77, emittedAt: '2026-12-04T12:00:06.000Z' },
 ];
+
+function roundMarketValue(value: number): number {
+  return Number(value.toFixed(value >= 100 ? 2 : 4));
+}
+
+/**
+ * Gera 180 candles diários fechados em UTC para detalhes e indicadores sem depender de uma API.
+ * A série termina no preço do snapshot e usa somente símbolo, seed e índice, portanto é reproduzível.
+ */
+export function createDailyCandlesFixture(symbol: string): readonly DailyCandleFixture[] {
+  const quote = marketQuotesFixture.find((candidate) => candidate.symbol === symbol.toUpperCase());
+  if (quote?.kind !== 'crypto') return [];
+  const symbolSeed = [...quote.symbol].reduce(
+    (total, character) => total + character.charCodeAt(0),
+    0,
+  );
+  const start = Date.UTC(2026, 5, 8);
+  let previousClose = quote.priceUsd / (1 + quote.change24hPercent / 100 + 0.08);
+  const candles = Array.from({ length: 180 }, (_, index): DailyCandleFixture => {
+    const cycle = Math.sin((symbolSeed + index) / 9) * 0.012;
+    const noise = (seededUnit(symbolSeed * 31 + index) - 0.5) * 0.035;
+    const drift = quote.change24hPercent / 100 / 180;
+    const open = previousClose;
+    const close = index === 179 ? quote.priceUsd : open * (1 + drift + cycle + noise);
+    const wick = 0.004 + seededUnit(symbolSeed * 47 + index) * 0.018;
+    const high = Math.max(open, close) * (1 + wick);
+    const low = Math.max(0.0001, Math.min(open, close) * (1 - wick * 0.9));
+    const volumeBase = quote.volume24hUsd ?? quote.priceUsd * 20_000_000;
+    const volume = volumeBase * (0.62 + seededUnit(symbolSeed * 59 + index) * 0.76);
+    previousClose = close;
+    return {
+      time: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
+      open: roundMarketValue(open),
+      high: roundMarketValue(high),
+      low: roundMarketValue(low),
+      close: roundMarketValue(close),
+      volume: Math.round(volume),
+    };
+  });
+  return candles;
+}

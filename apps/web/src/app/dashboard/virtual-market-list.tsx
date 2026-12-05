@@ -9,6 +9,7 @@
 'use client';
 
 import { useVirtualizer } from '@tanstack/react-virtual';
+import Link from 'next/link';
 import { parseAsBoolean, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useMemo, useRef } from 'react';
 import { useLiveMarketStore } from '../../lib/market/live-store';
@@ -176,7 +177,13 @@ export function VirtualMarketList({
                 style={{ transform: `translateY(${virtualRow.start}px)` }}
               >
                 <span>
-                  <strong className="asset-symbol">{quote.symbol}</strong>
+                  <strong className="asset-symbol">
+                    {quote.kind === 'crypto' ? (
+                      <Link href={`/coins/${quote.symbol.toLowerCase()}`}>{quote.symbol}</Link>
+                    ) : (
+                      quote.symbol
+                    )}
+                  </strong>
                   <small className="asset-name">{quote.name}</small>
                   {watched ? <small className="watch-marker">Na watchlist</small> : null}
                 </span>

@@ -110,3 +110,25 @@ F4 — Camada de API.
 - A API de alertas persiste regras, mas o worker de avaliação de preços, o histórico de disparos e a entrega de notificações pertencem a uma fase de processamento/observabilidade posterior.
 - A galeria GraphQL publica premissas, mas o motor de projeção financeira pertence a fase posterior.
 - A imagem local `pulse-gql-api` ficou com aproximadamente 1,64 GB porque o estágio runner copia o `node_modules` completo do workspace. Isso não bloqueia o contrato F4, mas um prune/deploy dedicado do pnpm deve reduzir a imagem antes de produção.
+
+## F5 — Detalhe da moeda
+
+- **Status:** concluída e validada localmente em 4 de dezembro de 2026.
+- `/coins/[symbol]` publica o detalhe como página direta pública com ISR de uma hora. BTC, ETH, SOL e XRP são prerenderizados; os demais criptoativos sintéticos válidos são gerados sob demanda. Índices e símbolos inexistentes retornam 404.
+- O dashboard transforma os símbolos cripto em links e usa o slot paralelo `@modal` com `(..)coins/[symbol]`: navegação client-side abre o mesmo conteúdo como modal, enquanto refresh/URL compartilhada renderiza a página completa.
+- `@pulse/fixtures` gera 180 candles diários UTC determinísticos por criptoativo, terminando no preço do snapshot. O gráfico usa `lightweight-charts@5.3.0` com candles, volume em pane separado, média móvel de 20 dias, RSI de 14 dias e Bandas de Bollinger.
+- Jotai 3 mantém os três indicadores ligados/desligados em átomos independentes e Provider local. A matemática dos indicadores fica em funções puras cobertas por testes de alinhamento, faixa e ordenação.
+- Ajuda dos indicadores usa Popover API nativa e CSS anchor positioning com fallback. Cards e cabeçalho respondem ao contêiner, não ao viewport, por container queries.
+- A alternativa acessível contém os mesmos 180 candles em tabela HTML navegável por teclado. O canvas permanece decorativo para tecnologia assistiva, com leitura textual do crosshair e link visível de atribuição ao TradingView.
+- O smoke Playwright `pnpm --filter @pulse/web smoke:coin` validou página direta HTTP 200, cache ISR `HIT`, login real, abertura modal mantendo `/coins/btc` e fechamento por Escape restaurando `/dashboard`.
+- Lighthouse 13.7.0 em Chrome headless/produção registrou performance 100, acessibilidade 100, LCP 0,9 s e CLS 0 na página `/coins/btc`.
+- Gates integrais passaram sequencialmente: `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build`, todos em 12/12 pacotes. A suíte web passou com 17 arquivos/28 testes; `git diff --check` passou.
+
+## Pendências honestas — F5
+
+- A série histórica é sintética e diária; integração OHLCV real e seleção de período/timeframe devem entrar atrás de um provider sem remover o fallback determinístico.
+- O modal move foco para o botão de fechar e aceita Escape/backdrop, mas um focus trap completo deve ser considerado se ações interativas adicionais forem incorporadas no futuro.
+
+## Próxima fase autorizável
+
+F6 — Carteira e alertas, somente após aceite da F5.

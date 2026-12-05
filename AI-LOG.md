@@ -1,5 +1,15 @@
 # AI Log — Pulse
 
+## F5 — Detalhe da moeda — 4 de dezembro de 2026
+
+- A rota direta foi mantida pública para que ISR seja efetivo; autenticação ficou apenas no contexto de origem do dashboard. O conteúdo é compartilhado entre `/coins/[symbol]` e o slot `dashboard/@modal/(..)coins/[symbol]`, evitando duas implementações visuais.
+- Next 16.5 aplicou strict route matching e rejeitou um catch-all inalcançável dentro do slot aninhado. O arquivo foi removido em vez de habilitar `deprecated.looseRouteMatching`; `default.tsx`, `router.back()` e Escape cobrem o fluxo necessário.
+- Lightweight Charts `5.3.0` e Jotai `3.1.0` foram confirmados no registry e nas documentações/tipos oficiais. A implementação usa a API v5 `chart.addSeries(Definition, options, paneIndex)`, não os antigos métodos `addCandlestickSeries`.
+- O gráfico usa panes para volume e RSI, cleanup explícito e uma tabela HTML com os mesmos 180 candles. Indicadores puros (SMA, RSI e Bollinger) e fixtures históricas determinísticas receberam testes próprios.
+- A primeira auditoria Lighthouse marcou o link de atribuição injetado no canvas como foco escondido por `aria-hidden`. O logo interno foi desativado e o link de atribuição visível foi preservado; a segunda medição passou com performance 100, acessibilidade 100, LCP 0,9 s e CLS 0.
+- O smoke Playwright autenticou pelo endpoint oficial Better Auth, comprovou URL direta, modal interceptado, histórico/fechamento e cache ISR. Os quatro gates integrais passaram em 12/12 pacotes; a suíte web terminou com 17 arquivos/28 testes.
+- Limitação deliberada: OHLCV continua sintético/mock-first nesta fase. Um provider real futuro deve preservar a série determinística como fallback e não pode apresentar o histórico como cotação em tempo real.
+
 ## Correção arquitetural da F4 — 4 de dezembro de 2026
 
 - O primeiro avanço da F4 implementou uma API REST completa para mercado, watchlist, carteiras, alertas, cenários e administração. Essa base tinha validação, ownership, RBAC, paginação e testes úteis, mas contrariava a divisão explícita do prompt original.
