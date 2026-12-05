@@ -44,6 +44,16 @@ export interface DailyCandleFixture {
   readonly volume: number;
 }
 
+export interface DailyPriceFixture {
+  readonly date: string;
+  readonly value: number;
+}
+
+export interface SimulationMarketFixture {
+  readonly pricesUsdBySymbol: Readonly<Record<string, readonly DailyPriceFixture[]>>;
+  readonly usdToBrl: readonly DailyPriceFixture[];
+}
+
 /** Snapshot sintético e imutável: demonstra UI sem aparentar cotação em tempo real. */
 const marketCoreQuotes: readonly MarketQuoteFixture[] = [
   {
@@ -212,4 +222,69 @@ export function createDailyCandlesFixture(symbol: string): readonly DailyCandleF
     };
   });
   return candles;
+}
+
+const simulationSymbols = [
+  'BTC',
+  'ETH',
+  'SOL',
+  'XRP',
+  'P001',
+  'P002',
+  'P003',
+  'P004',
+  'P005',
+  'P006',
+] as const;
+
+function createDateRange(startDate: string, endDate: string): readonly string[] {
+  const start = Date.parse(`${startDate}T00:00:00.000Z`);
+  const end = Date.parse(`${endDate}T00:00:00.000Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+  return Array.from({ length: Math.floor((end - start) / 86_400_000) + 1 }, (_, index) =>
+    new Date(start + index * 86_400_000).toISOString().slice(0, 10),
+  );
+}
+
+/**
+ * Histórico longo sintético para a Máquina do Tempo. Ele é gerado sob demanda para manter o
+ * repositório pequeno, mas usa seed fixa e datas UTC, portanto é idêntico em toda execução.
+ */
+export function createSimulationMarketFixture(
+  startDate = '2017-01-01',
+  endDate = '2026-12-04',
+): SimulationMarketFixture {
+  const dates = createDateRange(startDate, endDate);
+  const pricesUsdBySymbol = Object.fromEntries(
+    simulationSymbols.map((symbol, symbolIndex) => {
+      const quote = marketQuotesFixture.find((candidate) => candidate.symbol === symbol);
+      const finalPrice = quote?.priceUsd ?? 1;
+      const initialPrice = finalPrice / (2.2 + symbolIndex * 0.18);
+      let price = initialPrice;
+      const series = dates.map((date, dayIndex): DailyPriceFixture => {
+        if (dayIndex > 0) {
+          const trend = Math.log(finalPrice / initialPrice) / Math.max(1, dates.length - 1);
+          const cycle = Math.sin((dayIndex + symbolIndex * 19) / 37) * 0.006;
+          const noise = (seededUnit(symbolIndex * 10_000 + dayIndex) - 0.5) * 0.025;
+          price = Math.max(0.0001, price * Math.exp(trend + cycle + noise));
+        }
+        return { date, value: Number(price.toFixed(price >= 100 ? 2 : 6)) };
+      });
+      return [symbol, series] as const;
+    }),
+  );
+  const usdToBrl = dates.map(
+    (date, dayIndex): DailyPriceFixture => ({
+      date,
+      value: Number(
+        (
+          3.2 +
+          dayIndex * 0.00062 +
+          Math.sin(dayIndex / 61) * 0.16 +
+          seededUnit(90_000 + dayIndex) * 0.04
+        ).toFixed(4),
+      ),
+    }),
+  );
+  return { pricesUsdBySymbol, usdToBrl };
 }

@@ -5,7 +5,12 @@
  * @modulo   M1 Fundação
  */
 import { describe, expect, it } from 'vitest';
-import { createDailyCandlesFixture, fixtureMetadata, marketQuotesFixture } from './index.js';
+import {
+  createDailyCandlesFixture,
+  createSimulationMarketFixture,
+  fixtureMetadata,
+  marketQuotesFixture,
+} from './index.js';
 
 describe('fixtureMetadata', () => {
   it('publishes a stable synthetic seed', () => {
@@ -39,5 +44,15 @@ describe('fixtureMetadata', () => {
       true,
     );
     expect(createDailyCandlesFixture('TOTAL3')).toEqual([]);
+  });
+
+  it('generates ten deterministic long market series and an exchange-rate series', () => {
+    const first = createSimulationMarketFixture('2020-01-01', '2020-01-03');
+    const second = createSimulationMarketFixture('2020-01-01', '2020-01-03');
+    expect(first).toEqual(second);
+    expect(Object.keys(first.pricesUsdBySymbol)).toHaveLength(10);
+    expect(first.pricesUsdBySymbol.BTC).toHaveLength(3);
+    expect(first.usdToBrl).toHaveLength(3);
+    expect(createSimulationMarketFixture('invalid', '2020-01-01').usdToBrl).toEqual([]);
   });
 });

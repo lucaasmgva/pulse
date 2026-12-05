@@ -159,3 +159,27 @@ F6 — Carteira e alertas, somente após aceite da F5.
 ## Próxima fase autorizável
 
 F7 — Motor da Máquina do Tempo, somente após aceite da F6.
+
+## F7 — Motor da Máquina do Tempo
+
+- **Status:** concluída e validada localmente em 4 de dezembro de 2026.
+- Criado `@pulse/simulation`, pacote TypeScript puro, sem React, rede, relógio de runtime ou efeitos colaterais. O contrato recebe aporte em BRL, alocações, intervalo civil UTC, preços diários em USD, USD/BRL, política de rebalanceamento e taxa opcional.
+- O motor devolve série diária em USD/BRL, retorno acumulado, drawdown máximo, baseline “ficar em dólar”, taxas e eventos discriminados para o replay. Nenhuma ordem real, spread ou imposto é inventado; os resultados são simulação educacional e não recomendação financeira.
+- Séries são normalizadas por data e preenchidas por forward-fill, inclusive com o último ponto anterior ao início. Ativo sem histórico mantém sua parcela em caixa USD e é comprado no primeiro dia disponível, com eventos `DEFERRED_ALLOCATION`/`DEFERRED_INVESTED`.
+- Rebalanceamentos `monthly` e `quarterly` ocorrem no primeiro dia da nova competência; ativos ainda indisponíveis preservam o peso-alvo em caixa. A taxa incide nas compras iniciais/diferidas e no turnover negociado de cada rebalanceamento.
+- Datas aceitas são exclusivamente dias civis `YYYY-MM-DD` em UTC. Timestamps com offset são rejeitados, evitando que mudança de fuso/DST altere o dia simulado.
+- `@pulse/fixtures` agora gera sob demanda dez históricos sintéticos determinísticos e USD/BRL de 2017 a 2026, com seed fixa, sem armazenar milhares de linhas estáticas nem exigir chave externa.
+- A ponte de Web Worker usa `postMessage` tipado, correlação por ID, cleanup de listeners e erros serializáveis. O benchmark executa a carga em `worker_threads`, equivalente verificável do isolamento usado pelo Web Worker no navegador.
+- A suíte F7 passou com 38 testes e cobertura de 100% em statements, linhas e funções e 95,49% em branches. Os casos cobrem ausência de histórico, forward-fill, séries fora de ordem, rebalanceamentos, taxa, intervalo de um dia, pesos inválidos, calendário UTC/anos bissextos/fusos, drawdown e protocolo do Worker.
+- Benchmark local de 3.625 dias × 10 moedas, com três aquecimentos e dez medições dentro do worker. Três execuções finais tiveram piores amostras de 12,78 ms, 33,18 ms e 19,54 ms, todas abaixo do limite de 50 ms. O round-trip inclui criação da thread, geração das fixtures, aquecimento e todas as medições, portanto não representa uma única simulação.
+- Gates integrais passaram em 13/13 pacotes: `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build`.
+
+## Pendências honestas — F7
+
+- Os históricos são sintéticos e servem ao modo mock-first. Um provider histórico real futuro deve preservar o mesmo contrato, normalização UTC e fallback determinístico.
+- A F7 entrega motor, eventos e Worker, mas não cria slider, reprodução ou Redux Toolkit; esses elementos pertencem explicitamente à F8.
+- O benchmark mede o Node `worker_threads` local em Windows/Node 26. O navegador terá custo de startup diferente; a UI da F8 deve reutilizar um Worker persistente em vez de criar uma thread por interação.
+
+## Próxima fase autorizável
+
+F8 — UI do replay, somente após aceite da F7.

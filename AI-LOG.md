@@ -1,5 +1,18 @@
 # AI Log — Pulse
 
+## F7 — Motor da Máquina do Tempo — 4 de dezembro de 2026
+
+- O pedido foi implementar somente a F7 conforme o contrato original: motor puro em TDD, datas UTC, forward-fill, caixa para ativo sem histórico, rebalanceamento, taxa, baseline em dólar, eventos, Worker, cobertura mínima de 95% e benchmark de dez anos por dez moedas abaixo de 50 ms.
+- A decisão explícita foi tratar `initialValueBrl` como aporte em BRL convertido pela cotação inicial de USD/BRL. O baseline conserva a quantidade inicial de dólares; assim sua variação em BRL vem apenas do câmbio e a série USD/BRL tem função real no contrato.
+- `@pulse/fixtures` foi ampliado com um gerador lazy de dez séries e câmbio entre 2017 e 2026. Isso mantém o mock determinístico e evita comitar cerca de 40 mil pontos estáticos.
+- A primeira validação isolada falhou porque `@pulse/simulation` leu o `dist` antigo de `@pulse/fixtures`. O pacote compartilhado foi reconstruído antes do consumidor, repetindo o aprendizado da F4 sobre contratos de workspace publicados por `dist`.
+- A revisão do rebalanceamento encontrou uma dupla contagem potencial quando um ativo ainda não tinha preço. O algoritmo passou a reservar o peso indisponível em caixa e a redistribuir somente os pesos negociáveis.
+- O forward-fill inicial foi ampliado para considerar o último ponto anterior ao início da janela, regra necessária para fins de semana/feriados. Timestamps com offset são rejeitados; somente dias civis UTC entram no motor.
+- A primeira execução de desempenho passou pela mediana (45,25 ms), mas teve pior amostra de 50,04 ms; uma repetição posterior também encontrou 52,36 ms. O gate não foi afrouxado: Maps e arrays temporários no loop diário foram substituídos por estado compacto por ativo, e a validação de aproximadamente 40 mil datas passou a evitar `Date.parse`/sort quando as séries já estão ordenadas.
+- A ponte usa `postMessage` tipado em vez de Comlink para não adicionar runtime desnecessário. O cliente correlaciona IDs, ignora respostas alheias, remove listeners e converte falhas de domínio/transporte em Promises rejeitadas.
+- `@vitest/coverage-v8@5.1.2` foi a única dependência externa adicionada, na mesma versão do Vitest instalado, porque o aceite exige um gate reproduzível de cobertura. A suíte atingiu 100% statements/linhas/funções e 95,95% branches.
+- Resultado da fase: 38 testes F7, 100% statements/linhas/funções, 95,49% branches e três benchmarks finais em worker com máximos de 12,78 ms, 33,18 ms e 19,54 ms. `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build` foram aprovados em 13/13 pacotes. A F8 não foi iniciada.
+
 ## F6 — Carteira e alertas — 4 de dezembro de 2026
 
 - O pedido foi implementar somente a F6: carteira/alocação/P&L, treemap, TanStack Table + Virtual, RHF/Zod, alertas com `useActionState` + `useOptimistic`, push mock/real e e-mail com outbox, incluindo rollback verificável.
