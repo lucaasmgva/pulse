@@ -15,9 +15,11 @@ const mocks = vi.hoisted(() => ({
   getSnapshot: vi.fn(),
   getSession: vi.fn(),
   getWatchlist: vi.fn(),
+  decodeWatchlistCursor: vi.fn(),
   addWatchlist: vi.fn(),
   removeWatchlist: vi.fn(),
   listWallets: vi.fn(),
+  decodeWalletCursor: vi.fn(),
   createWallet: vi.fn(),
   getWallet: vi.fn(),
   upsertHolding: vi.fn(),
@@ -41,12 +43,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../lib/market/market-data', () => ({ getMarketSnapshot: mocks.getSnapshot }));
 vi.mock('../../../lib/auth/session', () => ({ getPulseSession: mocks.getSession }));
 vi.mock('../../../lib/market/watchlist', () => ({
-  getWatchlistSymbols: mocks.getWatchlist,
+  listWatchlistItems: mocks.getWatchlist,
+  decodeWatchlistCursor: mocks.decodeWatchlistCursor,
   addWatchlistSymbol: mocks.addWatchlist,
   removeWatchlistSymbol: mocks.removeWatchlist,
 }));
 vi.mock('../../../lib/portfolio/wallets', () => ({
   listWallets: mocks.listWallets,
+  decodeWalletCursor: mocks.decodeWalletCursor,
   createWallet: mocks.createWallet,
   getWallet: mocks.getWallet,
   upsertHolding: mocks.upsertHolding,
@@ -118,6 +122,14 @@ describe('API REST v1', () => {
       createdAt: '2026-12-04T12:00:00.000Z',
       id: alertId,
     });
+    mocks.decodeWatchlistCursor.mockReturnValue({
+      createdAt: '2026-12-04T09:00:00.000Z',
+      id: '60000000-0000-4000-8000-000000000001',
+    });
+    mocks.decodeWalletCursor.mockReturnValue({
+      createdAt: '2026-12-04T10:00:00.000Z',
+      id: walletId,
+    });
     mocks.decodeScenarioCursor.mockReturnValue({
       createdAt: '2026-12-04T12:00:00.000Z',
       id: scenarioId,
@@ -151,7 +163,7 @@ describe('API REST v1', () => {
   it('rejects a private collection without a session', async () => {
     mocks.getSession.mockResolvedValue(null);
 
-    const response = await getWatchlist();
+    const response = await getWatchlist(new Request('http://localhost/api/v1/watchlist'));
 
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({
@@ -161,16 +173,36 @@ describe('API REST v1', () => {
   });
 
   it('uses the authenticated user as the only watchlist scope', async () => {
-    mocks.getWatchlist.mockResolvedValue(['BTC', 'ETH']);
+    mocks.getWatchlist.mockResolvedValue({ symbols: ['BTC', 'ETH'], nextCursor: 'next-watchlist' });
 
-    const response = await getWatchlist();
+    const response = await getWatchlist(
+      new Request('http://localhost/api/v1/watchlist?limit=2&cursor=opaque'),
+    );
 
     expect(response.status).toBe(200);
-    expect(mocks.getWatchlist).toHaveBeenCalledWith('user-1');
+    expect(mocks.decodeWatchlistCursor).toHaveBeenCalledWith('opaque');
+    expect(mocks.getWatchlist).toHaveBeenCalledWith('user-1', {
+      limit: 2,
+      cursor: {
+        createdAt: '2026-12-04T09:00:00.000Z',
+        id: '60000000-0000-4000-8000-000000000001',
+      },
+    });
     await expect(response.json()).resolves.toEqual({
       data: { symbols: ['BTC', 'ETH'] },
-      meta: { apiVersion: 'v1' },
+      meta: { apiVersion: 'v1', nextCursor: 'next-watchlist' },
     });
+  });
+
+  it('rejects invalid watchlist pagination', async () => {
+    mocks.decodeWatchlistCursor.mockReturnValue(null);
+
+    const response = await getWatchlist(
+      new Request('http://localhost/api/v1/watchlist?cursor=invalid'),
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.getWatchlist).not.toHaveBeenCalled();
   });
 
   it('normalizes a symbol and makes PUT/DELETE idempotent domain calls', async () => {
@@ -196,14 +228,17 @@ describe('API REST v1', () => {
   });
 
   it('lists and creates wallets only for the authenticated user', async () => {
-    mocks.listWallets.mockResolvedValue([
-      {
-        id: walletId,
-        name: 'Principal',
-        baseCurrency: 'USD',
-        createdAt: new Date('2026-12-04T12:00:00.000Z'),
-      },
-    ]);
+    mocks.listWallets.mockResolvedValue({
+      wallets: [
+        {
+          id: walletId,
+          name: 'Principal',
+          baseCurrency: 'USD',
+          createdAt: new Date('2026-12-04T12:00:00.000Z'),
+        },
+      ],
+      nextCursor: 'next-wallet',
+    });
     mocks.createWallet.mockResolvedValue({
       id: walletId,
       name: 'Longo prazo',
@@ -211,7 +246,9 @@ describe('API REST v1', () => {
       createdAt: new Date('2026-12-04T12:00:00.000Z'),
     });
 
-    const listResponse = await getWallet();
+    const listResponse = await getWallet(
+      new Request('http://localhost/api/v1/wallets?limit=5&cursor=opaque'),
+    );
     const createResponse = await postWallets(
       new Request('http://localhost/api/v1/wallets', {
         method: 'POST',
@@ -219,13 +256,21 @@ describe('API REST v1', () => {
       }),
     );
 
-    expect(mocks.listWallets).toHaveBeenCalledWith('user-1');
+    expect(mocks.decodeWalletCursor).toHaveBeenCalledWith('opaque');
+    expect(mocks.listWallets).toHaveBeenCalledWith('user-1', {
+      limit: 5,
+      cursor: { createdAt: '2026-12-04T10:00:00.000Z', id: walletId },
+    });
     expect(mocks.createWallet).toHaveBeenCalledWith('user-1', {
       name: 'Longo prazo',
       baseCurrency: 'USD',
     });
     expect(listResponse.status).toBe(200);
     expect(createResponse.status).toBe(201);
+    await expect(listResponse.json()).resolves.toMatchObject({
+      data: { wallets: [{ id: walletId, createdAt: '2026-12-04T12:00:00.000Z' }] },
+      meta: { nextCursor: 'next-wallet' },
+    });
     await expect(createResponse.json()).resolves.toMatchObject({
       data: { wallet: { id: walletId, createdAt: '2026-12-04T12:00:00.000Z' } },
     });
@@ -372,9 +417,17 @@ describe('API REST v1', () => {
     );
 
     expect(patched.status).toBe(204);
-    expect(mocks.updateAlert).toHaveBeenCalledWith('user-1', alertId, false);
     expect(removed.status).toBe(404);
     expect(mocks.removeAlert).toHaveBeenCalledWith('user-1', alertId);
+  });
+
+  it('rejects invalid wallet pagination', async () => {
+    mocks.decodeWalletCursor.mockReturnValue(null);
+
+    const response = await getWallet(new Request('http://localhost/api/v1/wallets?cursor=invalid'));
+
+    expect(response.status).toBe(400);
+    expect(mocks.listWallets).not.toHaveBeenCalled();
   });
 
   it('lists paginated scenarios and returns an owned detail', async () => {

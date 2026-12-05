@@ -216,3 +216,10 @@ Completar as lacunas do F3 original antes da F4, mantendo o uso de REST/CoinGeck
 - As duas coleções reutilizam cursor opaco `createdAt + id`, limite 1–100 e filtros Zod enumerados. A migration `0008_admin_api` adicionou índices globais e compostos por `role`/`event`; todos foram aplicados e confirmados no PostgreSQL local.
 - A primeira integração falhou porque o banco local já continha outro evento legítimo `SIGN_IN_FAILURE`; o teste foi corrigido para provar a semântica global do filtro sem pressupor banco vazio. A implementação não foi alterada para acomodar a fixture.
 - Mutações administrativas foram deliberadamente adiadas: troca de papel, suspensão e revogação precisam de reautenticação, proteção do último administrador e eventos de auditoria próprios.
+
+### Paginação de watchlist e carteiras em 4 de dezembro de 2026
+
+- As duas coleções privadas restantes passaram a aceitar `limit` 1–100 e cursor opaco `createdAt + id`. Diferentemente de alertas, cenários e administração, a ordem é ascendente para preservar a promessa v1 de ordem de criação, sem inverter resultados de clientes existentes.
+- A watchlist manteve `data.symbols` e carteiras mantiveram `data.wallets`; somente `meta.nextCursor` foi acrescentado. A função interna que alimenta o dashboard continua retornando a watchlist completa, separada da consulta limitada da API.
+- A migration `0009_owned_collections_pagination` removeu o índice antigo sem desempate e criou `(user_id, created_at, id)` nas duas tabelas. A aplicação foi registrada como migration 10 e os dois índices foram confirmados diretamente em `pg_indexes`.
+- Testes HTTP cobrem cursor válido/inválido e escopo da sessão. As integrações PostgreSQL controlam timestamps para provar duas páginas estáveis e isolamento entre usuários.

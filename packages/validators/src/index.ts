@@ -58,6 +58,13 @@ export const createWalletSchema = z.object({
 });
 export type CreateWalletInput = z.infer<typeof createWalletSchema>;
 
+export const ownedCollectionListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().min(1).max(500).optional(),
+});
+export const watchlistListQuerySchema = ownedCollectionListQuerySchema;
+export const walletListQuerySchema = ownedCollectionListQuerySchema;
+
 export const holdingSchema = z.object({
   quantity: z.number().finite().positive('A quantidade deve ser maior que zero.'),
   averageCostUsd: z.number().finite().min(0, 'O custo médio não pode ser negativo.'),

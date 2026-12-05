@@ -144,7 +144,7 @@ export const watchlistItems = pgTable(
   },
   (table) => [
     uniqueIndex('watchlist_items_user_symbol_unique').on(table.userId, table.symbol),
-    index('watchlist_items_user_created_index').on(table.userId, table.createdAt),
+    index('watchlist_items_user_created_id_index').on(table.userId, table.createdAt, table.id),
   ],
 );
 export const wallets = pgTable(
@@ -158,7 +158,10 @@ export const wallets = pgTable(
     baseCurrency: varchar('base_currency', { length: 8 }).default('USD').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [uniqueIndex('wallets_user_name_unique').on(table.userId, table.name)],
+  (table) => [
+    uniqueIndex('wallets_user_name_unique').on(table.userId, table.name),
+    index('wallets_user_created_id_index').on(table.userId, table.createdAt, table.id),
+  ],
 );
 export const holdings = pgTable(
   'holdings',

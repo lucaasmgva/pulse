@@ -91,7 +91,7 @@ F4 — Camada de API.
 
 ## F4 — Camada de API
 
-- **Status:** em andamento; cinco fatias REST versionadas implementadas e validadas.
+- **Status:** em andamento; seis fatias REST versionadas implementadas e validadas.
 - Criado o namespace `/api/v1` com envelopes estáveis de sucesso (`data`/`meta`) e erro (`error.code`/`error.message`), além de `X-Content-Type-Options: nosniff` nas respostas JSON.
 - `GET /api/v1/market` expõe somente o snapshot normalizado do contrato de mercado. A rota não revela configuração, chaves ou formato do provider; declara cache HTTP público de 30 segundos com stale-while-revalidate.
 - `GET /api/v1/watchlist`, `PUT /api/v1/watchlist/{symbol}` e `DELETE /api/v1/watchlist/{symbol}` usam exclusivamente a sessão Better Auth. O cliente não informa `userId`; inclusões e remoções são idempotentes e símbolos desconhecidos retornam `404`.
@@ -109,10 +109,13 @@ F4 — Camada de API.
 - Quinta fatia: `GET /api/v1/admin/users` e `GET /api/v1/admin/audit-logs` exigem papel `ADMIN`; sessões `USER` e `PRO` recebem `403`. Ambas usam cursor opaco, limite 1–100 e filtros enumerados (`role` e `event`).
 - A projeção de usuários não seleciona senha, contas OAuth, tokens, sessões ou passkeys. A auditoria omite deliberadamente o `detail` livre e expõe somente identidade mínima, evento e data. A migration `0008_admin_api` foi aplicada em 4 de dezembro de 2026 e os quatro índices globais/filtrados de paginação foram confirmados no PostgreSQL.
 - Validações da quinta fatia: validators têm 6 testes; web tem 15 arquivos/41 testes, todos executados com PostgreSQL real. Lint, typecheck e build dos 9 pacotes passaram, e o build reconheceu as duas novas rotas administrativas dinâmicas.
+- Sexta fatia: `GET /api/v1/watchlist` e `GET /api/v1/wallets` agora aceitam `limit` entre 1 e 100 e cursor opaco `createdAt + id`. As respostas preservam `data.symbols` e `data.wallets`, acrescentando somente `meta.nextCursor`; a ordenação continua histórica (mais antigo primeiro) para não inverter o contrato v1 existente.
+- A migration `0009_owned_collections_pagination` foi aplicada em 4 de dezembro de 2026. Ela substitui o índice incompleto da watchlist e cria índices `(user_id, created_at, id)` para watchlist e carteiras, ambos confirmados no PostgreSQL local. As integrações reais cobrem duas páginas e isolamento por titular.
+- Validações da sexta fatia: validators mantêm 6 testes; web tem 15 arquivos/43 testes executados com PostgreSQL real. Lint, typecheck, testes e build dos 9 pacotes passaram.
 
 ## Pendências honestas — F4
 
-- Mercado, watchlist, carteiras/holdings, alertas, cenários e administração somente leitura estão expostos. Paginação de watchlist/carteiras ainda não foi implementada.
+- Mercado, watchlist, carteiras/holdings, alertas, cenários e administração somente leitura estão expostos; todas as coleções potencialmente crescentes da API possuem limite e paginação por cursor.
 - Administração ainda não permite alterar papel, suspender contas ou revogar sessões; essas mutações exigem política de reautenticação, proteção contra remover o último admin e auditoria própria antes de serem expostas.
 - A API de alertas persiste regras, mas o worker de avaliação de preços, o histórico de disparos e a entrega de notificações pertencem a uma fase de processamento/observabilidade posterior.
 - Cenários persistem premissas estruturadas, mas ainda não há motor de projeção financeira nem catálogo público de cenários publicados.

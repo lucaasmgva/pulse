@@ -5,10 +5,17 @@
  * @modulo   M8 Camada de API
  */
 import { randomUUID } from 'node:crypto';
-import { createDatabaseConnection, users } from '@pulse/db';
-import { eq } from 'drizzle-orm';
+import { createDatabaseConnection, users, wallets } from '@pulse/db';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createWallet, getWallet, listWallets, removeHolding, upsertHolding } from './wallets';
+import {
+  createWallet,
+  decodeWalletCursor,
+  getWallet,
+  listWallets,
+  removeHolding,
+  upsertHolding,
+} from './wallets';
 
 const databaseUrl = process.env.DATABASE_URL;
 const integration = databaseUrl ? describe : describe.skip;
@@ -41,12 +48,34 @@ integration('wallet persistence', () => {
       if (!first || !second) throw new Error('Não foi possível criar usuários de teste.');
 
       const wallet = await createWallet(first.id, { name: 'Principal', baseCurrency: 'USD' });
+      const reserve = await createWallet(first.id, { name: 'Reserva', baseCurrency: 'USD' });
       expect(wallet).not.toBeNull();
+      expect(reserve).not.toBeNull();
       expect(await createWallet(first.id, { name: 'Principal', baseCurrency: 'USD' })).toBeNull();
-      expect(await listWallets(second.id)).toEqual([]);
+      expect(await listWallets(second.id, { limit: 20 })).toEqual({
+        wallets: [],
+        nextCursor: null,
+      });
 
       const walletId = wallet?.id;
-      if (!walletId) throw new Error('Não foi possível criar carteira de teste.');
+      const reserveId = reserve?.id;
+      if (!walletId || !reserveId) throw new Error('Não foi possível criar carteira de teste.');
+      await db
+        .update(wallets)
+        .set({ createdAt: sql`'2026-12-04T10:00:00Z'::timestamptz` })
+        .where(eq(wallets.id, walletId));
+      await db
+        .update(wallets)
+        .set({ createdAt: sql`'2026-12-04T11:00:00Z'::timestamptz` })
+        .where(eq(wallets.id, reserveId));
+      const firstPage = await listWallets(first.id, { limit: 1 });
+      expect(firstPage.wallets.map((item) => item.id)).toEqual([walletId]);
+      const cursor = decodeWalletCursor(firstPage.nextCursor ?? '');
+      expect(cursor).not.toBeNull();
+      if (!cursor) throw new Error('O cursor de carteiras deveria ser válido.');
+      const secondPage = await listWallets(first.id, { limit: 1, cursor });
+      expect(secondPage.wallets.map((item) => item.id)).toEqual([reserveId]);
+      expect(secondPage.nextCursor).toBeNull();
       expect(
         await upsertHolding(first.id, walletId, 'BTC', { quantity: 1, averageCostUsd: 50000 }),
       ).toBe(true);

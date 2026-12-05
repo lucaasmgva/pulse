@@ -15,6 +15,8 @@ import {
   holdingSchema,
   marketSymbolSchema,
   signUpSchema,
+  walletListQuerySchema,
+  watchlistListQuerySchema,
 } from './index.js';
 
 describe('signUpSchema', () => {
@@ -43,6 +45,8 @@ describe('portfolio schemas', () => {
     });
     expect(holdingSchema.safeParse({ quantity: 0, averageCostUsd: 100 }).success).toBe(false);
     expect(holdingSchema.safeParse({ quantity: 1, averageCostUsd: -1 }).success).toBe(false);
+    expect(watchlistListQuerySchema.parse({ limit: '25' }).limit).toBe(25);
+    expect(walletListQuerySchema.safeParse({ limit: '101' }).success).toBe(false);
   });
 });
 

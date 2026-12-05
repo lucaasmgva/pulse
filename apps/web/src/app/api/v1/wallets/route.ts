@@ -4,11 +4,11 @@
  * @porque   O cliente controla descrição/moeda, mas nunca a identidade proprietária.
  * @modulo   M8 Camada de API
  */
-import { createWalletSchema } from '@pulse/validators';
+import { createWalletSchema, walletListQuerySchema } from '@pulse/validators';
 import { apiError, apiJson } from '../../../../lib/api/http';
 import { isApiErrorResponse as isInvalidRequest, readJson } from '../../../../lib/api/request';
 import { isApiErrorResponse, requireApiSession } from '../../../../lib/api/session';
-import { createWallet, listWallets } from '../../../../lib/portfolio/wallets';
+import { createWallet, decodeWalletCursor, listWallets } from '../../../../lib/portfolio/wallets';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,12 +21,27 @@ function walletJson(wallet: {
   return { ...wallet, createdAt: wallet.createdAt.toISOString() };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await requireApiSession();
   if (isApiErrorResponse(session)) return session;
-  const wallets = await listWallets(session.user.id);
+  const url = new URL(request.url);
+  const parsed = walletListQuerySchema.safeParse({
+    limit: url.searchParams.get('limit') ?? undefined,
+    cursor: url.searchParams.get('cursor') ?? undefined,
+  });
+  if (!parsed.success) return apiError(400, 'VALIDATION_ERROR', 'Paginação de carteiras inválida.');
+  const cursor = parsed.data.cursor ? decodeWalletCursor(parsed.data.cursor) : undefined;
+  if (parsed.data.cursor && !cursor)
+    return apiError(400, 'VALIDATION_ERROR', 'Cursor de carteiras inválido.');
+  const page = await listWallets(session.user.id, {
+    limit: parsed.data.limit,
+    ...(cursor ? { cursor } : {}),
+  });
   return apiJson(
-    { data: { wallets: wallets.map(walletJson) }, meta: { apiVersion: 'v1' } },
+    {
+      data: { wallets: page.wallets.map(walletJson) },
+      meta: { apiVersion: 'v1', nextCursor: page.nextCursor },
+    },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
 }

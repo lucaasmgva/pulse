@@ -6,7 +6,7 @@
  */
 import { createDatabaseConnection, holdings, wallets } from '@pulse/db';
 import type { CreateWalletInput, HoldingInput } from '@pulse/validators';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gt, or } from 'drizzle-orm';
 
 const localDatabaseUrl = 'postgresql://pulse:pulse_local_only@localhost:5432/pulse';
 
@@ -31,10 +31,52 @@ export interface WalletDetail extends WalletRecord {
   readonly holdings: readonly HoldingRecord[];
 }
 
-export async function listWallets(userId: string): Promise<readonly WalletRecord[]> {
+interface WalletCursor {
+  readonly createdAt: string;
+  readonly id: string;
+}
+
+function encodeWalletCursor(wallet: WalletRecord): string {
+  return Buffer.from(
+    JSON.stringify({ createdAt: wallet.createdAt.toISOString(), id: wallet.id }),
+  ).toString('base64url');
+}
+
+export function decodeWalletCursor(cursor: string): WalletCursor | null {
+  try {
+    const value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown;
+    if (!value || typeof value !== 'object') return null;
+    const candidate = value as Record<string, unknown>;
+    if (typeof candidate.createdAt !== 'string' || Number.isNaN(Date.parse(candidate.createdAt)))
+      return null;
+    if (
+      typeof candidate.id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        candidate.id,
+      )
+    )
+      return null;
+    return { createdAt: candidate.createdAt, id: candidate.id };
+  } catch {
+    return null;
+  }
+}
+
+export async function listWallets(
+  userId: string,
+  options: { readonly limit: number; readonly cursor?: WalletCursor },
+) {
   const { close, db } = openDatabase();
   try {
-    return await db
+    const cursorDate = options.cursor ? new Date(options.cursor.createdAt) : undefined;
+    const pagination =
+      cursorDate && options.cursor
+        ? or(
+            gt(wallets.createdAt, cursorDate),
+            and(eq(wallets.createdAt, cursorDate), gt(wallets.id, options.cursor.id)),
+          )
+        : undefined;
+    const rows = await db
       .select({
         id: wallets.id,
         name: wallets.name,
@@ -42,8 +84,17 @@ export async function listWallets(userId: string): Promise<readonly WalletRecord
         createdAt: wallets.createdAt,
       })
       .from(wallets)
-      .where(eq(wallets.userId, userId))
-      .orderBy(asc(wallets.createdAt));
+      .where(pagination ? and(eq(wallets.userId, userId), pagination) : eq(wallets.userId, userId))
+      .orderBy(asc(wallets.createdAt), asc(wallets.id))
+      .limit(options.limit + 1);
+    const pageWallets = rows.slice(0, options.limit);
+    return {
+      wallets: pageWallets,
+      nextCursor:
+        rows.length > options.limit
+          ? encodeWalletCursor(pageWallets[pageWallets.length - 1] as WalletRecord)
+          : null,
+    };
   } finally {
     await close();
   }
