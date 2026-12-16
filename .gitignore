@@ -1,0 +1,12 @@
+/.clinerules/
+/.clineignore
+/node_modules/
+/.next/
+/playwright-report/
+/test-results/
+/storybook-static/
+/next-env.d.ts
+*.tsbuildinfo
+*.log
+.env*
+!.env.example

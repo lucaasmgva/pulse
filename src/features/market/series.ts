@@ -1,0 +1,55 @@
+export const limit = 60;
+const price = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 8,
+});
+const small = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 5 });
+const percent = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  signDisplay: "exceptZero",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+export function formatPrice(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return "Unavailable";
+  return (value < 0.001 ? small : price).format(value);
+}
+export function change(open: number, close: number) {
+  const ratio = (close - open) / open;
+  if (open <= 0 || close <= 0 || !Number.isFinite(ratio)) return null;
+  const direction = ratio > 0 ? "up" : ratio < 0 ? "down" : "flat";
+  const label =
+    ratio !== 0 && Math.abs(ratio) < 0.00005
+      ? `${ratio > 0 ? "+" : "−"}<0.01%`
+      : percent.format(ratio);
+  return { direction, label } as const;
+}
+export function append(samples: readonly number[], value: number) {
+  if (!Number.isFinite(value) || value <= 0) return samples;
+  return Object.freeze([...samples.slice(1 - limit), value]);
+}
+export function geometry(input: readonly number[]) {
+  const samples = input.slice(-limit);
+  if (samples.length < 2 || samples.some((n) => !Number.isFinite(n) || n <= 0))
+    return null;
+  const low = Math.min(...samples),
+    high = Math.max(...samples);
+  const first = samples[0],
+    last = samples[samples.length - 1];
+  const points = samples
+    .map((value, index) => {
+      const x = 4 + (312 * index) / (samples.length - 1);
+      const y = low === high ? 40 : 74 - 68 * ((value - low) / (high - low));
+      return `${x.toFixed(2)},${y.toFixed(2)}`;
+    })
+    .join(" ");
+  return {
+    points,
+    low,
+    high,
+    first,
+    last,
+    trend: last > first ? "Up" : last < first ? "Down" : "Flat",
+    count: samples.length,
+  };
+}

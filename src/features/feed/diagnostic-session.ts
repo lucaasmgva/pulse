@@ -1,0 +1,266 @@
+import { append } from "../market/series";
+import { type Message, readCatalog } from "./contracts";
+import { type Dashboard, featured } from "./dashboard-data";
+import { createDemo, type profiles } from "./demo";
+import { createMarket } from "./market";
+import { reconciliation } from "./reconcile";
+
+export type Profile = keyof typeof profiles;
+export type Reading = {
+  cards?: ReadonlyMap<string, NonNullable<Reading["card"]>>;
+  sync?: string;
+  card?: {
+    base: string;
+    quote: string;
+    symbol: string;
+    samples: readonly number[];
+    ageSeconds: number;
+    state: "stale" | "quiet" | "fresh" | "unknown";
+  };
+  connection: string;
+  freshness: string;
+  last: number | null;
+  age: number | null;
+  reconnects: number;
+  accepted: number;
+  invalid: number;
+};
+export const initial: Reading = {
+  connection: "Connecting",
+  freshness: "Unknown",
+  last: null,
+  age: null,
+  reconnects: 0,
+  accepted: 0,
+  invalid: 0,
+};
+
+function wait(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    }
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+export function startDemo(
+  profile: Profile,
+  seed: number,
+  report: (reading: Reading) => void,
+) {
+  const origin = { source: "demo", generation: 1 } as const;
+  const demo = createDemo({ profile, seed, generation: 1, durationMs: 60000 });
+  const catalog = readCatalog(demo.catalog);
+  if (!catalog) throw new Error("Invalid demo catalog");
+  const now = () => performance.now();
+  const gap = profile === "calm" ? 300 : 3000;
+  const history = new Map<
+    string,
+    {
+      samples: readonly number[];
+      at: number;
+      stale: boolean;
+      uncertain?: boolean;
+    }
+  >();
+  let cards = new Map<string, NonNullable<Reading["card"]>>();
+  let syncStatus = "Checking snapshot";
+  let activation = 0;
+  function interrupt() {
+    activation++;
+    market.interrupt();
+    for (const pair of history.values()) pair.stale = true;
+    sync.cancel();
+    syncStatus = "Coverage interrupted";
+  }
+  const market = createMarket({
+    catalog,
+    origin,
+    symbols: [...catalog.keys()],
+    visibility: document,
+    now,
+    maxAgeMs: gap,
+    silenceMs: gap,
+    assess: () => ({ accepted: true, freshness: "fresh" }),
+    onPrice(event, at) {
+      const key = event.market.symbol;
+      if (!featured.includes(key)) return;
+      const old = history.get(key);
+      history.set(key, {
+        samples: append(
+          old && !old.stale ? old.samples : [],
+          Number(event.close),
+        ),
+        at,
+        stale: false,
+      });
+    },
+  });
+  const controller = new AbortController();
+  const sync = reconciliation(market, now, (signal) =>
+    fetch(`/api/snapshot?profile=${profile}`, {
+      signal,
+      cache: "no-store",
+      redirect: "error",
+    }),
+  );
+  const { signal } = controller;
+  let disconnected = false,
+    silent = false,
+    awaiting = false;
+  let last: number | null = null,
+    arrival: number | null = null;
+  let accepted = 0,
+    invalid = 0,
+    reconnects = 0;
+  function sample() {
+    const age = arrival === null ? null : now() - arrival;
+    const stale = age !== null && (disconnected || awaiting || age > gap);
+    if (stale && !awaiting) {
+      interrupt();
+      awaiting = true;
+    }
+    const next = new Map(cards);
+    for (const [symbol, row] of history) {
+      const selected = catalog?.get(symbol);
+      if (!selected) continue;
+      const pairAge = now() - row.at;
+      const ageSeconds = Math.floor(pairAge / 1000);
+      const state = row.stale
+        ? "stale"
+        : row.uncertain
+          ? "unknown"
+          : pairAge > 10000
+            ? "quiet"
+            : "fresh";
+      const card = cards.get(symbol);
+      if (
+        card?.samples !== row.samples ||
+        card.ageSeconds !== ageSeconds ||
+        card.state !== state
+      )
+        next.set(
+          symbol,
+          Object.freeze({
+            base: selected.baseAsset,
+            quote: selected.quoteAsset,
+            symbol,
+            samples: row.samples,
+            ageSeconds,
+            state,
+          }),
+        );
+    }
+    cards = next;
+    report({
+      card: cards.get(featured[0]),
+      cards,
+      sync: syncStatus,
+      connection: disconnected ? "Disconnected" : "Connected",
+      freshness:
+        age === null ? "Unknown" : stale ? "No recent updates" : "Fresh",
+      last,
+      age,
+      reconnects,
+      accepted,
+      invalid,
+    });
+  }
+  function receive(message: Message) {
+    if (disconnected || silent || signal.aborted) return;
+    if (arrival !== null && message.receivedMs - arrival > gap && !awaiting)
+      interrupt();
+    const result = market.ingest(message);
+    if (result.error) invalid++;
+    if (result.accepted.length) {
+      accepted += result.accepted.length;
+      last = Date.now();
+      arrival = message.receivedMs;
+      awaiting = false;
+    }
+  }
+  async function replay() {
+    while (!signal.aborted) {
+      const start = now();
+      await demo.run({ now, wait }, receive, signal);
+      if (!signal.aborted)
+        await wait(Math.max(0, 60000 - (now() - start)), signal);
+      if (!signal.aborted) interrupt();
+    }
+  }
+  function activate() {
+    const started = now();
+    const id = ++activation;
+    syncStatus = "Checking snapshot";
+    void sync.activate(origin).then((keys) => {
+      if (signal.aborted || id !== activation || disconnected) return;
+      syncStatus = keys.length ? "Snapshot checked" : "Snapshot uncertain";
+      for (const key of keys)
+        if (featured.includes(key) && !history.get(key)?.samples.length)
+          history.set(key, { samples: [], at: started, stale: false });
+      sample();
+    });
+  }
+  void replay();
+  sample();
+  const timer = setInterval(sample, 200);
+  return {
+    view: market.view,
+    hydrate(snapshot: Dashboard) {
+      const hydrated = market.beginSnapshot()(
+        {
+          source: snapshot.source,
+          generation: snapshot.generation,
+          receivedMs: now(),
+          channel: { type: "snapshot" },
+          text: snapshot.text,
+        },
+        snapshot.ageMs,
+      );
+      for (const key of hydrated)
+        if (featured.includes(key))
+          history.set(key, {
+            samples: [],
+            at: now() - (snapshot.ageMs ?? 0),
+            stale: false,
+            uncertain: true,
+          });
+      sample();
+      activate();
+    },
+    disconnect() {
+      disconnected = !disconnected;
+      silent = false;
+      awaiting = true;
+      interrupt();
+      if (!disconnected) {
+        reconnects++;
+        activate();
+      }
+      sample();
+    },
+    silence() {
+      silent = !silent;
+      sample();
+    },
+    malformed() {
+      receive({
+        ...origin,
+        channel: { type: "stream" },
+        receivedMs: now(),
+        text: "{",
+      });
+      sample();
+    },
+    dispose() {
+      controller.abort();
+      sync.cancel();
+      clearInterval(timer);
+      market.dispose();
+    },
+  };
+}

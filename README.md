@@ -1,0 +1,358 @@
+# Pulse
+
+Personal crypto market dashboard, milestone 4 (V4.3.1). The home page shows six simulated pairs, a browser-local watchlist and feed diagnostics. No live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+
+Informational only, not investment advice
+
+## Run locally
+
+Use Git, Node 26.14.0 and pnpm 12.26.0. No API keys are needed. Set `NEXT_TELEMETRY_DISABLED=1` in the shell first. PowerShell:
+
+```powershell
+$env:NEXT_TELEMETRY_DISABLED='1'
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open localhost:3000. Stop development before checking production. `prepare` configures Husky; the pre-commit hook runs lint-staged on supported source/config files. The full checks are:
+
+```sh
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+pnpm exec playwright install chromium firefox webkit
+pnpm e2e
+pnpm storybook:build
+pnpm audit
+pnpm start
+```
+
+GitHub Actions runs frozen install, type generation + strict TypeScript, Biome (formatting and warnings included), offline domain tests, production build and Playwright with axe on push and pull requests. CI installs browsers with `--with-deps`. Locally install the browsers once per Playwright version. The E2E runner starts and stops its own server on loopback port 31725. Audit is a separate registry-dependent check: inspect severity, exposure and mitigations, not just the exit code. Never treat network failure as clean.
+
+## Architecture
+
+```text
+Request cookie -> validated theme -> Server Components (layout + home)
+                                     | HTML data-theme + Card
+                                     v
+System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
+                                     ^                  | next request
+                                     +------ cookie ----+
+```
+
+## Decisions: milestone 4 - Hybrid dashboard
+
+```text
+Server REST fixtures -> validated catalog + serializable snapshot -> initial HTML
+Activation -> bounded aggregate read -> per-key revision guard -> market store
+Shared feed -> accepted miniTickers -> alerts + session observations -> cards
+Browser storage -> validated preferences after hydration -> watchlist filter
+```
+
+**Snapshot ownership.** The server renders the initial quotes and the first client render uses the same data, not a loading shell. One per-session market store owns subsequent display prices. The default REST reader uses local responses shaped like exchangeInfo and ticker/24hr. The fixed-host HTTP path was exercised with injected responses only. No live request or live cache/clock guarantee. The local no-store snapshot endpoint accepts only a single calm or burst profile. No client historical cache: six series of up to 60 observations, starting a new window after a gap. Reconsider history caching when fetching real history becomes necessary.
+
+After activation the feed runs without waiting for the aggregate. One in-flight read, 2.5 s timeout, one 300 ms delayed retry for transient errors, no automatic retry on timeout or HTTP 418/429. Reject old requests, generations, incompatible sources, cached or unproven ages and duplicate keys. Without comparable clocks, an observed tick takes precedence, including ticks preceding a request. This can keep old quotes uncertain until a new valid tick. Snapshot corrections never evaluate alerts. The five transition cases use controlled fixtures; in the browser a delayed response corrected DEMO26 from 120 to 125 USDT while DEMO14 stayed at 114. This is synthetic, not exchange evidence.
+
+**In one sentence:** Correct a silent pair without rolling back another pair or inventing a crossing.
+
+**Watchlist.** Hydrate the separate versioned demo preferences store after mount. Persist only unique featured IDs, not market snapshots. Denied storage falls back to memory. Removing a filtered pair returns focus to the filter. Correction: axe caught a visible-label mismatch; the toggle now exposes its visible Watchlist text plus the pair. Revisit the six-key limit when the catalog UI expands.
+
+**In one sentence:** A stored preference may change the view but cannot change the initial server quote or alert stream.
+
+### E1 and E2 - protocol and recovery
+
+Run `pnpm test` first, then `node bench/run.mjs --cards` with the Chromium tab visible. If interrupted before another app build, use `node bench/run.mjs --cards --resume=experiment-XXXXXX` with the actual directory printed at startup. A normal Next build can clear the temporary directory; archive the JSONL first. Each complete row is appended and flushed. The runner checks for duplicate trials, invalid counts, inconsistent outcomes and changed inputs. The page retains the progress label while each measured React root is recreated.
+
+Windows, Core i7-1355U, 15.68 GiB RAM, 1920x1080 at 60 Hz, Chromium 160.0.8195.19 headed at 1280x800, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 isolated production webpack build with React profiling. Measured worktree `ecf055d84d03597e89e2f353bcd39e7b37e8b506f64253822eeb3624bfde6c73`, build ID `pU37ZO4qVk-zsN65G3RO_`. Seed 42, one alert, 300 symbols, six real PriceCards in a benchmark grid, not the full dashboard. Calm smoke: 10 accepted items per policy. Five alternating rounds per configuration, fresh 5 s warmup discarded, 30 s measurement (29.999-30.016 s). E1 uses granular row selectors throughout. E2 uses a separate set of runs with fixed message publication and either entire-store or row subscriptions. The app selects open and close fields.
+
+Correction: the first process stopped after 42 trials for an undetermined reason. Its saved prefix was verified byte-for-byte. The last eight trials reused the original build in a new browser session with a once-per-second progress label outside the measured root. Idle rAF p50/p95/p99 over 120 intervals changed from 16.7/18.7/66.6 to 16.7/17.0/17.3 ms. Session, instrumentation and machine noise limit comparisons. First four complete rounds alone also favor keeping message (priority median cost 44.45 ms vs 46.20 ms for frame). [Raw results, including both calibrations](bench/cards-2026-12-16.jsonl).
+
+All 50 unique trials matched trigger identities and six final prices within each scenario. No visibility interruptions, rejects, net no-ops or pending keys after draining. Every run reached all 300 keys. Synthetic proxy: 30 packets of 100 distinct keys at 1 s intervals, 3,000 accepted, 2,700 repeats. Burst: 15 groups of ten 100-item packets at 5 ms spacing every 2 s, 15,000 accepted, 14,700 repeats. Before drain only frame had pending keys (100 proxy, 100-300 burst). Only burst frame replaced candidates: median 5,076 of 15,000 [4,744-6,277]. These are simulated loads, not public feed samples.
+
+### E1 - medians [min-max] across five trials
+
+| Scenario        | Policy  | Msg/s | Accepted/s | Publ/s          | Retained n        | Receive to publish p50 / p95 (ms) | Selector ms/run  | Processing ms/run   |
+| --------------- | ------- | ----- | ---------- | --------------- | ----------------- | --------------------------------- | ---------------- | ------------------- |
+| synthetic proxy | item    | 1     | 100        | 99.99           | 3000              | 1.9 / 4.9 [3.8-5.8]               | 7.7 [6.8-11.5]   | 88.7 [84.6-133.9]   |
+| synthetic proxy | message | 1     | 100        | 1               | 3000              | 1.3 / 2.3 [1.8-2.7]               | 0.3 [0.1-0.5]    | 48.3 [32.1-52.6]    |
+| synthetic proxy | frame   | 1     | 100        | 1               | 3000              | 14.6 / 17.5 [16.8-23.9]           | 0.3 [0.1-0.5]    | 44.1 [36.7-49.3]    |
+| burst           | item    | 5     | 500        | 499.98          | 15000             | 0.9 / 2.3 [2.2-3.6]               | 27.3 [19.9-73.2] | 240.6 [207-499.2]   |
+| burst           | message | 5     | 500        | 5               | 15000             | 0.7 / 1.6 [1.2-4.9]               | 1.7 [0.7-11.5]   | 208 [106.7-257.4]   |
+| burst           | frame   | 5     | 500        | 1.67 [1.53-1.8] | 9924 [8723-10256] | 7.1 / 16.7 [13.9-19.2]            | 0.5 [0.2-0.7]    | 125.7 [117.1-188.9] |
+
+| E1 cards      | Renders/s per card (median / worst) | Commits/s | Frame p95 ms     | Interaction p95 ms |
+| ------------- | ----------------------------------- | --------- | ---------------- | ------------------ |
+| proxy item    | 0.32 / 0.37                         | 0.43      | 17.4 [17.2-18]   | 21.9 [18.9-36.1]   |
+| proxy message | 0.32 / 0.37                         | 0.43      | 17.2 [17.1-17.5] | 21 [20.2-37.4]     |
+| proxy frame   | 0.32 / 0.37                         | 0.43      | 17.3 [17.1-17.5] | 20.4 [19.5-33.3]   |
+| burst item    | 1.48 / 1.53                         | 1.8       | 17.3 [17.1-18.3] | 35.4 [25.8-60]     |
+| burst message | 1.45 / 1.53                         | 1.7       | 17.6 [17.1-19.6] | 45.8 [17.8-165.8]  |
+| burst frame   | 1.05 / 1.10                         | 1.23      | 18.6 [17.1-19]   | 39.3 [19.9-175.8]  |
+
+Rounded rates use elapsed seconds. Latencies use nearest ranks per run, last retained arrival to first store subscriber, not pixels. Processing covers timed ingestion and deferred flush work including synchronous selection. Selector timings also include React reads outside ingestion and have limited timer precision; do not add them to processing. Render counts are instrumented card-wrapper calls; commits are post-mount React Profiler callbacks for the grid. Interaction measures scheduled synthetic button toggle to the next rAF observing the changed attribute, 15 actions per run, not field INP. No uninstrumented overhead estimate.
+
+**Keep message.** The priority proxy required at least 20% reproducible processing savings, no more than 20 ms extra p95 and no relevant regression. Frame saved 8.7% by median cost, cleared 20% in only one paired round and added 15.2 ms to median p95. Burst saved 39.6% by median cost but results varied widely, with higher median frame interval p95. Review at milestones 6 and 10.
+
+**In one sentence:** Waiting for a frame did not reliably improve the priority workload and delayed published prices.
+
+### E2 - fixed message policy, independent trials
+
+| Scenario / subscription | Selector calls   | Selector ms   | Copied slots | Renders/s per card | Commits/s | Profiler render ms/run |
+| ----------------------- | ---------------- | ------------- | ------------ | ------------------ | --------- | ---------------------- |
+| proxy broad             | 540              | 0.1           | 4530         | 1                  | 1         | 12.6 [10.1-13.8]       |
+| proxy granular          | 296              | 0.3 [0.2-0.9] | 4530         | 0.32               | 0.43      | 7.1 [4.6-10.1]         |
+| burst broad             | 1656 [1572-2352] | 1.2 [1-2]     | 24346        | 2.1 [1.87-4.03]    | 2.1       | 38.7 [31.2-41.6]       |
+| burst granular          | 1322 [1290-1442] | 0.7 [0.4-0.9] | 24346        | 1.17 [1.08-1.52]   | 1.43      | 29.5 [15.2-47.8]       |
+
+**Keep granular selectors.** They reduced median render calls without changing copied slots. They did not improve every metric: burst median interaction p95 was 37.7 vs 29.6 ms broad, processing 188.9 vs 175.5 ms and one frame p95 reached 29.4 ms. Recheck under full dashboard load before claiming responsiveness gains.
+
+**In one sentence:** Selecting the pair reduces unrelated work, but fewer renders alone do not prove a faster interface.
+
+### Milestone 4 evidence, 2026-12-16 (UTC-03:00)
+
+Final uncommitted tree `16eeda3db535ef89996723f509d56e60e34a2747f4e28e235bccb75720123822` using the milestone 1 method. Local frozen installation, typecheck, lint, 72 Vitest tests, production Next build, Storybook build, 18 Playwright/axe tests (three browsers, 31.2 s) and Chrome smoke at 360/1280 px passed. Audit clean, exit 0. Remote CI unverified. No new dependencies. Public probes, live data validation and WebKit theme persistence remain pending.
+
+## Decisions: milestone 3 - PriceCard
+
+```text
+Accepted demo miniTicker -> bounded session samples -> SVG and text summary
+                         -> message snapshot -> open/close selectors -> native quote and 24h change
+```
+
+**Window and freshness.** Follow the first accepted pair in the session. Keep up to 60 immutable observations, including repeat prices, rather than fetching histories or filling gaps. Horizontal spacing is by observation, not elapsed time. Fewer than two samples show an explicit empty chart. After interruption the old value remains identified; only a new observation of that pair starts the next window. The demo quiet threshold of 10 seconds is a display heuristic, independent of transport and global silence, not live calibration. A profile or seed change starts a new session.
+
+The signed rolling change compares miniTicker close with open before display rounding. The simulator supplies a synthetic opening reference, not a measured day of trading. The session trend can differ from the 24h direction. Native units and en-US formatting are for display only; alert decimals are unchanged. Container queries adapt the card without viewport assumptions. The 420 ms glow is limited to once per second per card and disabled with reduced motion. Ticks are not live announcements. Keep `message`; measure render and subscription costs in milestone 4 rather than inferring them here.
+
+**In one sentence:** A connected feed does not make a silent pair current, and a session sparkline is not a 24-hour history.
+
+**Component review.** Run `pnpm storybook` and open localhost:6006, Market / PriceCard. Switch the toolbar theme and resize the preview. The 11 stories isolate rising, falling, flat, first observation, loading, empty, error, quiet, reconnecting, unavailable live and unknown freshness. Only demo fixtures supply chart values. The live preview is offline and empty. Use `pnpm storybook:build` locally; reconsider a dedicated CI build at milestone 8 if maintained. No page replicas or additional add-ons.
+
+Storybook and its Next.js Vite integration are pinned at 11.0.6, Vite at 8.4.4 for tooling only. Next still builds with Turbopack. Telemetry is disabled. Reviewed the lockfile including platform binaries. The initial frozen install blocked esbuild 0.28.2 postinstall. Explicitly deny that script instead of allowing a fallback download; the platform package performed a local TS transform and the frozen install and builds passed. Recheck on other platforms. Storybook warns about automatic type extraction with TypeScript 7, chunk size and client directives in the preview bundle. Docgen is off; typed stories and the actual Next build are checked separately. No second compiler was installed.
+
+**In one sentence:** Isolate visual states without changing the application bundler or requiring live data.
+
+### Milestone 3 evidence, 2026-12-16 (UTC-03:00)
+
+Uncommitted tree SHA-256 `2134950d1c65a29c836fb595c3f24a40ae8efd1125a5af42bd5cb333dca64c8f` using the milestone 1 method. Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production. Local frozen install, strict typecheck, Biome, 63 Vitest checks, build and Storybook build passed. `pnpm e2e --reporter=list`: 12 passed in 24.4 s, one full run with two workers across Chromium, Firefox and WebKit. Demo seed 42, Calm and Burst; no public feed. No axe violations reported in scanned states; not a complete accessibility audit. Independent Chrome 158 smoke passed at 360 and 1280 px including keyboard, contrast and theme checks. Audit clean, exit 0. Remote CI unverified. Public probes and WebKit theme persistence remain pending.
+
+Correction: the first Storybook preview inherited the same light background twice. Applying the theme at the document root fixed it. Checked all 11 static stories in Chromium at dark 760 px and light 360 px, with distinct computed backgrounds and no horizontal overflow; reviewed screenshots. Correction: the reconnect test initially expected freshness after 200 ms. Seed 42 updates other symbols first; DEMO14 returns at 5,000 ms from session start. The test now verifies stale state during that interval and a single new sample on recovery.
+
+## Decisions: checkpoint 2.6 - E1 engine only
+
+**Keep `message` provisionally.** Before measuring, we required a reproducible 20% reduction in processing including selection on the priority synthetic proxy, at most 20 ms added p95 latency and no material regression. `frame` saved 8.7% comparing median costs (50.6 to 46.2 ms per 30 s); it met the cost threshold in only two of five paired rounds and cost more in three. Median p95 rose by 17.3 ms. Both published exactly 30 times. Under burst, `frame` cut median publications from 150 to 53 but saved only 4.6% of median processing time and added 11.9 ms to median p95. Fewer publications alone do not justify scheduling complexity. `item` is diagnostic only. Revisit with real cards at milestone 4, holding selector scope fixed.
+
+**In one sentence:** A frame can merge repeated keys across packets, but waiting for it did not reliably pay for itself on the expected synthetic workload.
+
+### Protocol and coverage
+
+Run `pnpm test` before `node bench/run.mjs` from the project root with Playwright Chromium installed. Leave the headed tab visible. Copy the printed JSONL file before rebuilding the app. The launcher builds a separate Next 16.5.2 production project with bundled webpack, using the same engine, catalog, normalized input, one alert and close selector per key (one alert total, on DEMO1USDT). No comparison UI or alternative scheduler is enabled on the product route. Controlled Vitest replay compared ordered accepted items, indexed rejections, trigger identity, candle output, final alert state and snapshots after draining. The 99/101/99 crossing fired at 101 before the frame. Counters reconcile retained changes, substitutions and no-ops.
+
+Windows, Core i7-1355U, 15.68 GiB RAM, 1920x1080 at 60 Hz, Chromium 160.0.8195.19 via Playwright 1.66.0, 1280x800 viewport, Node 26.14.0, pnpm 12.26.0. Seed 42. Smoke: 2 s per policy, calm, 30 symbols, ten messages and ten accepted items each. Five rounds per cell with rotating policy and alternating scenario order, separate 5 s warmup discarded before each 30 s collection. Actual windows 30.001-30.016 s, no observed visibility interruption. No public probe: these are synthetic results only.
+
+Both scenarios use 300 keys and 100 distinct keys per packet, starting at a seeded offset. Proxy: one packet per second, 30 messages and 3,000 items per run. Burst: ten packets at 5 ms spacing every 2 s, 150 messages and 15,000 items. Every run reached all 300 keys and accepted all scheduled items, with 2,700 or 14,700 repeat observations respectively. No rejects, no net no-ops, no pending keys after drain. Before drain only `frame` had pending keys: 100 proxy and 100-231 burst. Only burst `frame` replaced candidates (median 4,864, range 4,356-5,499). Synthetic volume changes can make a row change even when close is unchanged.
+
+### Results - medians of five runs [min-max]
+
+Rates use actual elapsed seconds, rounded. Latency uses the same monotonic browser clock at packet arrival and first store subscriber, per changed key using the last retained arrival. Nearest-rank percentiles per run, not pooled. Omitted values have no latency sample. Cost includes parsing, validation, evaluation, copies, synchronous subscriptions, timed frame flushes and instrumentation, excluding generator and scheduler wait. Selector time is the nested subscriber block, not additive. Very short intervals are sensitive to clock resolution. Full per-run data: [JSONL](bench/e1-2026-12-16.jsonl).
+
+| Scenario        | Policy  | Msg/s | Accepted/s | Publ/s           | Retained n         | Receive to publish p50 / p95 (ms) | Selector cost (ms/run) | Total cost (ms/run) |
+| --------------- | ------- | ----- | ---------- | ---------------- | ------------------ | --------------------------------- | ---------------------- | ------------------- |
+| synthetic proxy | item    | 1     | 99.97      | 99.97            | 3000               | 3.4 [2.3-4] / 7.7 [5-15.5]        | 95.1 [65.9-121.1]      | 182.2 [148.3-240.6] |
+| synthetic proxy | message | 1     | 99.97      | 1                | 3000               | 1.1 [1-1.3] / 2.8 [2.6-5.9]       | 1.7 [1-1.9]            | 50.6 [42.4-69.7]    |
+| synthetic proxy | frame   | 1     | 99.97      | 1                | 3000               | 2.1 [1.8-2.2] / 20.1 [4.6-20.7]   | 1 [0.7-1.6]            | 46.2 [37.5-51.8]    |
+| burst           | item    | 5     | 499.90     | 499.90           | 15000              | 2 [1.9-2.3] / 5.2 [3.6-6.3]       | 314 [276.1-335.1]      | 592.2 [497.4-635.9] |
+| burst           | message | 5     | 499.95     | 5                | 15000              | 0.8 [0.6-0.9] / 2.9 [2-4.6]       | 4.8 [4.2-6.5]          | 174.2 [136.1-186.8] |
+| burst           | frame   | 5     | 499.86     | 1.77 [1.60-2.03] | 10136 [9501-10644] | 1.8 [1.3-2] / 14.8 [4.2-15.8]     | 2 [1.3-3]              | 166.2 [133.4-183.6] |
+
+Copied array slots (root and page slice lengths, not bytes) in item/message/frame order: proxy 192150 / 4530 / 4530; burst 983390 / 24346 / 13052 [12145-14120]. Selector evaluations are derived from publications x 300 subscriptions excluding initialization: proxy 900000 / 9000 / 9000; burst 4500000 / 45000 / 15900 [14400-18300]. Same-thread generation varied: median burst interarrival per run ranged from 1.2 to 4.7 ms across policies despite identical packet counts. Do not infer network behavior or isolate a causal speedup from these noisy timings.
+
+**Continuity and future chart budget.** Proxy message p99 arrival gaps ranged from 1009 to 1016.7 ms (only 29 gaps per run); burst message p99 ranged from 1960.2 to 1967.5 ms. A 50% margin rounded up to 100 ms suggests 1600 and 3000 ms respectively. The common 3000 ms experimental guard was not tuned after collection. No live or candle calibration. Idle calibration over 120 rAF intervals: p50/p95/p99 16.7/17.1/17.4 ms. Future visible chart hypotheses under calibrated burst: scripted interaction <=200 ms, rAF p95 <=25 ms at nominal 60 Hz and no persistent undue heap growth after warmup. Recheck display variation and repeated windows in milestones 5-6. Cards, renders, commits, chart interactions, heap and field INP: N/A here.
+
+### Checkpoint 2.6 evidence, 2026-12-16 (UTC-03:00)
+
+Measured uncommitted tree `7a6590264b14a3188feb9f342f97759af81ea452244b442731cf72e08fc9d8c4` (milestone 1 method before adding the JSONL). Final tree `9dc6073a820530f28c233be34b33bf789505c98155e9509a6a3d37af9bc6afc2` includes the results and a launcher-only packaging correction. Correction: Vitest discovered temporary copies once (116 executions, not 116 distinct tests). The launcher now omits test copies; verified packaging separately without remeasuring. No changes to measured engine or timing code.
+
+Frozen install, typecheck, lint, 58 distinct Vitest tests, normal Turbopack production build, nine Playwright/axe scenarios and Chrome smoke at both widths passed. Audit clean, exit 0. Remote CI unverified; no commit or remote. Public probes and live calibration remain pending. No new dependencies.
+
+## Decisions: checkpoint 2.5
+
+```text
+Local simulator -> market ingestion -> session counters + arrival age -> Feed health
+Playwright only -> intercepted native socket -> live controller health -> same view
+```
+
+**Demo controls.** Calm and Burst replay 60-second sequences, starting with seed 42. Selecting another profile or the next seed restarts the session. Disconnect interrupts coverage; reconnect waits for a valid price. Simulate silence withholds messages without disconnecting. Send invalid data feeds malformed JSON through the normal parser. Accepted items and invalid messages are cumulative session counts, not rates, renders or publications. The last valid arrival is shown in UTC; age uses the local monotonic clock. The demo samples feed-wide health every 200 ms, using synthetic silence thresholds of 300 ms and 3,000 ms respectively. A busy tab can delay sampling. Revisit cadence with measured workloads rather than adding a separate monitoring stack.
+
+**In one sentence:** The controls change the input to the market pipeline rather than setting a status label.
+
+**Test isolation.** Rather than rely on public endpoints, the server requires both `PULSE_E2E=1` and a test header to select the WebSocket scenario. Do not set this flag on deployed servers. Playwright installs `routeWebSocket` before navigation, answers the subscription check, sends synthetic data and closes the socket. The real adapter uses a loopback dial target in this scenario; the mock responses live in the test, not the app. The default demo opens no socket. No REST fixture is needed yet. Revisit server fixtures when adding server-side market reads.
+
+**In one sentence:** Separate tests demonstrate simulator recovery and socket reconnection without depending on exchange access.
+
+### Checkpoint 2.5 evidence, 2026-12-16 (UTC-03:00)
+
+Uncommitted tree SHA-256 `1ec0c90ae21730bfb244671e611cd73e8dd35e03e596b454cfadbdf4f222d380` (milestone 1 method below). Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build. Reviewed lockfile additions: `@playwright/test` 1.66.0, `@axe-core/playwright` 4.14.1, Playwright runtime/core and axe-core. Frozen install, typecheck, lint, 55 Vitest checks and build passed. Audit clean, exit 0. Workflow parsed locally; remote CI unverified. Public probes remain pending; the Next age exception is still within its window.
+
+`pnpm e2e --reporter=list`: one run, two workers, nine passed in 17.4 seconds. Three scenarios each in Chromium 160, Firefox 162 and WebKit 27.2. Demo controls covered seed 42 to 43, both profiles and recovery. Intercepted transport used a fixed synthetic pair and two connections. Keyboard checks covered Tab order, focus, theme selection and system preference. No violations reported by axe in the disconnected, recovered socket, light and dark states. This is not a complete accessibility audit or a screen-reader test.
+
+Reviewed desktop and mobile captures across both themes. WebKit showed the temporary-theme notice: the choice applied but may not survive reload. The independent Chrome smoke passed once per width (360 and 1280 px), tabbing past the six demo buttons before checking theme focus, contrast, cookies and reload. A local HTTP check with the test header but without the server flag returned the demo.
+
+## Decisions: checkpoint 2.4
+
+```text
+Client effect -> one controller -> combined WebSocket per generation
+  price subscription confirmation -> activation signal (no REST yet)
+  price messages -> common market pipeline -> alerts before publication
+  selected 1m candle -> validated candle callback, independent clock
+```
+
+**Ownership and activation.** Keep one stable controller per browser app, not per chart. `useLiveFeed` starts it after mount and stops it during cleanup. Deferred startup cancels the first Strict Mode setup. Dispose the old controller before replacing a source. The combined market-only URL requests `!miniTicker@arr` once. Opening the socket does not prove coverage: a matching `LIST_SUBSCRIPTIONS` response confirms prices for the generation. Valid prices can be processed before that signal. Chart changes serialize unsubscribe/subscribe acknowledgments, keeping only the latest desired pair. One command at a time, at least 400 ms apart. No protocol ping in JS. Review against the official Binance Spot WebSocket Streams contract when probing. REST reconciliation belongs to milestone 4.
+
+**In one sentence:** Changing the chart must not change the price stream used by alerts.
+
+**Recovery.** Rather than retry immediately, use equal jitter over the upper half of an exponential window starting at 2 s and capped at 30 s. Reset after 30 s of confirmed subscription. Connection and command timeouts are 10 s and 5 s. Rotate at 23 h 55 min; handle combined serverShutdown and close/error. Detach callbacks and clear timers before retrying. Reject late socket events. Freeze stops transport; resume opens a new generation. A gap preserves displayed prices as stale and resets untriggered alert references. The first trustworthy price restores the side without firing.
+
+**In one sentence:** A new connection cannot prove what happened during a gap.
+
+**Freshness.** Separate transport, last message, channel traffic, accepted price time and per-key freshness. Origin age requires a caller-supplied estimate including clock uncertainty. Without it, valid traffic may be observed but values stay unknown and are not eligible for alerts. Candle traffic cannot restore price coverage. Only the current candle is tracked for ordering; historical reconciliation is deferred. Revisit after authorized probes, not from socket-open time.
+
+**In one sentence:** A working connection and a current price are different claims.
+
+### Checkpoint 2.4 evidence, 2026-12-16 (UTC-03:00)
+
+Uncommitted tree SHA-256 `ed644de84f5a9731d378c8afca867763f81dde8bcd0174830b32189e7f7f4cc6` using the milestone 1 method. Windows, Node 26.14.0, pnpm 12.26.0. Frozen install, typecheck, lint, `pnpm test` (55 passed, nine transport cases), Next 16.5.2 production build and Chrome smoke passed, one sequence per width. Audit clean, exit 0. Remote CI unverified. No new dependencies. Temporary Next exception still within its window.
+
+Strict Mode: one isolated local Chrome 158.0.8127.108 headless run using React/DOM 19.3.1 development builds, the hook and transport with an injected fake socket. Mount under StrictMode, wait one virtual second and unmount: two setups, two cleanups, one dial, one close. Not a live connection or dashboard E2E.
+
+Synthetic cadence: `node --input-type=module -`, import `createDemo`, run each profile once (seed 42, generation 1, 60,000 virtual ms), advance the clock by each requested wait, sort adjacent message intervals and take nearest ranks. 299 gaps per profile. Median/p95/p99 in ms: calm 200/200/200, burst 5/1955/1955. Proposed demo G with 50% margin over p99 rounded up to 100 ms: 300 ms calm, 3000 ms burst. These are scheduled times, not measured browser latency. The transport tests use independent fixed boundary fixtures: price age/G 800/1500 ms, candle age/G 1800/2400 ms. No demo candle cadence sample. Recheck in 2.6.
+
+**Pending:** no authorization for public probes in the browser or deployment region. Live reachability, clock offset, latency, packet size, control responses and live thresholds remain unverified. No dashboard REST reads or live publication.
+
+## Decisions: checkpoint 2.3
+
+```text
+Message -> normalize -> eligibility -> ordered price observations -> alert records
+                                           | latest logical quote per active pair
+                                           v
+                              private pending values per selected pair
+                                           | visible + net change
+                                           v
+                              Zustand snapshot -> symbol / field selectors
+```
+
+**Publication.** A market instance owns one source and generation. Only accepted fresh miniTickers enter this price projection. Evaluate every eligible item before replacing pending values. Compare the final prices and volumes with the previous snapshot, not with intermediate quotes. Publish at most once per changed message. Alert edits use logical prices even when publication is suspended. Active alerts keep their pairs covered outside the visual selection. Per-item and frame policies are deferred until the controlled comparison in 2.6.
+
+**In one sentence:** A round trip can trigger an alert without changing a single displayed value.
+
+**Snapshots.** Zustand 5.1.0 vanilla `createStore` and `subscribeWithSelector` provide per-instance reads and subscriptions. Instead of copying a full catalog or mutating a public Map, freeze rows, pages of 64 slots and the root. A single changed row copies at most one page plus a root of at most 157 page references for the 10,000-entry catalog cap. This adds an index lookup; revisit page size with measured copy and selector costs. Only Zustand was added to the lockfile; its registry integrity matched and React peers were already present.
+
+**In one sentence:** A change to one pair leaves all other row references intact.
+
+**Visibility and retention.** Keep at most one logical reference per active key and one pending value per selected key. Hidden price messages still reach alerts; returning to visible flushes net changes once. A gap clears pending and logical values, not recorded triggers. Last published prices are not evidence of freshness. Dispose before replacing a session; consumers unsubscribe their selectors. The visibility listener is removed on disposal. The injected assessment supplies source freshness and acceptance. Test bounds (500 ms local age and 1,000 ms global silence) are synthetic, not live calibration. Transport and uncertain-resume signals remain external.
+
+**In one sentence:** Hiding the page pauses price publication, not the evaluation of observed prices.
+
+### Checkpoint 2.3 evidence, 2026-12-15 (UTC-03:00)
+
+Uncommitted tree SHA-256 `4d49ac629134b0eb61db3720862b085b0b84496a7fbee603cb2c7e75d6f6987f` (milestone 1 method below). Windows, Node 26.14.0, pnpm 12.26.0, Vitest 5.1.2. `pnpm test`: 46 passed, including nine market tests, no market network. One fixed replay per grouping starting at 99: 99, 101, 99 yielded the same three accepted prices, one trigger at 101 and final 99. One packet produced zero additional publications; three packets published 101 then 99.
+
+Burst seed 42, generation 1, 300 pairs, four virtual seconds. One visible run: 20 changed packets of 100 items produced 20 store publications; immediate packet repeats caused none. One hidden run: 2,000 delivered and accepted, at most 300 pending keys. After repeated and unknown inputs and narrowing selection to one pair, one pending key remained and resume published once. Disposal left zero active, logical and pending keys. These are deterministic store assertions with simulated visibility, not React renders, commits, heap measurements or browser throughput.
+
+Local checks passed: frozen install, strict typecheck, lint, tests, Next 16.5.2 production build and the milestone 1 Chrome smoke (one sequence per width). Audit clean, exit 0. Remote CI unverified, no commit or remote. The approved Next age exception remains within its window.
+
+## Decisions: checkpoint 2.2
+
+```text
+Normalized item + acceptance, freshness and continuity supplied by fixtures
+  -> check source and generation -> handle gaps -> check eligibility
+  -> evaluate matching native prices in arrival order -> updated book + new triggers
+```
+
+**Crossing, not presence.** Only an accepted, fresh miniTicker price for the same pair, quote currency and mode establishes a side. The first such price moves `pending` to `armed` outside the condition or `beyond` inside it, without firing. Leaving `beyond` arms the rule. Entering from `armed` records the price, source, generation and event time once. The `triggered` record survives interruptions until confirmed editing or explicit rearming. Creation, editing and rearming use the caller's latest trusted logical price, not the screen; without it they start pending.
+
+For `above` use >= and for `below` use <=. Compare validated positive decimal strings in native units by aligning digits on both sides of the decimal point. This avoids binary rounding at equality without another library. Revisit if the feed starts using scientific notation. A bounded scan (default 50 total rules including triggered records) keeps updates simple; add an index only if the limit or measured cost justifies it.
+
+**In one sentence:** An alert records the first observed crossing in a cycle even if the displayed price never changes.
+
+**Continuity.** The caller supplies acceptance, freshness and gap decisions, not a timestamp heuristic. Reject abandoned sources and generations before handling gaps. Disconnect, uncertain resume, replacement without continuity, restore and global loss reset untriggered rules; confirmed pair loss resets only that pair. A fresh observation on the gap boundary can establish a new side but cannot fire. A continuous REST resnapshot keeps the reference. Silence on one pair is not global loss. Equal times do not imply duplicates. A repeated event rejected upstream cannot change the side. Crossings during gaps may be missed. Revisit signal production during transport integration; no live calibration, UI, persistence, system notification or visual scheduler is implemented here.
+
+**In one sentence:** Missing coverage invalidates the comparison, not a previously recorded trigger.
+
+### Checkpoint 2.2 evidence, 2026-12-15 (UTC-03:00)
+
+Uncommitted tree SHA-256 `b090f3b525af02597fbb1b7f3d549b02ec64d26199f22b4c1438e2a6f29c9407` (milestone 1 method below). Windows, Node 26.14.0, pnpm 12.26.0, Vitest 5.1.2. `pnpm test`: 37 passed, including 14 alert cases. Fixed fixtures, no random seed or market requests. One replay per grouping: 99, 101, 99 in one packet and in three packets produced one trigger at 101 (event time 120001 ms) and a final price of 99 in both cases. Interleaved candles and REST data did not change the trigger. This verifies the domain contract, not browser scheduling.
+
+Local checks passed: frozen install, typecheck, lint, tests, Next 16.5.2 production build and the milestone 1 Chrome smoke (one pass per width). Audit clean, exit 0. No dependency changes. Remote CI unverified; no commit or remote. The temporary Next age exception is still within its approved window.
+
+## Decisions: checkpoint 2.1
+
+```text
+Demo (seed + clock) or fixtures -> message + source/generation/arrival
+                                    | JSON + envelope + per-item validation
+Validated catalog ----------------> ordered batch of indexed events or errors
+                                    | price / candle / snapshot
+```
+
+**Price identity.** Only miniTicker `c` produces `price`. Keep `k.c` and REST history in `candle` (pair, UTC interval, opening time); REST history alone cannot confirm finality. A rolling REST ticker produces `snapshot`. A shared last-value field would let chart traffic change alert inputs. The isolation fixture keeps 99, 99, 101 and the same event times with or without chart and snapshot traffic. This is classification, not alert evaluation.
+
+**In one sentence:** The origin of a number determines whether it belongs to the price series.
+
+**Validation.** Zod 4.6.7 checks the catalog, envelope and individual records instead of rejecting a whole batch on one bad item. Preserve native quote, base and quote volumes and original decimal strings (48 characters maximum). Only catalog pairs in TRADING status qualify. Ignore obsolete sources/generations. Keep indexed ties, repeats and delays: neither equal time nor equal content proves identity. No cross-source sorting, freshness inference or downstream acceptance yet. Revisit validation costs only with measurements.
+
+Local bounds: 10,000 catalog entries or batch items, 1,000 history rows, 4,000,000 UTF-16 code units per message before parsing. Reject oversized messages, never silently truncate; future transport must treat lost coverage as a gap. These are local guards, not exchange guarantees. Unknown symbols never grow the catalog.
+
+**In one sentence:** Preserve each valid observation and its original position without guessing the order of unrelated feeds.
+
+**Replay.** Use a seeded 32-bit generator and an injected monotonic clock instead of wall time or a WebSocket server. Synthetic event time starts at 2026-01-01 UTC; delayed delivery changes arrival time only. The clock must honor cancellation during waits. Duration is 1-60,000 ms, end exclusive. Each pair starts with one historical minute and a matching snapshot. No financial model or rolling-statistics equivalence is claimed. Revisit cadence after an authorized probe.
+
+**In one sentence:** A slower consumer should see the same logical input, not a different experiment.
+
+### Documented source assumptions, not live observations
+
+Spot market-only REST host `data-api.binance.vision`: exchangeInfo weight 20, ticker/24hr weight 2 for one or up to 20 symbols, 40 for 21-100, 80 for all; klines weight 2, default 500 and maximum 1,000. No cache or HTTP requests here. Verify caching, rolling windows, volumes and deployment access before relying on them.
+
+Combined streams on `stream.binance.com` or `data-stream.binance.vision` use `/stream?streams=...` and lowercase symbol names. `!miniTicker@arr` reports changes only at 1 s cadence; do not subscribe twice for individual tickers. UTC `kline_1m` updates every 2 s. Payload sizes remain unmeasured. Plan for 24 h rotation, serverShutdown, 1,024 streams, 300 connection attempts per IP per five minutes and five client-to-server messages per second including control frames. The browser handles protocol ping/pong (server ping every 20 s, pong deadline one minute); JS cannot inspect these frames. No live adapter or coverage guarantee in 2.1.
+
+### Checkpoint 2.1 evidence, 2026-12-15 (UTC-03:00)
+
+Uncommitted tree SHA-256 `f32cefce53937c812dd8bc6b4491bc605aaf333aeb837f56ac744b826b036981` using the milestone 1 method below. Windows 10.0.26200, Node 26.14.0, pnpm 12.26.0. Reviewed lockfile changes: Zod and Vitest 5.1.2 only as new direct dependencies; Vite 8.4.3 is a test peer, not the application builder. The milestone 1 age exception is still pending its cutoff.
+
+`pnpm test`: 23 checks in two files, no market network. Seed 42, generation 1, four virtual seconds per profile, two matching runs plus a delayed replay and a seed 43 comparison. Counts below are per baseline run, not measured browser throughput or downstream acceptance.
+
+| Profile | Pairs | Schedule                                       | Messages | Planned / delivered / validated items |
+| ------- | ----- | ---------------------------------------------- | -------- | ------------------------------------- |
+| calm    | 30    | One item every 200 ms                          | 20       | 20 / 20 / 20                          |
+| burst   | 300   | Ten 100-item packets at 5 ms spacing every 2 s | 20       | 2,000 / 2,000 / 2,000                 |
+
+Frozen install, strict typecheck, production build and the milestone 1 Chrome smoke passed (one sequence per width). Audit clean, exit 0. Workflow parsed locally with tests before build; remote CI unverified, no commit or remote. The simulator is not imported by the home page.
+
+## Decisions: milestone 1
+
+**First paint.** Render the validated cookie on the server and let CSS resolve System. Unlike a local-storage bootstrap this needs no inline theme script or hydration suppression. The route is dynamic; revisit if static caching becomes important. Cookie Store needs a compatible secure context (localhost works); on write failure the current view still changes and reports temporary use. This is not a complete CSP policy.
+
+**In one sentence:** The server and browser start from the same choice without waiting for hydration.
+
+**UI and compiler.** Next 16.5.2 App Router, React/DOM 19.3.1, TypeScript 7.0.2, official React Compiler plugin 1.0.0 and Tailwind 4.3.5. Use one CSS token registry rather than a parallel JS theme. Reviewed `pnpm dlx shadcn@4.24.1 add card button --view`; adapted only Card and Button. The dry run proposed an unexpected `cn` package; approved local `clsx` + `tailwind-merge` helper instead. Recheck generated imports on upgrades. No feed libraries before a feed exists; domain tests start at 2.1, browser automation with accessibility checks at 2.5.
+
+**In one sentence:** Ship only controls in use and verify compiler output rather than assuming a flag works.
+
+**Supply chain.** Exact versions and a two-document lockfile (17 toolchain and 225 project package entries, SHA-512 integrity). Reviewed platform binaries, Radix packages, both PostCSS versions and registry sources. Keep pnpm's 1,440-minute default explicit and strict for direct and transitive packages, reject missing timestamps and recheck frozen locks (`trustLockfile: false`). This can delay patches. For the approved security release only, exempted `next`, `@next/env` and the eight listed SWC binaries at exactly 16.5.2 rather than disabling checks or downgrading. An isolated frozen install without exceptions rejected the young entries (exit 1). Remove the list after 2026-12-16 18:55:02 UTC once all qualify and rerun frozen install. No automatic exception for future versions.
+
+**In one sentence:** Make the urgent security fix reproducible without relaxing the policy for unrelated packages.
+
+## Local evidence (2026-12-15, UTC-03:00)
+
+Uncommitted Windows 10.0.26200 tree, SHA-256 `6b0f68c8a6f3811903697887cb35273d2b7dbbae7d2cd072558178092643f660` (Git untracked nonignored paths in listing order excluding README, each path + NUL + file bytes). No remote SHA; CI unverified. Workflow YAML parsed and steps inspected locally. Clean frozen install, typecheck, Biome 2.6.11, production build and smoke passed. `git hook run pre-commit` passed on the picker in an isolated index. `pnpm audit`: clean, exit 0; not a guarantee against unknown issues.
+
+**Compiler proof.** After `pnpm build`, run this in PowerShell and compare the function with the Button source:
+
+```powershell
+Get-ChildItem .next/static/chunks -Recurse -Filter *.js | Select-String -Pattern '.{0,480}"data-slot":"button".{0,110}' -AllMatches | ForEach-Object { $_.Matches.Value }
+```
+
+Turbopack chunk `2cg3ohokd7j0g.js` contained `j=(0,f.c)(11)` in Button. The generated function checks props and classes in slots 7-9, writes the JSX to `j[10]` and reuses `i=j[10]` on a hit. No such cache exists in source. Minified identifiers may change. This proves transformation, not a performance gain.
+
+**Smoke procedure.** With `pnpm start`, visit `/` at 360x800 and 1280x800. Switch OS preference with System selected. Tab through Light, Dark, System; use Enter, Space, Enter. Inspect focus, check mark, pressed state, cookie and server HTML for each selection. Reload and inspect console and horizontal overflow. Stop the server.
+
+Chrome 158.0.8127.108 headless, local production server, one complete sequence per width via DevTools Protocol, no market load or seed. Reviewed four screenshots. No overflow or hydration errors observed. Minimum sampled text contrast from computed colors converted to sRGB: 7.69:1 light, 9.22:1 dark (rounded down). Not a full accessibility audit, frame-by-frame flash measurement or cross-browser test. Correction: the first keyboard probe omitted Enter text and did not activate Light; corrected the input events and reran without changing the app.
