@@ -70,7 +70,16 @@ export function startDemo(
   let cards = new Map<string, NonNullable<Reading["card"]>>();
   let syncStatus = "Checking snapshot";
   let activation = 0;
+  // A single arrival stamp per catalog key, never a series per table row.
+  const stamps = new Map<
+    string,
+    { at: number; epoch: number; snapshot: boolean }
+  >();
+  const listeners = new Set<() => void>();
+  let epoch = 0;
+  let sampledAt = now();
   function interrupt() {
+    epoch++;
     activation++;
     market.interrupt();
     for (const pair of history.values()) pair.stale = true;
@@ -88,6 +97,7 @@ export function startDemo(
     assess: () => ({ accepted: true, freshness: "fresh" }),
     onPrice(event, at) {
       const key = event.market.symbol;
+      stamps.set(key, { at, epoch, snapshot: false });
       if (!featured.includes(key)) return;
       const old = history.get(key);
       history.set(key, {
@@ -118,6 +128,8 @@ export function startDemo(
     invalid = 0,
     reconnects = 0;
   function sample() {
+    sampledAt = now();
+    for (const notify of listeners) notify();
     const age = arrival === null ? null : now() - arrival;
     const stale = age !== null && (disconnected || awaiting || age > gap);
     if (stale && !awaiting) {
@@ -199,9 +211,11 @@ export function startDemo(
     void sync.activate(origin).then((keys) => {
       if (signal.aborted || id !== activation || disconnected) return;
       syncStatus = keys.length ? "Snapshot checked" : "Snapshot uncertain";
-      for (const key of keys)
+      for (const key of keys) {
+        stamps.set(key, { at: started, epoch, snapshot: true });
         if (featured.includes(key) && !history.get(key)?.samples.length)
           history.set(key, { samples: [], at: started, stale: false });
+      }
       sample();
     });
   }
@@ -209,6 +223,27 @@ export function startDemo(
   sample();
   const timer = setInterval(sample, 200);
   return {
+    catalog: demo.catalog.symbols,
+    subscribeAge(notify: () => void) {
+      listeners.add(notify);
+      return () => {
+        listeners.delete(notify);
+      };
+    },
+    freshness(key: string) {
+      const stamp = stamps.get(key);
+      if (!stamp) return "Unknown age";
+      const elapsed = Math.max(0, sampledAt - stamp.at);
+      const state =
+        stamp.epoch !== epoch
+          ? "Stale"
+          : elapsed > 10000
+            ? "No recent updates"
+            : stamp.snapshot
+              ? "Unknown"
+              : "Fresh";
+      return `${stamp.snapshot ? "Snapshot" : "Feed"} · ${state} · ${Math.floor(elapsed / 1000)}s`;
+    },
     view: market.view,
     hydrate(snapshot: Dashboard) {
       const hydrated = market.beginSnapshot()(
@@ -221,7 +256,12 @@ export function startDemo(
         },
         snapshot.ageMs,
       );
-      for (const key of hydrated)
+      for (const key of hydrated) {
+        stamps.set(key, {
+          at: now() - (snapshot.ageMs ?? 0),
+          epoch,
+          snapshot: true,
+        });
         if (featured.includes(key))
           history.set(key, {
             samples: [],
@@ -229,6 +269,7 @@ export function startDemo(
             stale: false,
             uncertain: true,
           });
+      }
       sample();
       activate();
     },
@@ -260,6 +301,8 @@ export function startDemo(
       controller.abort();
       sync.cancel();
       clearInterval(timer);
+      listeners.clear();
+      stamps.clear();
       market.dispose();
     },
   };

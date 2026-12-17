@@ -127,6 +127,13 @@ test("keyboard, focus, themes and responsive layout", async ({
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
+  const icon = page.locator('link[rel~="icon"][type="image/svg+xml"]');
+  await expect(icon).toHaveAttribute("href", /^\/icon\.svg(?:\?|$)/);
+  const href = await icon.getAttribute("href");
+  if (!href) throw new Error("Missing app icon URL");
+  const response = await page.request.get(href);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toMatch(/^image\/svg\+xml/);
   await expect(text(page, "Fresh")).toBeVisible();
   for (const name of [
     "Watchlist (0)",
@@ -137,12 +144,23 @@ test("keyboard, focus, themes and responsive layout", async ({
     "Disconnect",
     "Simulate silence",
     "Send invalid data",
+    "Search pairs",
+    "Movement",
+    "Refresh rankings",
+    "Pair",
+    "Price",
+    "24h change",
     "Light",
     "Dark",
     "System",
   ]) {
     await page.keyboard.press("Tab");
-    const control = button(page, name);
+    const control =
+      name === "Search pairs"
+        ? page.getByRole("searchbox")
+        : name === "Movement"
+          ? page.getByRole("combobox")
+          : button(page, name);
     await expect(control).toBeFocused();
     await expect(control).toHaveCSS("outline-style", "solid");
     if (name === "Light" || name === "Dark" || name === "System") {
@@ -177,6 +195,64 @@ test("keyboard, focus, themes and responsive layout", async ({
   expect(errors).toEqual([]);
 });
 
+test("catalog, keyboard scrolling and stable order under burst", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const table = page.getByRole("table");
+  await expect(table).toHaveAttribute("aria-rowcount", "31");
+  await expect(table.getByRole("rowheader").first()).toHaveText("DEMO1 / USDT");
+  await button(page, "Burst").click();
+  await expect(table).toHaveAttribute("aria-rowcount", "301");
+  const header = button(page, "Pair");
+  await header.focus();
+  await page.keyboard.press("End");
+  await expect(table.getByRole("rowheader").last()).toHaveText(
+    "DEMO300 / USDT",
+  );
+  expect(await table.getByRole("rowheader").count()).toBeLessThan(25);
+  await expect(header).toBeFocused();
+  const price = button(page, "Price");
+  await price.focus();
+  await price.press("Enter");
+  await expect(table.locator("[aria-sort]")).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+  const first = table.locator('tr[aria-rowindex="2"]');
+  await expect(first).toContainText(/\d+ USDT/);
+  const id = await first.locator("th").innerText();
+  const count = page.getByText(/Accepted items:/);
+  const before = await count.innerText();
+  await expect(count).not.toHaveText(before, { timeout: 6000 });
+  await expect(first.locator("th")).toHaveText(id);
+  await expect(price).toBeFocused();
+  await button(page, "Disconnect").click();
+  await expect(first).toContainText("Stale");
+  await scan(page);
+});
+test("screen URL is unique, restorable and shareable", async ({ page }) => {
+  await page.goto("/?q=a&q=b&sort=bad&x=1");
+  const input = page.getByRole("searchbox");
+  await expect(page).toHaveURL(/\/\?x=1$/);
+  await input.fill("demo26 / usdt");
+  await expect(page.getByRole("rowheader")).toHaveCount(1);
+  await expect(page.getByRole("rowheader")).toHaveText("DEMO26 / USDT");
+  await button(page, "24h change").click();
+  await expect(page).toHaveURL(/sort=change&dir=desc/);
+  const select = page.getByRole("combobox");
+  await select.selectOption("up");
+  await expect(page).toHaveURL(/move=up/);
+  await page.goBack();
+  await expect(select).toHaveValue("all");
+  await page.goForward();
+  await expect(select).toHaveValue("up");
+  await page.reload();
+  await expect(input).toHaveValue("demo26 / usdt");
+  await expect(select).toHaveValue("up");
+  await input.fill("absent");
+  await expect(page.getByText(/No matching markets/)).toBeVisible();
+});
 test("delayed aggregate corrects an untouched pair without regressing an observed tick", async ({
   page,
 }) => {

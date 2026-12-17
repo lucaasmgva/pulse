@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Board } from "../market/dashboard";
+import { Screener } from "../market/screener";
 import { type Dashboard, demoData } from "./dashboard-data";
 import { profiles } from "./demo";
 import {
@@ -169,6 +170,11 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
           </p>
         </section>
       </Card>
+      {active ? (
+        <Screener key={`${profile}-${seed}`} session={active} />
+      ) : (
+        <p>Loading market screener…</p>
+      )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 4 (V4.3.1). The home page shows six simulated pairs, a browser-local watchlist and feed diagnostics. No live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+Personal crypto market dashboard, milestone 5 (V4.3.1). The home page shows six featured cards, a browser-local watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). No live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
 
 Informational only, not investment advice
 
@@ -40,6 +40,57 @@ System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
                                      ^                  | next request
                                      +------ cookie ----+
 ```
+
+## Decisions: milestone 5 - Market screener
+
+```text
+Active demo catalog + explicit ranking snapshot -> deferred search -> Table -> Virtual
+Shared message store + sampled arrival age ------------------------> mounted rows
+Native history <-> q, move, sort, dir (not prices, seed or demo profile)
+```
+
+**Stable rankings.** After hydration use the active session catalog, not just the six watchlist keys or the changing ticker subset. Retain one arrival stamp per pair, not a chart per row. The 200 ms health sampler supplies local ages; snapshot freshness is uncertain, gaps mark old values stale and an isolated quiet pair is not a socket failure. Prices and signed 24h changes update independently of ranking. No volume comparison or cross-currency conversion; the demo is USDT only. Revisit price sorting before adding heterogeneous quotes.
+
+Use `/?q=demo2&sort=price&dir=desc` or `?move=up` (also `down`). The first search edit pushes history; subsequent edits replace it until blur. Invalid or duplicate settings revert to defaults. Reload and history navigation restore criteria against current data, not past prices. Movement membership and order are captured on activation, history restoration, sort, movement selection or **Refresh rankings**, not every tick. Search only narrows this set. A gainer may now show a loss. On a column button press Enter to sort or use arrows up/down, Page Up/Down and Home/End to scroll. Stable symbol keys, sticky controls and logical row indices avoid focusing recycled cells. Horizontal scrolling exposes all columns on narrow screens.
+
+**In one sentence:** The catalog determines which pairs exist; the feed changes their values, not their position under the reader.
+
+**Rendering.** Pinned `@tanstack/react-table` 8.21.3 and `@tanstack/react-virtual` 3.13.12. Lockfile adds only these and their matching core packages. Reviewed the [Table v8 guide](https://tanstack.com/table/v8/docs/guide/virtualization), [Virtual v3 API](https://tanstack.com/virtual/v3/docs/api/virtualizer), [deferred rendering](https://react.dev/reference/react/useDeferredValue) and [Next history integration](https://nextjs.org/docs/app/getting-started/linking-and-navigating). Keep compiler memoization off locally for the two mutable table/virtualizer consumers. Row height is estimated at 48 px with four overscan rows; revisit for wrapping content. No Worker or alternative scheduler: filtering, ranking capture and sorting still depend on catalog size.
+
+### E3 - conventional vs virtual table
+
+Run `node bench/screener.mjs` after tests. Keep the Chromium window visible. Archive the printed JSONL before rebuilding. A separate Next 16.5.2 production webpack copy instruments both variants of the dashboard; it does not ship a baseline toggle. Windows, i7-1355U, 15.68 GiB, 1920x1080 at 60 Hz, 1280x800 headed Chromium 160.0.8195.19, Node 26.14.0, pnpm 12.26.0. Build `xC6xwrPTlXlks3hWVyfSi`, local SHA-256 `ba3912931441fe0d98c6c1579282e70245f803a47614b5355a972cabf614fbfb` (sorted tracked and nonignored untracked paths excluding README before adding results, path + NUL + bytes). [Raw trials](bench/e3-2026-12-16.jsonl).
+
+Seed 42, message policy. Five alternating pairs of trials per profile, fresh navigation, 2.3 s warmup discarded, 4.200-4.226 s visible windows. Calm: 30 keys, one item every 200 ms, 21-22 accepted. Burst: 300 keys, ten 100-item messages 5 ms apart every 2 s, 2,000 accepted each run. Counts are differences in the sampled health display, not independent delivery timestamps; scheduling and sample boundaries vary. Each trial repeats search `demo2`, clear, price descending, bottom, top, pair ascending three times. Interaction is dispatch to first rAF observing the target DOM state, not paint or field INP. Nearest-rank p95 of 18 actions is the maximum. Table descendants sampled before interaction; selector marks count open/close reads, not unique subscriptions. Model time includes row construction and sorting; filter time excludes capture. Instrumentation overhead (especially marks on the full table) is not isolated. Zeros may reflect timer resolution.
+
+| Scenario / metric             | Full median [range] | Virtual median [range] |
+| ----------------------------- | ------------------: | ---------------------: |
+| Calm / DOM elements           |       163 [163-163] |            76 [76-104] |
+| Calm / selector reads         |    2371 [2283-2397] |       1568 [1563-1650] |
+| Calm / filter ms/run          |         0.3 [0-0.8] |            0.2 [0-0.4] |
+| Calm / model ms/run           |       3.7 [2.9-4.1] |          2.5 [2.2-3.3] |
+| Calm / interaction p95 ms     |    19.1 [17.3-20.2] |      22.9 [21.9-134.4] |
+| Calm / frame interval p95 ms  |    18.9 [17.6-20.2] |       19.0 [18.6-19.8] |
+| Burst / DOM elements          |    1513 [1513-1513] |             76 [76-76] |
+| Burst / selector reads        | 24132 [23752-24811] |       1592 [1589-1592] |
+| Burst / filter ms/run         |       0.4 [0.2-0.5] |          0.4 [0.1-0.8] |
+| Burst / model ms/run          |     12.2 [9.8-13.9] |       13.0 [11.0-14.6] |
+| Burst / interaction p95 ms    |   88.1 [34.3-101.1] |       22.2 [21.4-26.5] |
+| Burst / frame interval p95 ms |    22.3 [20.1-32.1] |       18.4 [17.9-19.6] |
+
+**Keep virtualization.** Burst reduced median table descendants by 95% (target at least 70%). Virtual trials stayed within the predeclared 200 ms interaction and 25 ms frame p95 hypotheses. Full Burst missed the latter once. Calm interaction worsened, including a 134.4 ms outlier; no cause established. Recheck small catalogs if this recurs. Retain those budgets for visible chart testing at 60 Hz, recalibrate for display variation and check sustained heap growth after warmup separately. These short runs do not measure heap, chart cost or field responsiveness.
+
+**In one sentence:** Virtualization reduced mounted work under bursts but did not make sorting constant-time or every interaction faster.
+
+### Milestone 5 evidence, 2026-12-16 (UTC-03:00)
+
+Uncommitted tree `9201b1a77d6a3ec0d9f40bf8688f918915ce61ee1e0b3f4b5d9aa6edd59d390d` including E3 results, same hash method as above. Local status: **failed** (independent Chrome smoke). Remote CI: **unverified**. Removed the temporary Next release-age exceptions after the cutoff. Frozen install, strict typecheck, Biome, 75 Vitest tests, production Turbopack build and Storybook build passed. Audit clean, exit 0. Correction: the first WebKit search assertion matched the previous rows before deferred rendering. Wait for exactly one result before checking identity. Final `pnpm e2e --reporter=list`: 24 passed across Chromium, Firefox and WebKit in 34.3 s, including axe scans, keyboard scrolling, focus, history and responsive checks. This is not a full accessibility audit.
+
+Independent smoke: two script syntax failures before launch (encoding, then quoting). Chrome 158.0.8127.108 at 360 px then passed theme, cookie, server markup, overflow and reload assertions but logged a resource HTTP 404. URL and cause unknown. Stopped before the independent 1280 px run. Capture failed request URLs before remediation and repeat both widths after approval. Public probes, live validation and WebKit theme persistence remain pending.
+
+**Correction — milestone 5 local acceptance: passed.** Chrome network logs identified the failed request as the implicit `/favicon.ico` lookup with no declared icon. The app now declares a local SVG through the App Router instead of suppressing resource errors. The keyboard test verifies the icon URL, HTTP 200 and SVG media type. Independent Chrome 158.0.8127.108 smoke against `pnpm start` on loopback (production, Calm seed 42, one fresh browser per width, 360x800 and 1280x800) passed: icon HTTP 200 before and after reload, system colors, keyboard focus, selected markers, cookies, server markup and no page overflow, console errors or HTTP errors observed.
+
+Final uncommitted tree `ed940907640806c2a4e05b0e9833251236bccfcc47e3d74b001d1a9596a29cc8` (same method, excluding README). Frozen install, typecheck, Biome after formatting the E3 table, 75 Vitest tests, production Next and Storybook builds passed. `pnpm e2e --reporter=list` confirmed 24 passed across three browsers in 34.3 s, exit 0. Audit clean, exit 0. Remote CI: **unverified**. E3 measurements above refer to the earlier measured tree.
 
 ## Decisions: milestone 4 - Hybrid dashboard
 
