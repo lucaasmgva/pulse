@@ -1,10 +1,17 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { notifications } from "../alerts/notifications";
+import { AlertPanel } from "../alerts/panel";
+import { alertPreferences } from "../alerts/preferences";
+import { pairFor } from "../coin/candles";
+import { Detail } from "../coin/detail";
 import { Board } from "../market/dashboard";
 import { Screener } from "../market/screener";
+import { readCatalog } from "./contracts";
 import { type Dashboard, demoData } from "./dashboard-data";
 import { profiles } from "./demo";
 import {
@@ -69,6 +76,16 @@ function Health({ reading, source }: { reading: Reading; source: string }) {
 }
 
 function Demo({ snapshot }: { snapshot: Dashboard }) {
+  const [preferences] = useState(() => {
+    const catalog = readCatalog({ symbols: demoData("burst", false).catalog });
+    if (!catalog) throw Error("Invalid demo alert catalog");
+    return alertPreferences("demo", catalog);
+  });
+  useEffect(() => {
+    void preferences.restore();
+  }, [preferences]);
+  const path = usePathname();
+  const pair = path.startsWith("/coin/") ? pairFor(path.slice(6)) : null;
   const [reading, setReading] = useState(initial);
   const [profile, setProfile] = useState<Profile>("calm");
   const [seed, setSeed] = useState(42);
@@ -77,17 +94,32 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
     null,
   );
   useEffect(() => {
-    const current = startDemo(profile, seed, setReading);
+    const current = startDemo(profile, seed, setReading, preferences);
     current.hydrate(profile === "calm" ? snapshot : demoData(profile, false));
     setActive(current);
     return () => {
       current.dispose();
     };
-  }, [profile, seed, snapshot]);
+  }, [profile, seed, snapshot, preferences]);
   const down = reading.connection === "Disconnected";
+  if (path !== "/" && !pair) return null;
   return (
     <>
-      <Board snapshot={snapshot} session={active} reading={reading} />
+      {pair ? (
+        active ? (
+          <Detail
+            key={`${pair.symbol}-${active.seed}-${active.profile}`}
+            symbol={pair.symbol}
+            session={active}
+            paused={!!reading.paused}
+            generation={reading.epoch ?? 0}
+          />
+        ) : (
+          <p>Connecting to the simulated feed…</p>
+        )
+      ) : (
+        <Board snapshot={snapshot} session={active} reading={reading} />
+      )}
       <Health reading={reading} source="Local simulator" />
       <Card>
         <section aria-labelledby="controls" className="space-y-4">
@@ -170,7 +202,18 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
           </p>
         </section>
       </Card>
-      {active ? (
+      {active && (
+        <AlertPanel
+          key={`alerts-${active.profile}-${active.seed}`}
+          preferences={preferences}
+          mode="demo"
+          catalog={active.catalog}
+          rule={active.rule}
+          crossing={active.crossing}
+          paused={down || silent}
+        />
+      )}
+      {pair ? null : active ? (
         <Screener key={`${profile}-${seed}`} session={active} />
       ) : (
         <p>Loading market screener…</p>
@@ -180,19 +223,38 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
 }
 
 function Intercepted() {
+  const [catalog] = useState(
+    () =>
+      new Map([
+        [
+          "DEMO1USDT",
+          {
+            symbol: "DEMO1USDT",
+            baseAsset: "DEMO1",
+            quoteAsset: "USDT",
+            status: "TRADING",
+          },
+        ],
+      ]),
+  );
+  const [preferences] = useState(() => alertPreferences("live", catalog));
+  const [delivery] = useState(() =>
+    notifications(
+      "live",
+      typeof Notification === "undefined" ? undefined : Notification,
+      () => !document.hidden && window.isSecureContext,
+    ),
+  );
   const [reading, setReading] = useState(initial);
   const [feed, setFeed] = useState<ReturnType<typeof createLiveFeed> | null>(
     null,
   );
   useEffect(() => {
     const symbol = "DEMO1USDT";
+    void preferences.restore();
     const controller = createLiveFeed({
-      catalog: new Map([
-        [
-          symbol,
-          { symbol, baseAsset: "DEMO1", quoteAsset: "USDT", status: "TRADING" },
-        ],
-      ]),
+      catalog,
+      rules: preferences.bind(delivery.send),
       symbols: [symbol],
       visibility: document,
       // Test-only socket destination is loopback even if interception is missing.
@@ -229,9 +291,22 @@ function Intercepted() {
       clearInterval(timer);
       controller.dispose();
     };
-  }, []);
+  }, [catalog, preferences, delivery]);
   useLiveFeed(feed);
-  return <Health reading={reading} source="Intercepted socket" />;
+  return (
+    <>
+      <Health reading={reading} source="Intercepted socket" />
+      {feed && (
+        <AlertPanel
+          mode="live"
+          catalog={[...catalog.values()]}
+          preferences={preferences}
+          rule={feed.rule}
+          enable={delivery.enable}
+        />
+      )}
+    </>
+  );
 }
 
 export function Diagnostics({

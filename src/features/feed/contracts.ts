@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../lib/validation";
 
 const symbol = z.string().regex(/^[\p{L}\p{N}]{1,32}$/u);
 const market = z.object({
@@ -50,7 +50,7 @@ const kline = z.object({
   s: symbol,
   k: z.object({
     ...fields,
-    i: z.literal("1m"),
+    i: z.enum(["1m", "5m"]),
     t: time,
     T: time,
     x: z.boolean(),
@@ -98,7 +98,7 @@ export type FeedEvent = Quote &
     | { kind: "snapshot"; openMs: number; closeMs: number }
     | {
         kind: "candle";
-        interval: "1m";
+        interval: "1m" | "5m";
         openMs: number;
         closeMs: number;
         closed: boolean | null;
@@ -108,7 +108,7 @@ export type FeedEvent = Quote &
 type Channel =
   | { type: "stream" }
   | { type: "snapshot" }
-  | { type: "history"; symbol: string; interval: "1m" };
+  | { type: "history"; symbol: string; interval: "1m" | "5m" };
 export type Origin = { source: "demo" | "binance"; generation: number };
 export type Message = Origin & {
   channel: Channel;
@@ -167,29 +167,35 @@ function classify(
   }
   if (channel.type === "history") {
     const result = history.safeParse(input);
-    if (!result.success || channel.interval !== "1m") return "invalid";
+    if (
+      !result.success ||
+      (channel.interval !== "1m" && channel.interval !== "5m")
+    )
+      return "invalid";
+    const span = channel.interval === "1m" ? 60000 : 300000;
     const [openMs, o, h, l, c, v, closeMs, q] = result.data;
-    if (openMs % 60000 !== 0 || closeMs !== openMs + 59999) return "invalid";
+    if (openMs % span !== 0 || closeMs !== openMs + span - 1) return "invalid";
     const values = quote(catalog, { s: channel.symbol, o, h, l, c, v, q });
     return typeof values === "string"
       ? values
       : {
           ...values,
           kind: "candle",
-          interval: "1m",
+          interval: channel.interval,
           openMs,
           closeMs,
           closed: null,
           eventMs: null,
         };
   }
-  if (stream?.endsWith("@kline_1m")) {
+  if (stream?.endsWith("@kline_1m") || stream?.endsWith("@kline_5m")) {
     const result = kline.safeParse(input);
     if (!result.success) return "invalid";
     const { k, s, E } = result.data;
-    if (s !== k.s || stream !== `${s.toLowerCase()}@kline_1m`)
+    if (s !== k.s || stream !== `${s.toLowerCase()}@kline_${k.i}`)
       return "stream-mismatch";
-    if (k.t % 60000 !== 0 || k.T !== k.t + 59999) return "invalid";
+    const span = k.i === "1m" ? 60000 : 300000;
+    if (k.t % span !== 0 || k.T !== k.t + span - 1) return "invalid";
     const values = quote(catalog, k);
     return typeof values === "string"
       ? values
@@ -243,7 +249,7 @@ export function normalize(
     if (
       arrayStream !== Array.isArray(body) ||
       (!arrayStream &&
-        !/^[\p{L}\p{N}]{1,32}@(miniTicker|kline_1m)$/u.test(stream))
+        !/^[\p{L}\p{N}]{1,32}@(miniTicker|kline_[15]m)$/u.test(stream))
     )
       return { ...batch, error: "invalid-message" };
   }

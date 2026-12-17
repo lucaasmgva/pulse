@@ -5,6 +5,7 @@ import { createTransport, prices, type Socket } from "./transport";
 
 type Candle = Extract<FeedEvent, { kind: "candle" }>;
 type Options = {
+  rules?: Parameters<typeof createMarket>[0]["rules"];
   catalog: Catalog;
   symbols: readonly string[];
   visibility: Pick<
@@ -49,6 +50,7 @@ export function createLiveFeed(options: Options) {
     uncertain = false;
   let currentGeneration = 0;
   let selected: string | undefined;
+  let interval: Candle["interval"] = "1m";
   let running = false,
     disposed = false;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -59,6 +61,7 @@ export function createLiveFeed(options: Options) {
     return age <= bound ? "fresh" : "stale";
   }
   const market = createMarket({
+    rules: options.rules,
     catalog,
     symbols,
     now,
@@ -84,7 +87,12 @@ export function createLiveFeed(options: Options) {
         });
     },
     onCandle(event, at) {
-      if (event.eventMs === null || event.market.symbol !== selected) return;
+      if (
+        event.eventMs === null ||
+        event.market.symbol !== selected ||
+        event.interval !== interval
+      )
+        return;
       const state = originFresh(event.eventMs, limits.candleMs);
       if (state === "stale") return;
       if (lastCandle && event.openMs < lastCandle.openMs) return;
@@ -218,9 +226,10 @@ export function createLiveFeed(options: Options) {
       return stop;
     },
     stop,
-    chart(symbol?: string) {
-      if (symbol === selected) return;
-      transport.chart(symbol);
+    chart(symbol?: string, next: Candle["interval"] = "1m") {
+      if (symbol === selected && interval === next) return;
+      transport.chart(symbol, next);
+      interval = next;
       selected = symbol;
       lastCandle = undefined;
       lastCandleTraffic = undefined;

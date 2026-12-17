@@ -1,4 +1,5 @@
 import {
+  type Book,
   configure,
   createBook,
   interrupt,
@@ -17,6 +18,10 @@ import { type CopyProbe, marketStore } from "./market-store";
 type Price = Extract<FeedEvent, { kind: "price" }>;
 type Reference = { event: Price; receivedMs: number };
 type Options = {
+  rules?: {
+    initial: Book["alerts"];
+    changed: (alerts: Book["alerts"], durable: boolean) => void;
+  };
   publication?: {
     copied: CopyProbe;
     candidate: (symbol: string, receivedMs: number) => void;
@@ -102,6 +107,8 @@ export function createMarket(options: Options) {
   }
   let pending = new Map<string, Price>();
   let book = createBook({ ...options.origin });
+  if (options.rules)
+    book = interrupt({ ...book, alerts: options.rules.initial });
   let lastValid: number | undefined;
   let closed = false;
   let requested = new Set<string>();
@@ -114,7 +121,11 @@ export function createMarket(options: Options) {
     const previous = watched;
     watched = new Set();
     for (const alert of book.alerts)
-      if (alert.mode === mode && alert.state !== "triggered")
+      if (
+        alert.mode === mode &&
+        alert.state !== "triggered" &&
+        catalog.get(alert.symbol)?.status === "TRADING"
+      )
         watched.add(alert.symbol);
     for (const key of previous) if (!active(key)) logical.delete(key);
   }
@@ -125,6 +136,7 @@ export function createMarket(options: Options) {
     logical.clear();
     pending.clear();
     lastValid = undefined;
+    if (book.alerts.length) options.rules?.changed(book.alerts, false);
   }
   function checkSilence(at: number) {
     if (
@@ -168,8 +180,19 @@ export function createMarket(options: Options) {
     if (removed.size) store.publish(removed);
     reconcile();
   }
-  function rule(action: "create" | "edit" | "rearm", value: unknown) {
+  function rule(
+    action: "create" | "edit" | "rearm" | "remove",
+    value: unknown,
+  ) {
     if (closed) throw new Error("Market closed");
+    if (action === "remove") {
+      const alerts = book.alerts.filter((a) => a.id !== value);
+      if (alerts.length === book.alerts.length) throw Error("Unknown alert");
+      book = { ...book, alerts };
+      syncAlerts();
+      options.rules?.changed(alerts, true);
+      return;
+    }
     const at = now();
     checkSilence(at);
     const candidate = configure(book, catalog, action, value);
@@ -186,6 +209,7 @@ export function createMarket(options: Options) {
           })
         : candidate;
     syncAlerts();
+    options.rules?.changed(book.alerts, true);
   }
   function ingest(message: Message) {
     const accepted: Price[] = [];
@@ -196,6 +220,7 @@ export function createMarket(options: Options) {
     if (batch.error) return { accepted, triggers, error: batch.error };
     const at = now();
     checkSilence(at);
+    const beforeAlerts = book.alerts;
     for (const item of batch.items) {
       if (!("event" in item)) {
         options.publication?.rejected(item.index, item.error);
@@ -239,10 +264,13 @@ export function createMarket(options: Options) {
       }
     }
     if (triggers.length) syncAlerts();
+    if (beforeAlerts !== book.alerts)
+      options.rules?.changed(book.alerts, triggers.length > 0);
     if (options.publication) options.publication.boundary("message", flush);
     else reconcile();
     return { accepted, triggers };
   }
+  syncAlerts();
   updateKeys(options.symbols);
   if (options.manageVisibility !== false)
     visibility.addEventListener("visibilitychange", reconcile);

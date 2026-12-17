@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
+import { z } from "../../lib/validation";
 import { featured } from "../feed/dashboard-data";
 
 const saved = z.object({

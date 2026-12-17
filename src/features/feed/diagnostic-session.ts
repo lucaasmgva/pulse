@@ -1,3 +1,4 @@
+import type { AlertPreferences } from "../alerts/preferences";
 import { append } from "../market/series";
 import { type Message, readCatalog } from "./contracts";
 import { type Dashboard, featured } from "./dashboard-data";
@@ -7,6 +8,8 @@ import { reconciliation } from "./reconcile";
 
 export type Profile = keyof typeof profiles;
 export type Reading = {
+  epoch?: number;
+  paused?: boolean;
   cards?: ReadonlyMap<string, NonNullable<Reading["card"]>>;
   sync?: string;
   card?: {
@@ -51,12 +54,14 @@ export function startDemo(
   profile: Profile,
   seed: number,
   report: (reading: Reading) => void,
+  preferences?: AlertPreferences,
 ) {
   const origin = { source: "demo", generation: 1 } as const;
   const demo = createDemo({ profile, seed, generation: 1, durationMs: 60000 });
   const catalog = readCatalog(demo.catalog);
   if (!catalog) throw new Error("Invalid demo catalog");
   const now = () => performance.now();
+  const startedAt = now();
   const gap = profile === "calm" ? 300 : 3000;
   const history = new Map<
     string,
@@ -87,6 +92,7 @@ export function startDemo(
     syncStatus = "Coverage interrupted";
   }
   const market = createMarket({
+    rules: preferences?.bind(),
     catalog,
     origin,
     symbols: [...catalog.keys()],
@@ -169,6 +175,8 @@ export function startDemo(
     }
     cards = next;
     report({
+      epoch,
+      paused: document.hidden || disconnected || silent || awaiting,
       card: cards.get(featured[0]),
       cards,
       sync: syncStatus,
@@ -195,10 +203,11 @@ export function startDemo(
       awaiting = false;
     }
   }
+  let holding = false;
   async function replay() {
     while (!signal.aborted) {
       const start = now();
-      await demo.run({ now, wait }, receive, signal);
+      await demo.run({ now, wait }, receive, signal, () => holding);
       if (!signal.aborted)
         await wait(Math.max(0, 60000 - (now() - start)), signal);
       if (!signal.aborted) interrupt();
@@ -222,7 +231,38 @@ export function startDemo(
   void replay();
   sample();
   const timer = setInterval(sample, 200);
+  function visibility() {
+    if (document.hidden) {
+      interrupt();
+      awaiting = true;
+      sample();
+    } else if (!disconnected) {
+      activate();
+      sample();
+    }
+  }
+  document.addEventListener("visibilitychange", visibility);
   return {
+    rule: market.rule,
+    crossing(prepare: boolean) {
+      if (
+        disconnected ||
+        silent ||
+        signal.aborted ||
+        document.hidden ||
+        (!prepare && !holding)
+      )
+        throw Error("Scenario unavailable");
+      holding = true;
+      const at = now();
+      const before = accepted;
+      receive(demo.crossing(at, at - startedAt, prepare));
+      sample();
+      return accepted - before;
+    },
+    seed,
+    profile,
+    elapsed: () => Math.floor(now() - startedAt),
     catalog: demo.catalog.symbols,
     subscribeAge(notify: () => void) {
       listeners.add(notify);
@@ -298,6 +338,7 @@ export function startDemo(
       sample();
     },
     dispose() {
+      document.removeEventListener("visibilitychange", visibility);
       controller.abort();
       sync.cancel();
       clearInterval(timer);

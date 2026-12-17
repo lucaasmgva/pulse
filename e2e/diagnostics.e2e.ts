@@ -137,30 +137,47 @@ test("keyboard, focus, themes and responsive layout", async ({
   await expect(text(page, "Fresh")).toBeVisible();
   for (const name of [
     "Watchlist (0)",
-    ...[14, 18, 22, 6, 30, 26].map((n) => `Watchlist DEMO${n} / USDT`),
+    ...[14, 18, 22, 6, 30, 26].flatMap((n) => [
+      `Watchlist DEMO${n} / USDT`,
+      `Details DEMO${n} / USDT`,
+    ]),
     "Calm",
     "Burst",
     "Next seed",
     "Disconnect",
     "Simulate silence",
     "Send invalid data",
+    "Prepare 99",
+    "Alert pair",
+    "Condition",
+    "Threshold (USDT)",
+    "Create alert",
     "Search pairs",
     "Movement",
     "Refresh rankings",
     "Pair",
     "Price",
     "24h change",
+    ...Array.from({ length: 30 }, (_, i) => `DEMO${i + 1} / USDT`),
     "Light",
     "Dark",
     "System",
   ]) {
     await page.keyboard.press("Tab");
-    const control =
-      name === "Search pairs"
-        ? page.getByRole("searchbox")
-        : name === "Movement"
-          ? page.getByRole("combobox")
-          : button(page, name);
+    const control = ["Alert pair", "Condition", "Threshold (USDT)"].includes(
+      name,
+    )
+      ? page.getByRole(name === "Threshold (USDT)" ? "textbox" : "combobox", {
+          name,
+          exact: true,
+        })
+      : name.includes(" / ") && !name.startsWith("Watchlist")
+        ? page.getByRole("link", { name, exact: true })
+        : name === "Search pairs"
+          ? page.getByRole("searchbox")
+          : name === "Movement"
+            ? page.getByRole("combobox", { name: "Movement" })
+            : button(page, name);
     await expect(control).toBeFocused();
     await expect(control).toHaveCSS("outline-style", "solid");
     if (name === "Light" || name === "Dark" || name === "System") {
@@ -195,6 +212,109 @@ test("keyboard, focus, themes and responsive layout", async ({
   expect(errors).toEqual([]);
 });
 
+test("detail shares the active feed, streams closes and preserves keyboard access", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  page.on("websocket", (socket) => errors.push(socket.url()));
+  const home = await page.goto("/");
+  expect(home?.headers()["content-security-policy"]).toContain("'nonce-");
+  await button(page, "Burst").click();
+  await button(page, "Next seed").click();
+  await expect(text(page, "Seed 43")).toBeVisible();
+  await page.getByRole("link", { name: "Details DEMO14 / USDT" }).click();
+  await expect(page).toHaveTitle(/DEMO14/);
+  await expect(text(page, "Seed 43")).toBeVisible();
+  const summary = page.getByTestId("summary");
+  await expect(summary).toContainText("120 candles");
+  await expect(page.locator("figure")).toHaveCount(0);
+  await button(page, "Show chart").press("Enter");
+  await expect(
+    page.locator("figure svg path.recharts-line-curve"),
+  ).toBeVisible();
+  await expect(button(page, "Hide chart")).toBeFocused();
+  await button(page, "Hide chart").press("Enter");
+  await expect(page.locator("figure")).toHaveCount(0);
+  await button(page, "Show chart").press("Enter");
+  await expect(page.locator("figure path.recharts-line-curve")).toBeVisible();
+  await button(page, "Last 24 candles").click();
+  await expect(summary).toContainText("24 candles");
+  await button(page, "5m").click();
+  await expect(page.getByText(/Simulated candles · 5m/)).toBeVisible();
+  await expect(summary).toContainText("120 candles");
+  const old = await summary.innerText();
+  await expect(summary).not.toHaveText(old, { timeout: 6000 });
+  await button(page, "Disconnect").click();
+  await expect(page.getByText(/5m · No recent updates/)).toBeVisible();
+  await button(page, "Reconnect").click();
+  await expect(page.getByText(/5m · Streaming/)).toBeVisible();
+  await expect(button(page, "Hide chart")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("figure svg")).toBeVisible();
+  await scan(page);
+  await page.goBack();
+  await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "301");
+  await expect(text(page, "Seed 43")).toBeVisible();
+  await page.getByRole("table").getByRole("link").first().click();
+  await expect(page).toHaveURL(/coin\/DEMO1USDT/);
+  await expect(summary).toContainText("USDT");
+  expect(errors).toEqual([]);
+});
+test("server metadata, OG, CSP and invalid pair", async ({ page, request }) => {
+  const response = await page.goto("/coin/DEMO300USDT");
+  expect(response?.headers()["content-security-policy"]).toContain(
+    "object-src 'none'",
+  );
+  await expect(page.getByText(/Switch to Burst/)).toBeVisible();
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    /DEMO300USDT\/opengraph-image/,
+  );
+  const image = await request.get("/coin/DEMO300USDT/opengraph-image");
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toContain("image/png");
+  await page.goto("/coin/INVALID");
+  await expect(
+    page.getByRole("heading", { name: "Demo market not found" }),
+  ).toBeVisible();
+});
+test("late history, failure and interval recovery", async ({ page }) => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let first = true;
+  await page.route("**/api/klines?*", async (route) => {
+    if (route.request().url().includes("interval=1m")) {
+      await gate;
+      await route.continue();
+      return;
+    }
+    if (first) {
+      first = false;
+      await route.fulfill({ status: 429 });
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto("/coin/DEMO14USDT");
+  const summary = page.getByTestId("summary");
+  await expect(summary).toContainText("Open candle close");
+  await button(page, "5m").click();
+  release();
+  await expect(button(page, "Retry history")).toBeVisible();
+  await button(page, "Retry history").click();
+  await expect(summary).toContainText("120 candles");
+  await expect(page.getByText(/Simulated candles · 5m/)).toBeVisible();
+  await button(page, "1m").click();
+  await expect(summary).toContainText("120 candles");
+});
 test("catalog, keyboard scrolling and stable order under burst", async ({
   page,
 }) => {
@@ -240,7 +360,7 @@ test("screen URL is unique, restorable and shareable", async ({ page }) => {
   await expect(page.getByRole("rowheader")).toHaveText("DEMO26 / USDT");
   await button(page, "24h change").click();
   await expect(page).toHaveURL(/sort=change&dir=desc/);
-  const select = page.getByRole("combobox");
+  const select = page.getByRole("combobox", { name: "Movement" });
   await select.selectOption("up");
   await expect(page).toHaveURL(/move=up/);
   await page.goBack();

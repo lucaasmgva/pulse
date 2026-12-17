@@ -6,6 +6,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import Link from "next/link";
 import {
   memo,
   type RefObject,
@@ -68,7 +69,14 @@ export const MarketRow = memo(function MarketRow({
       className="border-t border-border hover:bg-background"
     >
       <th scope="row" className="px-3 text-left">
-        {pair.baseAsset} / {pair.quoteAsset}
+        <Link
+          tabIndex={0}
+          prefetch={false}
+          className={`inline-flex min-h-11 items-center text-primary underline ${focus}`}
+          href={`/coin/${pair.symbol}`}
+        >
+          {pair.baseAsset} / {pair.quoteAsset}
+        </Link>
       </th>
       <td className="px-3 text-right">
         {close

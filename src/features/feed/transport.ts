@@ -227,13 +227,16 @@ export function createTransport(options: Options) {
       return stop;
     },
     stop,
-    chart(symbol?: string) {
+    chart(symbol?: string, interval: "1m" | "5m" = "1m") {
+      if (interval !== "1m" && interval !== "5m")
+        throw new RangeError("Invalid candle interval");
       if (
         symbol !== undefined &&
         options.catalog.get(symbol)?.status !== "TRADING"
       )
         throw new RangeError("Invalid candle symbol");
-      desired = symbol === undefined ? "" : `${symbol.toLowerCase()}@kline_1m`;
+      desired =
+        symbol === undefined ? "" : `${symbol.toLowerCase()}@kline_${interval}`;
       sync();
     },
     state: () => ({

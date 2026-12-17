@@ -102,6 +102,7 @@ export function createReplay(
     clock: Clock,
     emit: (message: Message) => void,
     signal: AbortSignal,
+    holding: () => boolean = () => false,
   ) {
     const random = seeded(seed);
     const rows = initial.map((row) => ({ ...row }));
@@ -117,7 +118,9 @@ export function createReplay(
         const first = random() % rows.length;
         const data = Array.from({ length: plan.items }, (_, i) => {
           const row = rows[(first + i) % rows.length];
-          const price = Number(row.openPrice) + (random() % 11) - 5;
+          const generated = Number(row.openPrice) + (random() % 11) - 5;
+          const price =
+            row.symbol === "DEMO1USDT" && holding() ? 99 : generated;
           row.highPrice = String(Math.max(Number(row.highPrice), price));
           row.lowPrice = String(Math.min(Number(row.lowPrice), price));
           row.volume = String(Number(row.volume) + 1);
@@ -148,6 +151,25 @@ export function createReplay(
   }
   return {
     catalog: { symbols },
+    crossing(receivedMs: number, offset: number, prepare: boolean): Message {
+      const data = (prepare ? ["99"] : ["99", "101", "99"]).map((c, i) => ({
+        e: "24hrMiniTicker",
+        s: "DEMO1USDT",
+        E: epoch + Math.floor(offset) + i,
+        o: "100",
+        c,
+        h: "101",
+        l: "99",
+        v: "1",
+        q: c,
+      }));
+      return {
+        ...origin,
+        receivedMs,
+        channel: { type: "stream" },
+        text: JSON.stringify({ stream: "!miniTicker@arr", data }),
+      };
+    },
     history,
     run,
     snapshot: (receivedMs: number): Message => ({

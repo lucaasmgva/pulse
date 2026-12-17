@@ -1,0 +1,308 @@
+"use client";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useStore } from "zustand";
+import { Button } from "@/components/ui/button";
+import { z } from "../../lib/validation";
+import type { Session } from "../market/screen";
+import {
+  type Candle,
+  cap,
+  decode,
+  epoch,
+  gapBefore,
+  type Interval,
+  merge,
+  spans,
+} from "./candles";
+import { observation } from "./fixture";
+
+const loadPlot = () => import("./plot");
+type Chart =
+  Awaited<ReturnType<typeof loadPlot>>["default"] | "loading" | "failed" | null;
+const price = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const time = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+type Selection = {
+  session: Session;
+  symbol: string;
+  paused: boolean;
+  generation: number;
+};
+const envelope = z.object({
+  source: z.literal("demo"),
+  symbol: z.string(),
+  seed: z.number(),
+  interval: z.string(),
+  cursor: z.number(),
+  rows: z.array(z.unknown()).max(cap),
+});
+async function load(
+  symbol: string,
+  interval: Interval,
+  seed: number,
+  cursor: number,
+  signal: AbortSignal,
+) {
+  const params = new URLSearchParams({
+    symbol,
+    interval,
+    seed: String(seed),
+    cursor: String(cursor),
+    limit: String(cap),
+  });
+  const response = await fetch(`/api/klines?${params}`, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]),
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!response.ok || Number(response.headers.get("Age") ?? 0) !== 0)
+    throw Error("History unavailable");
+  const text = await response.text();
+  if (text.length > 128000) throw Error("History too large");
+  const body = envelope.parse(JSON.parse(text));
+  if (
+    body.symbol !== symbol ||
+    body.interval !== interval ||
+    body.seed !== seed ||
+    body.cursor !== cursor
+  )
+    throw Error("History mismatch");
+  const rows = decode(symbol, interval, JSON.stringify(body.rows));
+  const end = epoch + cursor * spans[interval];
+  if (new Set(rows.map((r) => r.openMs)).size !== rows.length)
+    throw Error("Ambiguous history");
+  if (
+    rows.some((r) => r.closeMs >= end || r.openMs < end - cap * spans[interval])
+  )
+    throw Error("Unexpected history window");
+  return rows.map((r) => ({ ...r, closed: true }));
+}
+
+function Series({
+  session,
+  symbol,
+  interval,
+  paused,
+  generation,
+  chart: Plot,
+  toggle,
+}: { interval: Interval; chart: Chart; toggle: () => void } & Selection) {
+  const visible = typeof Plot === "function";
+  const { seed } = session;
+  const [cursor, setCursor] = useState(() =>
+    Math.floor(session.elapsed() / spans[interval]),
+  );
+  const [events, setEvents] = useState<Candle[]>([]);
+  const [last, setLast] = useState<number | null>(null);
+  const [short, setShort] = useState(false);
+  const history = useQuery({
+    queryKey: ["demo", symbol, interval, seed, generation, cursor],
+    queryFn: ({ signal }) => load(symbol, interval, seed, cursor, signal),
+    enabled: !paused,
+    retry: false,
+    staleTime: 30000,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    placeholderData: (previous) => previous,
+  });
+  useEffect(() => {
+    if (paused) return;
+    let previous: number | undefined;
+    function receive() {
+      if (document.hidden) return;
+      const now = session.elapsed(),
+        index = Math.floor(now / spans[interval]);
+      const updates = [observation(symbol, interval, seed, now)];
+      if (previous !== undefined && previous + 1 === index)
+        updates.unshift(observation(symbol, interval, seed, now, true));
+      previous = index;
+      setCursor(index);
+      setEvents((old) => merge(old, updates).slice(-2));
+      setLast(now);
+    }
+    receive();
+    const timer = setInterval(receive, 2000);
+    return () => clearInterval(timer);
+  }, [session, symbol, interval, seed, paused]);
+  const rows = useMemo(
+    () => merge(history.data ?? [], events),
+    [history.data, events],
+  );
+  const windowRows = useMemo(
+    () => (short ? rows.slice(-24) : rows),
+    [short, rows],
+  );
+  const first = windowRows[0],
+    latest = windowRows.at(-1);
+  const gaps = rows.some((_, i) => gapBefore(rows, i));
+  const age = useSyncExternalStore(session.subscribeAge, () =>
+    last === null ? null : Math.floor((session.elapsed() - last) / 1000),
+  );
+  const stale = paused || age === null || age >= 4;
+  return (
+    <section aria-label="Candle history" className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          aria-pressed={visible}
+          aria-disabled={Plot === "loading"}
+          onClick={toggle}
+        >
+          {visible
+            ? "Hide chart"
+            : Plot === "loading"
+              ? "Loading chart…"
+              : Plot === "failed"
+                ? "Retry chart"
+                : "Show chart"}
+        </Button>
+        <Button
+          type="button"
+          aria-pressed={short}
+          onClick={() => setShort(!short)}
+        >
+          {short ? "Full window" : "Last 24 candles"}
+        </Button>
+      </div>
+      {history.isFetching && <p>Loading history…</p>}
+      {history.isError && (
+        <div>
+          <p>History unavailable. Displaying observed candles only.</p>
+          <Button
+            type="button"
+            disabled={paused}
+            onClick={() => void history.refetch()}
+          >
+            Retry history
+          </Button>
+        </div>
+      )}
+      {gaps && (
+        <p className="text-caution">
+          Gap in candle history. Missing prices are not estimated.
+        </p>
+      )}
+      <p className="text-sm text-muted-foreground">
+        Simulated candles · {interval} ·{" "}
+        {stale ? "No recent updates" : "Streaming"} ·{" "}
+        {age === null ? "Unknown age" : `${age}s since observation`}
+      </p>
+      {first && latest ? (
+        <>
+          <p data-testid="summary">
+            {windowRows.length} candles · {time.format(first.openMs)} –{" "}
+            {time.format(latest.openMs)} UTC ·{" "}
+            {latest.closed ? "Closed" : "Open"} candle close{" "}
+            {price.format(Number(latest.close))} USDT ·{" "}
+            {Number(latest.close) > Number(first.close)
+              ? "Up"
+              : Number(latest.close) < Number(first.close)
+                ? "Down"
+                : "Flat"}{" "}
+            from first close
+          </p>
+          {Plot === "failed" && (
+            <p>Chart unavailable. Candle values are still available below.</p>
+          )}
+          {visible && <Plot rows={windowRows} />}
+          <details>
+            <summary className="cursor-pointer py-3 text-primary">
+              Latest candle values
+            </summary>
+            <p>
+              Open {latest.open} · High {latest.high} · Low {latest.low} · Close{" "}
+              {latest.close} USDT
+            </p>
+          </details>
+        </>
+      ) : (
+        <p>No candles available.</p>
+      )}
+    </section>
+  );
+}
+
+export function Detail(props: Selection) {
+  const { session, symbol } = props;
+  const [client] = useState(() => new QueryClient());
+  const [chart, setChart] = useState<Chart>(null);
+  async function toggle() {
+    if (chart === "loading") return;
+    if (typeof chart === "function") {
+      setChart(null);
+      return;
+    }
+    setChart("loading");
+    try {
+      const module = await loadPlot();
+      setChart(() => module.default);
+    } catch {
+      setChart("failed");
+    }
+  }
+  const [interval, setIntervalValue] = useState<Interval>("1m");
+  const select = session.view.select(symbol);
+  const close = useStore(session.view, (s) => select(s)?.close);
+  const age = useSyncExternalStore(session.subscribeAge, () =>
+    session.freshness(symbol),
+  );
+  const covered = session.catalog.some((p) => p.symbol === symbol);
+  return (
+    <section
+      aria-label="Market detail"
+      className="min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            Demo · Last market price
+          </p>
+          <p className="text-3xl font-semibold">
+            {close ? `${price.format(Number(close))} USDT` : "Unavailable"}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {covered ? age : "Switch to Burst for this pair’s price stream."}
+          </p>
+        </div>
+        <fieldset className="flex gap-2">
+          <legend className="mb-2 text-sm">Candle interval</legend>
+          {(["1m", "5m"] as const).map((value) => (
+            <Button
+              key={value}
+              type="button"
+              aria-pressed={interval === value}
+              onClick={() => setIntervalValue(value)}
+            >
+              {interval === value && <span aria-hidden="true">✓</span>}
+              {value}
+            </Button>
+          ))}
+        </fieldset>
+      </div>
+      <h2 className="text-xl font-semibold">Candle closes · USDT</h2>
+      <QueryClientProvider client={client}>
+        <Series
+          key={interval}
+          {...props}
+          interval={interval}
+          chart={chart}
+          toggle={toggle}
+        />
+      </QueryClientProvider>
+    </section>
+  );
+}

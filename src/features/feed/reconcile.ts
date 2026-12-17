@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../lib/validation";
 import type { Origin } from "./contracts";
 import type { createMarket } from "./market";
 

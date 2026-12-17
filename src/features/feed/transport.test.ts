@@ -112,6 +112,14 @@ it("serializes chart changes, discards stale candle traffic and keeps prices ind
     ["bbtc@kline_1m", 1],
   ]);
   expect(() => transport.chart("UNKNOWN")).toThrow();
+  transport.chart("BBTC", "5m");
+  vi.advanceTimersByTime(400);
+  s.ack(null);
+  vi.advanceTimersByTime(400);
+  s.ack(null);
+  expect(s.commands.at(-1)?.params).toEqual(["bbtc@kline_5m"]);
+  s.emit({ stream: "bbtc@kline_1m", data: {} });
+  expect(onMessage).toHaveBeenCalledTimes(1);
   transport.stop();
 });
 it("backs off after shutdown and ACK failure; ignores callbacks from abandoned sockets", () => {

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import {
@@ -148,6 +149,18 @@ export function Board({
                   {pair.baseAsset} / {pair.quoteAsset}
                 </span>
               </button>
+              <Link
+                tabIndex={0}
+                prefetch={false}
+                href={`/coin/${symbol}`}
+                className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-primary underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Details
+                <span className="sr-only">
+                  {" "}
+                  {pair.baseAsset} / {pair.quoteAsset}
+                </span>
+              </Link>
             </div>
           );
         })}

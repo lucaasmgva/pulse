@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
+import { Card } from "@/components/ui/card";
+import { readDashboard } from "@/features/feed/dashboard-server";
+import { Diagnostics } from "@/features/feed/diagnostics";
 import { readTheme } from "./theme";
+import { ThemePicker } from "./theme-picker";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,6 +19,14 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   const theme = await readTheme();
+  const snapshot = await readDashboard(
+    "calm",
+    false,
+    AbortSignal.timeout(2500),
+  );
+  const intercepted =
+    process.env.PULSE_E2E === "1" &&
+    (await headers()).get("x-pulse-transport") === "intercepted";
   return (
     <html
       lang="en"
@@ -21,7 +34,13 @@ export default async function RootLayout({
       className="bg-background text-foreground"
     >
       <body className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 py-8 sm:px-8">
-        {children}
+        <main className="my-auto space-y-6 pb-8">
+          {children}
+          <Diagnostics snapshot={snapshot} intercepted={intercepted} />
+          <Card>
+            <ThemePicker initial={theme} />
+          </Card>
+        </main>
         <footer className="text-center text-sm text-muted-foreground">
           Informational only, not investment advice
         </footer>

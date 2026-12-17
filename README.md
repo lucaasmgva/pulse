@@ -1,6 +1,6 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 5 (V4.3.1). The home page shows six featured cards, a browser-local watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). No live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+Personal crypto market dashboard, milestone 7 (V4.3.1). Explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. The demo has no live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
 
 Informational only, not investment advice
 
@@ -40,6 +40,126 @@ System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
                                      ^                  | next request
                                      +------ cookie ----+
 ```
+
+## Decisions: milestone 7 - Alerts and preferences
+
+```text
+Native form -> validated rule -> shared market evaluator <- accepted miniTicker c
+                                   | before message publication
+                                   +-> versioned preferences and trigger record
+                                   +-> panel / polite announcement / live-only delivery
+```
+
+**Try threshold-cross-and-return.** Start with no DEMO1 alerts, Calm seed 42. In Price alerts choose **Prepare 99**, then **Create alert** (DEMO1USDT, at or above 100 USDT). Optionally open DEMO14 and select 5m. Choose **Run crossing**. One synthetic message delivers 99 → 101 → 99. The first 99 arms a pending rule. Expect 3/3 accepted, one trigger at 101 and a final market price of 99. The scenario affects all DEMO1 rules and holds its simulated price at 99 until a seed/profile restart or reload. Rearm explicitly to repeat. The UTC timestamp is simulated event time, not the wall clock.
+
+**One evaluator across routes.** Evaluate unrounded positive decimals in native units (above includes equality, below includes equality). Pending needs a fresh baseline; beyond must return outside before arming. Editing or rearming starts a new cycle with the latest trustworthy logical price, not a rendered quote. A gap resets untriggered references. A silent market, candle, REST correction or route change never supplies a crossing. Keep the 50-rule cap including triggered records, one trigger per rule, and a single announcement for each batch of new hits. No continuous tick announcements. Reconsider indexing only if measured evaluation cost warrants it.
+
+**In one sentence:** The screen can finish at 99 without missing an observed crossing at 101.
+
+**Storage and delivery.** Zustand persist v1 separates demo and live keys from watchlist and market state. Restore after mount, validate the catalog, mode, IDs, quote, decimals and recorded trigger with Zod; discard invalid sets with a warning. Storage failures fall back to memory. Save configuration and terminal records rather than prices or transient sides. Restore triggered records silently and all other rules as pending. Burst-only pairs retain configuration without coverage in Calm. No cross-tab coordination or guaranteed background monitoring; missed crossings cannot be reconstructed.
+
+The demo never requests permission or sends OS notifications. Only the intercepted adapter exercises the live delivery path: explicit button, secure visible page, supported API and current grant. Browser tests substitute the API and loopback socket. Real delivery and live access are not verified. Use native controls and existing Zod 4.6.7 / Zustand 5.1.0; no new dependencies. USD/BRL deferred until a current verified conversion source exists. Never convert alert thresholds for evaluation.
+
+**In one sentence:** Remember the user's configuration and observed triggers, not a stale market reference or a permission grant.
+
+### Milestone 7 evidence · 2026-12-17 (UTC-03:00)
+
+Uncommitted worktree `007c5974c1db75c8b14267647289bfc9062c17b11ec134f4fef0fa786d40d669` including local milestone 6, excluding README (E3 method). Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production. Local gates **passed**: frozen install, strict typecheck, Biome warnings as errors, 85 Vitest tests, Next and Storybook builds. Audit clean, exit 0. Correction: distinct React keys for the screener and alert panel prevent duplicate controls on navigation. Keyboard tests use accessible names for the new selects. Final `pnpm e2e --reporter=list`: 42 passed in 1.2 min across Chromium 160.0.8195.19, Firefox 162.0 and WebKit 27.2, including axe scans, navigation outside favorites, edit, removal, restore, rearm, profile changes and mocked permission/delivery. No Binance traffic required.
+
+Independent Chrome 158.0.8127.108 smoke on loopback: one keyboard sequence at each of 360x900 and 1280x900, Calm seed 42, trigger, themes, reload without a second announcement, removal and focus. Reviewed light and dark captures. Not a screen-reader or real OS delivery test. Remote CI **unverified** for this tree. Deployment, live probes and WebKit theme persistence remain pending.
+
+## Decisions: milestone 6 - Pair detail and local demo
+
+```text
+Root layout -> server snapshot -> shared demo session -> canonical miniTicker prices
+                                     |                    -> alert evaluator (tests)
+                                     +-> seed, elapsed time, continuity and controls
+Pair URL -> catalog check -> server heading, metadata and OG image
+         -> Query /api/klines (closed) + normalized simulated klines (active)
+         -> bounded merge -> text summary and optional Recharts line
+```
+
+**Ownership.** A page-owned session would restart the evaluator on navigation. Keep one session in the shared layout, with the same message publication and symbol selectors across client transitions. Reload, profile and seed changes start a new simulation. `/coin/DEMO14USDT` works directly. For DEMO31 through DEMO300 choose Burst for market-price coverage; a chart alone never proves price freshness. Demo candles are a separate deterministic synthetic series, not an aggregation of the miniTicker replay. Both start from the same base and may diverge. Only observed eligible miniTickers can cross thresholds. The test interleaves 1m and 5m chart traffic and history at 101 with 99, 99, 101 and compares trigger identity with a no-chart replay. No notification UI.
+
+**In one sentence:** Changing charts must not change the price reference or restart the market session.
+
+**History.** `GET /api/klines?symbol=DEMO14USDT&interval=1m&seed=42&cursor=0&limit=120` accepts exactly those keys once. Demo symbols only, interval 1m or 5m, unsigned 32-bit seed, cursor 0–1000000 in intervals since 2026-01-01 UTC, limit 1–120. The local server fixture returns only finalized rows before the cursor, no upstream URL or public API. Responses use no-store. Query owns active history by source, symbol, interval, seed, generation and cursor; 30 s stale time, discard inactive queries, consume cancellation signals, 2.5 s timeout, explicit retry. No second history cache or duplicate SSR history fetch. The client validates identity, size, OHLC ranges and time bounds. Simulated observations every two seconds update a two-slot transition buffer. Merge by market, interval and UTC opening, retain at most 120 rows, never reopen a finalized bar or bridge a detected gap. The demo clock orders revisions, not unrelated exchange clocks. Four seconds without an observation is a demo warning, not live calibration. The chart shows closes, not an OHLC candlestick plot; the text includes trend, time window, native quote and latest OHLC.
+
+**In one sentence:** Late history can supply missing closed bars without replacing the current candle.
+
+**Dependencies and security.** Pinned `@tanstack/react-query` 5.90.21, `recharts` 3.8.0 and peer `react-is` 19.3.1. Reviewed lock changes including Query Core, D3, Redux internals of Recharts and React peers. Zustand remains the application store. Reviewed [Query cancellation](https://tanstack.com/query/v5/docs/framework/react/guides/query-cancellation), [Recharts Line](https://github.com/recharts/recharts/blob/v3.8.0/src/cartesian/Line.tsx) and [Next CSP](https://nextjs.org/docs/app/guides/content-security-policy). Dynamic HTML uses a per-request script nonce; production demo connections are same-origin. Inline styles remain allowed for dynamic geometry. Test socket access is restricted to the loopback test configuration. Correction: Firefox exposed a blocked Zod dynamic-code probe. Use jitless validation rather than enabling script eval. WebKit required explicit zero tab indices for links. Vitest uses relative handler imports; browser tests cover the real client, deferred HTTP and 429 recovery, so no extra RTL/MSW suite.
+
+**In one sentence:** Keep the demo local and the script policy strict, testing real browser behavior instead of filtering errors.
+
+### E1 review and E4 - when to load the chart
+
+Keep `message`. The three-policy equivalence replay still passes with the current validator. The previous proxy and Burst measurements below remain historical, not new timings after disabling JIT. E4 changes chart loading, not publication. No reproducible new evidence for switching to frame, a Worker or another chart library. Revisit after profiling the first open and if the expected feed changes.
+
+Run `pnpm test`, then `node bench/chart.mjs` with the headed tab visible. Archive the printed JSONL before rebuilding. [20 raw trials](bench/e4-2026-12-16.jsonl). Windows, Core i7-1355U, 15.68 GiB RAM, 1920x1080 at 60 Hz, Chromium 160.0.8195.19 at 1280x800, Node 26.14.0, pnpm 12.26.0. Isolated Next 16.5.2 production webpack build `0y3y3hE8EVRHSs1blM9Bk`, worktree `7b7df521a6c3ee460cc41de094dcf0d24893552eecffe54ebff4898881ccca4b` before the JSONL, using the E3 hash method. Five alternating runs per variant and profile with fresh browser contexts. Same DEMO14USDT detail, 1m, seed 42. Immediate requests the same chart module at client startup; both render on the same action. No benchmark switch ships in the application.
+
+Initial and total are sums of decoded JS resource body bytes before and just after opening, not wire size or the normal Turbopack bundle. Ready is navigation start to observing 120 candles, including automation wait, always before selecting Burst. Open is click to chart path detection, not paint. After 2.2 s warmup and forced GC, toggle between 24 and 120 candles 12 times at 500 ms spacing. Interaction ends at the first sampled frame with updated summary and changed path. Nearest-rank p95 of 12 is the maximum. Visible intervals are rAF proxies, not field INP. Calm: 30 symbols at 5 items/s, 30–32 accepted per sampled health delta. Burst: 300 symbols, ten 100-item packets spaced 5 ms every 2 s, 3000 accepted per trial. Windows 6.002–6.525 s, including one longer Calm run; counts are not independent delivery measurements. Median [min–max]:
+
+| Scenario / metric                 |           Immediate |           On demand |
+| --------------------------------- | ------------------: | ------------------: |
+| Both / initial JS bytes, constant |             1399439 |             1054493 |
+| Both / total JS bytes, constant   |             1399439 |             1399439 |
+| Calm / ready ms                   | 276.4 [226.7–515.6] | 274.6 [222.0–294.4] |
+| Calm / open ms                    | 194.7 [147.4–214.5] | 204.5 [161.6–242.3] |
+| Calm / interaction p95 ms         |    18.7 [17.2–23.6] |    17.8 [16.8–21.2] |
+| Calm / frame p95 ms               |    17.8 [17.7–19.0] |    17.7 [17.5–19.1] |
+| Calm / heap delta KiB             | 703.9 [699.3–780.5] | 691.0 [625.7–704.1] |
+| Burst / ready before switch ms    | 260.7 [255.9–301.5] | 265.7 [238.4–322.9] |
+| Burst / open ms                   | 234.9 [202.8–250.8] | 228.0 [209.1–250.1] |
+| Burst / interaction p95 ms        |    19.3 [17.4–33.2] |    18.8 [18.3–25.4] |
+| Burst / frame p95 ms              |    17.6 [17.5–31.1] |    17.6 [17.5–20.7] |
+| Burst / heap delta KiB            | 692.5 [682.5–717.3] | 697.9 [692.9–867.2] |
+
+**Keep on demand.** It defers 344946 bytes (24.6%) without reducing the eventual total. Window changes met 200 ms and lazy frame p95 stayed under 25 ms at 60 Hz. First open missed 200 ms in all Burst runs, including immediate loading. One immediate run missed the frame target. Separate module evaluation, first layout and rendering before attributing cost. Do not infer that preloading or a different chart library solves it.
+
+**Memory pending.** Additional visible Burst diagnostics on the normal Turbopack build (`pnpm start` on loopback, same Chromium and viewport, seed 42, 1m chart visible, no toggles). Sample CDP `Runtime.getHeapUsage.usedSize` after `HeapProfiler.collectGarbage`. One run with 15 s warmup, seven samples 12 s apart: 9810540 to 10615020 bytes. Another with 90 s warmup, seven samples 25 s apart: 10762844, 10913088, 10973668, 11075080, 11115408, 11142840, 11214732 bytes. Accepted counter 46000 to 121000. One document, 371 nodes, 1073 listeners and 120 bars throughout the second sample. Heap still rose; neither a plateau nor a leak is established. Compare retained objects with and without the chart before closing the memory hypothesis.
+
+**In one sentence:** Defer chart code for readers who only need the summary, but report first-open cost separately from interaction after warmup.
+
+### E4 follow-up: first open and retention
+
+**Correction:** the first-open miss above describes the original `next/dynamic` implementation. Keep Recharts and request its module directly on the button action. No hover, focus or route preload. The button retains focus while loading and offers retry on failure; closing unmounts the plot. The module can stay cached. Revisit if cold opens exceed the original 200 ms target on representative hardware.
+
+Run `pnpm build` and `node bench/chart-probe.mjs` on the normal Turbopack build, not the webpack comparison above. Same hardware, browser, viewport, seed, market and profiles as E4. Fresh browser contexts, alternating profile order, five trials per profile per version, old build first. [Before](bench/open-before-2026-12-16.jsonl) `HZoZ8PlSvc0rmpM0gLas_` and [after](bench/open-after-2026-12-16.jsonl) `yzINmE_BKlfksLI2LOTk4`. Wait 500 ms after history readiness, click, close, wait 500 ms and reopen. Times from scripted click in ms, median [range]. Resource Timing measures the last new JS response; a MutationObserver records the figure and SVG path with data. The next sampled frame is not paint or INP.
+
+| Metric                         |              Before |            After |
+| ------------------------------ | ------------------: | ---------------: |
+| Calm / first frame with curve  | 225.8 [213.0–256.5] | 64.9 [62.8–80.0] |
+| Burst / JS response end        |    25.7 [22.5–36.4] | 17.5 [17.0–20.1] |
+| Burst / figure mounted         | 210.5 [166.9–228.2] | 33.3 [30.3–36.2] |
+| Burst / curve inserted         | 245.3 [205.8–261.7] | 67.3 [64.1–68.6] |
+| Burst / first frame with curve | 246.7 [206.3–262.3] | 67.9 [64.6–69.0] |
+| Burst / reopen                 |    17.1 [14.0–27.4] | 14.2 [13.2–15.9] |
+
+**In one sentence:** Most of the observed improvement occurred between fetching the code and mounting the figure, not in the network transfer or drawing the line. The experiment does not separately identify module evaluation and React scheduling. Cold JS remained comparable (331789 vs 331754 decoded bytes). Local loopback timing does not predict a hosted cold load.
+
+**E4 recheck.** [Repeat of the original protocol](bench/e4-recheck-2026-12-16.jsonl), `node bench/chart.mjs`, webpack build `3UL6Yok-vUJcW-DJ_GObz`, same machine, browser, seed and 20 alternating trials, 6.001–6.015 s measurement windows. Calm accepted 30 items and Burst 3000 per window. Immediate / on-demand initial JS: 1396050 / 1051104 decoded bytes, 1396050 after opening either way. Comparing medians [range] in ms:
+
+| Metric                  |        Immediate |        On demand |
+| ----------------------- | ---------------: | ---------------: |
+| Calm / first open       | 38.0 [35.5–42.2] | 65.2 [60.2–74.6] |
+| Burst / first open      | 35.2 [33.5–37.5] | 71.3 [60.0–86.6] |
+| Burst / interaction p95 | 18.8 [16.6–26.4] | 19.5 [17.0–28.5] |
+| Burst / frame p95       | 17.7 [17.6–17.8] | 17.6 [17.5–17.7] |
+
+**Retention review.** [Controlled runs](bench/memory-2026-12-16.jsonl), `node bench/chart-probe.mjs --memory`, Turbopack `yzINmE_BKlfksLI2LOTk4`. Same local setup as the opening probe, Burst seed 42, 300 pairs, DEMO14USDT 1m, five rotating rounds per condition. Discard 20 s, then seven forced-GC readings over 60.185–60.251 s, 30000 accepted per window. An initial run stopped on a mount-state mismatch, cause unknown. The recorded rerun checks figure, curve and button together. Median heap growth in bytes [range]: closed 329712 [320352–384016], open 413276 [379848–937752], 30 cycles 1440716 [1423908–1466028]. Growth slowed: median second-half deltas 76696, 156584 and 202320 respectively. First-round snapshot comparisons showed the largest shallow-byte increase in V8 code in all three conditions, not proof of a particular retaining path. One open trial ended with two extra nodes and 145 extra listeners. All cycling trials ended with unchanged node and listener counts. An exploratory 100-cycle locator run increased CDP node counts while in-page clicks did not; the input method matters.
+
+**Correction to memory pending:** [Short confirmation](bench/quick-2026-12-16.jsonl), `pnpm build` then `node bench/chart-probe.mjs --quick`, Turbopack `LCXFJY8yopyRVFxctMutq`, same setup. Five fresh Burst contexts, ten warmup cycles each, four blocks of 25 in-page open/close actions, 3000 accepted per measured session. All 25 post-GC readings had 120 candles, no mounted plot, 277 nodes and 914 listeners. Weak references detected only the latest detached figure each time; one was still reachable at the check 800 ms after returning to the dashboard. Median heap increase was 711036 bytes [704664–721088]. The probe also retains weak-reference wrappers. No per-cycle accumulation of figures was observed; a heap plateau and absence of leaks are **not** established.
+
+**In one sentence:** Keep Recharts on demand: the opening and frame targets now pass and there is no demonstrated chart-specific leak or proven replacement advantage. Reopen if retained plot counts scale with cycles, listener growth repeats after unmount, or a longer controlled comparison isolates sustained chart-specific growth.
+
+### First delivery checklist · 2026-12-16 (UTC-03:00)
+
+- **Verified locally:** demo dashboard, screener, detail, metadata/OG, local history, delayed snapshot, silent pair, interval changes, stale responses, reconnect and alert isolation. No Binance dependency or offline guarantee. Previous milestone CI [passed for 7e2891e](https://github.com/lucaasmgva/pulse/actions/runs/49940289880), superseding its earlier unverified status.
+- **Local gates passed:** uncommitted tree `7837c8202a51e8dc97e03b4ac7e6cb9b7114db3ac7c9ba3b57caeda55f3dd7fa` including E4 results, excluding README. Frozen install, strict types, Biome, 81 Vitest tests, production Next and Storybook builds, `pnpm e2e --reporter=list` (33 passed, 50.4 s across Chromium, Firefox and WebKit). Audit clean, exit 0. **Remote CI unverified** for this worktree.
+- **Verified in sampled states:** CSP, axe, keyboard and focus. Independent Chrome 158.0.8127.108 smoke at 360x800 and 1280x800 on `/` and `/coin/DEMO14USDT`, one sequence each, Calm seed 42, system preference, theme controls, cookies, server markup, reload and overflow. Reviewed light and dark captures. Not a screen-reader audit. WebKit theme persistence remains pending.
+- **Local demo accepted with the measurement limits above.** E1–E4 documented. Final worktree `efe41031ea4ff144abc41941eb806b6bfeb1a5093d6bdf3f8ce46d30fe9cea01` (E3 hash method). Frozen install, typecheck, lint, 81 Vitest tests, Next and Storybook builds, 33 Playwright/axe cases (56.5 s) passed. Audit clean, exit 0. Chrome 158.0.8127.108 scripted walkthrough at 1280 and 360 px plus 27 E1, evaluator and market tests took 4.94 s combined excluding server and browser startup; this verifies the sequence, not a timed human presentation. Remote CI **unverified** for this uncommitted work. **Deployment pending separate approval:** confirm public origin for absolute OG links, hosted CSP and runtime compatibility before publishing. Live access, terms and calibration remain unverified.
+
+**Three-minute walkthrough plan:** 0:00–0:40 cards, watchlist and Feed Health; disconnect and reconnect. 0:40–1:10 select Burst, search and sort without moving rows. 1:10–2:00 open a pair, show the chart, change interval and window. 2:00–2:30 compare E1 trigger identity and publication counts. 2:30–3:00 run `pnpm exec vitest run src/features/alerts/engine.test.ts src/features/feed/market.test.ts` to show the crossing and navigation tests.
 
 ## Decisions: milestone 5 - Market screener
 

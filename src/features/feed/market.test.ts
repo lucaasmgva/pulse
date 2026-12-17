@@ -80,6 +80,53 @@ function setup() {
     },
   };
 }
+it("navigation, interval and late history never change the crossing event", () => {
+  function run(navigate: boolean) {
+    const { market, send, read } = setup();
+    market.rule("create", rule);
+    expect(send(["99"]).triggers).toHaveLength(0);
+    if (navigate) {
+      for (const interval of ["1m", "5m"] as const) {
+        const end = interval === "1m" ? 59999 : 299999;
+        const k = {
+          s: a,
+          t: 0,
+          T: end,
+          i: interval,
+          x: false,
+          o: "99",
+          c: "101",
+          h: "101",
+          l: "99",
+          v: "1",
+          q: "101",
+        };
+        const text = JSON.stringify({
+          stream: `${a.toLowerCase()}@kline_${interval}`,
+          data: { e: "kline", E: 1000, s: a, k },
+        });
+        expect(send([], a, "1", { text }).triggers).toEqual([]);
+        expect(
+          send([], a, "1", {
+            channel: { type: "history", symbol: a, interval },
+            text: JSON.stringify([
+              [0, "99", "101", "99", "101", "1", end, "101", 1, "0", "0", "0"],
+            ]),
+          }).triggers,
+        ).toEqual([]);
+      }
+      market.updateKeys([b]);
+      market.updateKeys(symbols);
+    }
+    expect(send(["99"]).triggers).toEqual([]);
+    expect(read()?.close).toBe("99");
+    const fired = send(["101"]).triggers;
+    expect(fired).toHaveLength(1);
+    market.dispose();
+    return fired;
+  }
+  expect(run(true)).toEqual(run(false));
+});
 it("records the same crossing before publication with one or three messages", () => {
   function replay(groups: string[][]) {
     const { market, send, read, view } = setup();

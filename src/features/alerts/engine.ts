@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../lib/validation";
 import {
   type Catalog,
   type FeedEvent,
@@ -15,7 +15,7 @@ const configSchema = z.object({
 });
 type Config = z.infer<typeof configSchema> & { quoteAsset: string };
 type Trigger = Origin & { id: string; price: string; eventMs: number };
-type Alert = Readonly<
+export type Alert = Readonly<
   Config &
     (
       | { state: "pending" | "armed" | "beyond" }
@@ -34,7 +34,8 @@ export type Observation = Origin & {
   continuity: "continuous" | "gap" | "pair-gap";
 };
 
-export function createBook(origin: Origin, limit = 50): Book {
+export const alertLimit = 50;
+export function createBook(origin: Origin, limit = alertLimit): Book {
   if (!Number.isSafeInteger(limit) || limit < 1)
     throw new RangeError("Invalid alert limit");
   return { origin, alerts: [], limit };
@@ -49,6 +50,49 @@ function matches(alert: Config, price: string) {
   const left = a.padStart(width, "0") + af.padEnd(scale, "0");
   const right = b.padStart(width, "0") + bf.padEnd(scale, "0");
   return alert.direction === "above" ? left >= right : left <= right;
+}
+
+const stored = configSchema.extend({
+  quoteAsset: z.string().min(1).max(32),
+  trigger: z
+    .object({
+      id: configSchema.shape.id,
+      source: z.enum(["demo", "binance"]),
+      generation: z.int().nonnegative(),
+      price: positiveDecimal,
+      eventMs: z.int().min(0).max(8640000000000000),
+    })
+    .optional(),
+});
+
+// Never accept a persisted side, reference price or notification as current.
+export function restoreAlerts(
+  input: unknown,
+  mode: Alert["mode"],
+  catalog: Catalog,
+  limit = alertLimit,
+): Alert[] {
+  const records = z.array(stored).max(limit).parse(input);
+  const ids = new Set<string>();
+  return records.map(({ trigger, ...config }): Alert => {
+    const pair = catalog.get(config.symbol);
+    if (
+      ids.has(config.id) ||
+      config.mode !== mode ||
+      pair?.status !== "TRADING" ||
+      pair.quoteAsset !== config.quoteAsset
+    )
+      throw Error("Invalid stored alert");
+    ids.add(config.id);
+    if (!trigger) return { ...config, state: "pending" };
+    if (
+      trigger.id !== config.id ||
+      trigger.source !== (mode === "demo" ? "demo" : "binance") ||
+      !matches(config, trigger.price)
+    )
+      throw Error("Invalid trigger");
+    return { ...config, state: "triggered", trigger };
+  });
 }
 
 // Also used on restore and source changes. A recorded trigger is terminal.
