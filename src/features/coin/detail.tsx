@@ -154,7 +154,7 @@ function Series({
   );
   const stale = paused || age === null || age >= 4;
   return (
-    <section aria-label="Candle history" className="space-y-4">
+    <section aria-label="Candle history" className="min-h-48 space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
@@ -264,7 +264,7 @@ export function Detail(props: Selection) {
   return (
     <section
       aria-label="Market detail"
-      className="min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
+      className="min-h-96 min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

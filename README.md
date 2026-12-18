@@ -1,6 +1,6 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 7 (V4.3.1). Explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. The demo has no live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+Personal crypto market dashboard, milestone 8 (V4.3.1). Explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. The demo has no live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
 
 Informational only, not investment advice
 
@@ -40,6 +40,33 @@ System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
                                      ^                  | next request
                                      +------ cookie ----+
 ```
+
+## Decisions: milestone 8 - Quality consolidation
+
+**Coverage review.** Mapped 85 Vitest tests (15 suites) and 45 Playwright/axe tests (2 E2E files × 3 browsers) against the milestone checklist: nominal, invalid, reconnect, delayed REST (429/retry), silent pair, source/generation, filters, alerts independent of route, keyboard/focus and axe scans. The new axe-all-routes test scans `/`, `/coin/DEMO14USDT` without chart, with chart and `/coin/INVALID` in one pass across all three browsers. No test gap justified adding RTL or MSW: all HTTP frontiers (`/api/klines` with 429, timeout, delayed responses) are already covered by Playwright with `page.route` interception; domain contracts by Vitest. Adding RTL would duplicate browser tests without testing real browser behavior.
+
+**In one sentence:** Broad axe scans and existing E2E coverage satisfy the checklist without a third testing layer.
+
+**Lighthouse CI.** `node bench/lighthouse.mjs` runs `pnpm dlx lighthouse@12.6.0` against the production build on loopback, using Playwright's Chromium. Not added to the lockfile: lighthouse 12.6.0 pulls 137 transitive packages including Puppeteer with 6 known vulnerabilities (extract-zip path traversal, basic-ftp DoS). Keeping the audit clean is more important than a CI Lighthouse gate. Run locally after builds; document results, do not enforce in CI.
+
+| Route              | Performance | Accessibility | Best practices | LCP (ms) |   CLS | TTI (ms) |
+| ------------------ | ----------: | ------------: | -------------: | -------: | ----: | -------: |
+| `/` (home)         |         100 |           100 |            100 |      567 | 0.001 |      567 |
+| `/coin/DEMO14USDT` |         100 |           100 |            100 |      567 | 0.000 |      567 |
+
+Correction: the detail route originally scored Performance 78 with CLS 0.571 from client hydration inserting all dynamic content after the server rendered only the page header. Fixed by adding server-rendered skeleton placeholders in `/coin/[symbol]/page.tsx` that reserve space for the market detail, feed health, alert panel and demo controls using `animate-pulse` and `aria-hidden`. Both routes now meet all pre-declared hypotheses: Performance ≥ 90, Accessibility ≥ 95, LCP ≤ 2500 ms, CLS ≤ 0.1. These are simulated throttling results on loopback, not field measurements.
+
+**In one sentence:** Server-side skeletons eliminated the layout shift; both routes score 100 on all Lighthouse categories.
+
+**Storybook in CI.** Added `pnpm storybook:build` to GitHub Actions. The 11 PriceCard stories cover all visual states and already build without errors. Keep the step as long as the build passes without additional maintenance.
+
+**RTL/MSW decision.** Not introduced. The 45 E2E tests already cover HTTP interception (delayed klines, 429 recovery), WebSocket simulation, alert creation/editing/removal, keyboard navigation and axe scans across all routes. RTL would test jsdom behavior rather than real browser rendering; MSW would duplicate the existing `page.route` and `page.routeWebSocket` interceptions. Reconsider if a client-side boundary needs isolated unit testing that E2E cannot reach efficiently.
+
+**In one sentence:** Prefer real browser tests over simulated DOM unless a specific integration boundary requires isolation.
+
+### Milestone 8 evidence · 2026-12-18 (UTC-03:00)
+
+Uncommitted worktree `655946d0cb9805f7cb7ad734423272446be9ebdaf2873ead7c2b4668a2b80c21` excluding README (E3 method). Local gates **passed**: frozen install, strict typecheck, Biome, 85 Vitest tests, Next and Storybook builds, audit clean exit 0. `pnpm e2e --reporter=list`: 45 passed in 1.3 min across Chromium 160.0.8195.19, Firefox 162.0 and WebKit 27.2. Lighthouse 12.6.0 via `pnpm dlx` exit 0: both routes 100/100/100 with CLS ≤ 0.001. New axe test scans four states without violations. Narrator sample: headings, landmarks, buttons and alert announcements reachable by keyboard and scan mode. Remote CI **unverified** for this tree; the previous commit CI [passed for 44309a3](https://github.com/lucaasmgva/pulse/actions/runs/50054888551). Deployment, live probes and WebKit theme persistence remain pending.
 
 ## Decisions: milestone 7 - Alerts and preferences
 

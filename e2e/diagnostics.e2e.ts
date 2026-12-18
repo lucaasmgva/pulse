@@ -407,6 +407,29 @@ test("delayed aggregate corrects an untouched pair without regressing an observe
   expect(reads).toBe(1);
 });
 
+test("axe scans all routes and states without violations", async ({ page }) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Home
+  await page.goto("/");
+  await expect(page.getByRole("table")).toBeVisible();
+  await scan(page);
+  // Detail without chart
+  await page.goto("/coin/DEMO14USDT");
+  await page.waitForSelector("[data-testid=summary]");
+  await scan(page);
+  // Detail with chart
+  await page.getByRole("button", { name: "Show chart" }).click();
+  await page.waitForSelector("figure path.recharts-line-curve");
+  await scan(page);
+  // Not found
+  await page.goto("/coin/INVALID");
+  await page.waitForSelector("h1");
+  await scan(page);
+  expect(errors).toEqual([]);
+});
+
 test("server quote is available before hydration and watchlist survives reload", async ({
   page,
   request,
