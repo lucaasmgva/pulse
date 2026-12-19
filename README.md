@@ -1,6 +1,6 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 8 (V4.3.1). Explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. The demo has no live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+Personal crypto market dashboard, milestone 9 (V4.3.1). **[Live demo](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. The demo has no live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
 
 Informational only, not investment advice
 
@@ -40,6 +40,30 @@ System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
                                      ^                  | next request
                                      +------ cookie ----+
 ```
+
+## Decisions: milestone 9 - Production readiness and observability
+
+**Binance probe.** From `about:blank` in Chrome on the development machine, `fetch('https://data-api.binance.vision/api/v3/ping')` returned HTTP 200 and `new WebSocket('wss://data-stream.binance.vision/stream?streams=!miniTicker@arr')` fired `onopen`. The region does not block Binance public market endpoints. Live mode is technically reachable but not activated: terms, redistribution rights and license attribution have not been verified. The demo runs entirely on simulated data.
+
+**In one sentence:** The network path works; the legal path is unverified.
+
+**CSP hardened.** The proxy now reads `PULSE_MODE` (default `demo`). Demo `connect-src` allows only `'self'`. Live mode would add `wss://data-stream.binance.vision` and `https://data-api.binance.vision`. Test mode adds the loopback WebSocket. Development adds `ws://localhost:*` and `'unsafe-eval'`. All other directives unchanged: no `unsafe-eval` in production, per-request nonce, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`. Verified on the deployed demo with Playwright: CSP present, no Binance endpoints, nonce rotated.
+
+**In one sentence:** The browser cannot reach Binance unless the server operator explicitly opts in.
+
+**Deploy.** Vercel project linked to `lucaasmgva/pulse`, auto-deploy on push to `main`. Node engine relaxed to `>=26.14.0` for hosted runtimes (local `.node-version` stays at 26.14.0). `PULSE_ORIGIN` set to `https://pulse-lyart-ten.vercel.app` for absolute OG image links. No `PULSE_E2E`, no `PULSE_MODE` override (defaults to demo), no API keys or secrets. Storybook, benchmarks and test fixtures are excluded from the production bundle by Next.js. The deployed CSP was confirmed by automated Playwright checks against the public URL.
+
+**In one sentence:** The demo deploys from the same branch without secrets or live data.
+
+**Sentry and telemetry.** Not activated. Sentry requires a production authorization, DSN and ingest endpoint in the CSP. Next.js telemetry is disabled via `NEXT_TELEMETRY_DISABLED=1` in CI and local scripts. No analytics, tracking or external monitoring is configured. Feed Health provides local diagnostics independent of any external service. Reconsider Sentry only after a live deployment is authorized and the CSP can include the ingest origin.
+
+**In one sentence:** Observability is local-only until an external service is authorized.
+
+**Pending items.** Binance terms and redistribution rights unverified. Live mode not activated. WebKit theme persistence untested on the hosted URL. Field performance metrics (INP, real-user CLS) require traffic and consent. No Sentry, no analytics, no background monitoring.
+
+### Milestone 9 evidence · 2026-12-19 (UTC-03:00)
+
+Deployed demo at [pulse-lyart-ten.vercel.app](https://pulse-lyart-ten.vercel.app/). Verified with Playwright against the public URL: CSP present with `connect-src 'self'` only, no `unsafe-eval`, per-request nonce, OG title correct, themes functional, 404 page working. Binance probe successful from the development machine. Local gates passed on commit `e139fa3`: 85 Vitest, 45 E2E/axe, Lighthouse 100/100/100, Storybook build, audit clean. CI [passed for e7c7450](https://github.com/lucaasmgva/pulse/actions/runs/50407326878); `0697413` and `e139fa3` CI unverified at time of writing.
 
 ## Decisions: milestone 8 - Quality consolidation
 
