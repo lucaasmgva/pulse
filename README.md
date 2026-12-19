@@ -6,6 +6,8 @@ Informational only, not investment advice
 
 ## Run locally
 
+**Preview branch exception:** Only the generated deployment hostname (`VERCEL_URL`) on `preview/binance-live` can opt into hosted live testing with `PULSE_MODE=live` in Preview. Keep Vercel Authentication enabled. Branch aliases, public production and other previews remain demo. This avoids exposing real data on the public domain while redistribution clearance is pending.
+
 Use Git, Node 26.14.0 and pnpm 12.26.0. No API keys are needed. Set `NEXT_TELEMETRY_DISABLED=1` in the shell first. PowerShell:
 
 ```powershell
