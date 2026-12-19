@@ -59,7 +59,7 @@ System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
 
 **In one sentence:** Observability is local-only until an external service is authorized.
 
-**Pending items.** Binance terms and redistribution rights ambiguous (documented above). Live mode not activated. Field performance metrics (INP, real-user CLS) require traffic and consent. No Sentry, no analytics, no background monitoring. Correction: WebKit theme persistence now works via `document.cookie` fallback when Cookie Store API is unavailable.
+**Pending items.** Binance terms and redistribution rights ambiguous (documented above). Live mode not activated in the public demo. Field performance metrics (INP, real-user CLS) require traffic and consent. No Sentry, no analytics, no background monitoring. Correction: WebKit theme persistence now works via `document.cookie` fallback when Cookie Store API is unavailable.
 
 ### Milestone 9 evidence · 2026-12-19 (UTC-03:00)
 
