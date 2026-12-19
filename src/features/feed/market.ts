@@ -276,6 +276,38 @@ export function createMarket(options: Options) {
     visibility.addEventListener("visibilitychange", reconcile);
   return {
     view: store.view,
+    // Initial REST values are display-only. No alert reference, revision or freshness.
+    seedDisplay(text: string) {
+      if (
+        closed ||
+        book.origin.source !== "binance" ||
+        book.origin.generation !== 0
+      )
+        return;
+      const batch = normalize(
+        {
+          ...book.origin,
+          text,
+          receivedMs: now(),
+          channel: { type: "snapshot" },
+        },
+        book.origin,
+        catalog,
+      );
+      const changes = new Map<
+        string,
+        Extract<FeedEvent, { kind: "snapshot" }>
+      >();
+      for (const item of batch.items) {
+        if (
+          "event" in item &&
+          item.event.kind === "snapshot" &&
+          requested.has(item.event.market.symbol)
+        )
+          changes.set(item.event.market.symbol, item.event);
+      }
+      store.publish(changes);
+    },
     beginSnapshot,
     reconcile,
     ingest,

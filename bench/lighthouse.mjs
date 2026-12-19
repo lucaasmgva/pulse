@@ -61,14 +61,12 @@ try {
           timeout: 120000,
           env: { ...process.env, CHROME_PATH: chromium },
         });
-      } catch {
-        // pnpm dlx may exit non-zero from stderr warnings; check the report.
-      }
-      try {
         JSON.parse(readFileSync(join(dir, `${name}.report.json`), "utf8"));
         break;
-      } catch {
-        if (i === 2) throw Error(`Lighthouse failed for ${route}`);
+      } catch (error) {
+        if (i === 2)
+          throw Error(`Lighthouse failed for ${route}`, { cause: error });
+        console.error(error);
         console.log(`Retry ${i + 1}`);
         await delay(2000);
       }

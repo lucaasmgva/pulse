@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { localLive } from "./features/feed/mode";
 
 const binanceWs = "wss://data-stream.binance.vision";
 const binanceRest = "https://data-api.binance.vision";
@@ -6,13 +7,15 @@ const binanceRest = "https://data-api.binance.vision";
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
-  const mode = process.env.PULSE_MODE ?? "demo";
+  const live =
+    localLive(request.headers.get("host")) &&
+    request.cookies.get("pulse-demo")?.value !== "1";
   const test = process.env.PULSE_E2E === "1";
 
   // connect-src: demo allows only self; live adds Binance endpoints; test adds loopback WS.
   const connect = [
     "'self'",
-    ...(mode === "live" ? [binanceWs, binanceRest] : []),
+    ...(live ? [binanceWs, binanceRest] : []),
     ...(test ? ["ws://127.0.0.1:31725"] : []),
     ...(dev ? ["ws://localhost:*"] : []),
   ].join(" ");

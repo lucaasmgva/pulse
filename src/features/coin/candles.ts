@@ -21,10 +21,14 @@ export function decode(
   interval: Interval,
   text: string,
   stream = false,
+  livePair?: Candle["market"],
 ) {
-  const pair = pairFor(symbol);
-  if (!pair) throw Error("Unknown market");
-  const origin = { source: "demo", generation: 1 } as const;
+  const pair = livePair ?? pairFor(symbol);
+  if (!pair || pair.symbol !== symbol) throw Error("Unknown market");
+  const origin = {
+    source: livePair ? "binance" : "demo",
+    generation: 1,
+  } as const;
   const batch = normalize(
     {
       ...origin,

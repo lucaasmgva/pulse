@@ -14,11 +14,19 @@ export default defineConfig({
     { name: "firefox", use: { browserName: "firefox" } },
     { name: "webkit", use: { browserName: "webkit" } },
   ],
-  webServer: {
-    command: "pnpm start -H 127.0.0.1 -p 31725",
-    url: baseURL,
-    reuseExistingServer: false,
-    timeout: 60000,
-    env: { PULSE_E2E: "1", NEXT_TELEMETRY_DISABLED: "1" },
-  },
+  webServer: [
+    {
+      command: "pnpm start -H 127.0.0.1 -p 31725",
+      url: baseURL,
+      reuseExistingServer: false,
+      timeout: 60000,
+      env: { PULSE_MODE: "demo", PULSE_E2E: "1", NEXT_TELEMETRY_DISABLED: "1" },
+    },
+    {
+      command: "node e2e/live-server.cjs",
+      port: 31726,
+      reuseExistingServer: false,
+      env: { PULSE_MODE: "live", PULSE_E2E: "0", NEXT_TELEMETRY_DISABLED: "1" },
+    },
+  ],
 });

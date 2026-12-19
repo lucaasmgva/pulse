@@ -6,10 +6,14 @@ import { featured } from "../feed/dashboard-data";
 const saved = z.object({
   symbols: z.array(z.string().max(32)).max(featured.length),
 });
-export function createWatchlist(unavailable: () => void) {
+export function createWatchlist(
+  unavailable: () => void,
+  keys = featured,
+  source = "demo",
+) {
   return createStore(
     persist<{ symbols: string[] }>(() => ({ symbols: [] }), {
-      name: "pulse:demo:watchlist",
+      name: `pulse:${source}:watchlist`,
       version: 1,
       skipHydration: true,
       storage: createJSONStorage(() => ({
@@ -42,9 +46,7 @@ export function createWatchlist(unavailable: () => void) {
         return result.success
           ? {
               symbols: [
-                ...new Set(
-                  result.data.symbols.filter((s) => featured.includes(s)),
-                ),
+                ...new Set(result.data.symbols.filter((s) => keys.includes(s))),
               ],
             }
           : base;

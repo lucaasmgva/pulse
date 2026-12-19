@@ -10,7 +10,7 @@ type Quote = {
   close: number;
   open: number;
   samples: readonly number[];
-  ageSeconds: number;
+  ageSeconds: number | null;
 };
 export type PriceCardProps = {
   mode: "Demo" | "Live";
@@ -169,7 +169,10 @@ export function PriceCard({
                 state === "fresh" ? "text-muted-foreground" : "text-caution"
               }
             >
-              {status[state]} · {data.ageSeconds}s ago
+              {status[state]} ·{" "}
+              {data.ageSeconds === null
+                ? "Unknown age"
+                : `${data.ageSeconds}s ago`}
             </span>
           )}
         </div>

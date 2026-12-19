@@ -25,6 +25,9 @@ type Options = {
   };
   onActive?: (stream: string, generation: number) => void;
   snapshot?: (signal: AbortSignal) => Promise<Response>;
+  initialText?: string;
+  onSync?: (count: number) => void;
+  onPrice?: (symbol: string, close: string) => void;
   onCandle?: (event: Candle) => void;
 };
 type Stamp = {
@@ -76,6 +79,7 @@ export function createLiveFeed(options: Options) {
       return { accepted: true, freshness };
     },
     onPrice(event, at, tracked) {
+      if (tracked) options.onPrice?.(event.market.symbol, event.close);
       lastPrice = at;
       suspect = false;
       if (tracked)
@@ -111,6 +115,7 @@ export function createLiveFeed(options: Options) {
       options.onCandle?.(event);
     },
   });
+  if (options.initialText) market.seedDisplay(options.initialText);
   const sync =
     options.snapshot && reconciliation(market, now, options.snapshot);
   function losePrices() {
@@ -148,7 +153,10 @@ export function createLiveFeed(options: Options) {
     onActive(stream, generation) {
       if (stream === prices) {
         priceSince = now();
-        void sync?.activate({ source: "binance", generation });
+        void sync?.activate({ source: "binance", generation }).then((keys) => {
+          if (!disposed && generation === currentGeneration)
+            options.onSync?.(keys.length);
+        });
       } else candleSince = now();
       options.onActive?.(stream, generation);
     },
@@ -187,7 +195,10 @@ export function createLiveFeed(options: Options) {
     visibility.removeEventListener("freeze", suspend);
     visibility.removeEventListener("resume", resume);
   }
-  function freshness(stamp: Stamp | undefined, bound: number) {
+  function freshness(
+    stamp: Stamp | undefined,
+    bound: number,
+  ): "unknown" | "fresh" | "stale" {
     if (!stamp) return "unknown";
     if (
       !stamp.valid ||

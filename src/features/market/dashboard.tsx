@@ -7,14 +7,18 @@ import {
   decodeSnapshot,
   featured,
 } from "../feed/dashboard-data";
-import type { Reading, startDemo } from "../feed/diagnostic-session";
+import type { Reading } from "../feed/diagnostic-session";
 import { PriceCard } from "./price-card";
+import type { Session } from "./screen";
 import { createWatchlist } from "./watchlist";
 
-type Session = ReturnType<typeof startDemo>;
 type Pair = Dashboard["catalog"][number];
 const samples: readonly number[] = [];
-const common = { mode: "Demo", source: "Simulated feed" } as const;
+function labels(live: boolean) {
+  return live
+    ? ({ mode: "Live", source: "Binance" } as const)
+    : ({ mode: "Demo", source: "Simulated feed" } as const);
+}
 function Current({
   pair,
   session,
@@ -27,6 +31,7 @@ function Current({
   connection: string;
 }) {
   const select = session.view.select(pair.symbol);
+  const common = labels(!!session.live);
   const close = useStore(session.view, (s) => select(s)?.close);
   const open = useStore(session.view, (s) => select(s)?.open);
   if (!close || !open)
@@ -34,7 +39,15 @@ function Current({
   return (
     <PriceCard
       {...common}
-      source={card?.samples.length ? "Simulated feed" : "Simulated snapshot"}
+      source={
+        session.live
+          ? card?.samples.length
+            ? "Binance feed"
+            : "Binance snapshot"
+          : card?.samples.length
+            ? "Simulated feed"
+            : "Simulated snapshot"
+      }
       connection={connection}
       state={card?.state ?? "unknown"}
       data={{
@@ -43,7 +56,7 @@ function Current({
         open: Number(open),
         close: Number(close),
         samples: card?.samples ?? samples,
-        ageSeconds: card?.ageSeconds ?? 0,
+        ageSeconds: card?.ageSeconds ?? null,
       }}
     />
   );
@@ -58,7 +71,14 @@ export function Board({
   reading: Reading;
 }) {
   const [warning, setWarning] = useState(false);
-  const [prefs] = useState(() => createWatchlist(() => setWarning(true)));
+  const live = snapshot.source === "binance";
+  const common = labels(live);
+  const [keys] = useState(() =>
+    live ? snapshot.catalog.slice(0, 6).map((p) => p.symbol) : featured,
+  );
+  const [prefs] = useState(() =>
+    createWatchlist(() => setWarning(true), keys, snapshot.source),
+  );
   const favorites = useStore(prefs, (s) => s.symbols);
   const [only, setOnly] = useState(false);
   const filter = useRef<HTMLButtonElement>(null);
@@ -66,13 +86,13 @@ export function Board({
   useEffect(() => {
     void prefs.persist.rehydrate();
   }, [prefs]);
-  const visible = featured.filter((key) => !only || favorites.includes(key));
+  const visible = keys.filter((key) => !only || favorites.includes(key));
   return (
     <section aria-labelledby="overview" className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-primary">
-            Demo · Spot markets
+            {live ? "Binance" : "Demo"} · Spot markets
           </p>
           <h2 id="overview" className="text-3xl font-semibold tracking-tight">
             Market overview
@@ -115,7 +135,7 @@ export function Board({
               ) : price ? (
                 <PriceCard
                   {...common}
-                  source="Simulated snapshot"
+                  source={live ? "Binance snapshot" : "Simulated snapshot"}
                   connection="Connecting"
                   state="unknown"
                   data={{
@@ -124,7 +144,10 @@ export function Board({
                     close: Number(price.close),
                     open: Number(price.open),
                     samples,
-                    ageSeconds: Math.floor((snapshot.ageMs ?? 0) / 1000),
+                    ageSeconds:
+                      snapshot.ageMs === null
+                        ? null
+                        : Math.floor(snapshot.ageMs / 1000),
                   }}
                 />
               ) : (
@@ -166,8 +189,9 @@ export function Board({
         })}
       </div>
       <p className="text-sm text-muted-foreground">
-        {reading.sync ?? "Server snapshot"} · Simulated data only. Each chart
-        shows session observations, not 24 hours of history.
+        {reading.sync ?? "Server snapshot"} ·{" "}
+        {live ? "Binance Spot." : "Simulated data only."} Each chart shows
+        session observations, not 24 hours of history.
       </p>
     </section>
   );

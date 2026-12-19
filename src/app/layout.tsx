@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
-import { readDashboard } from "@/features/feed/dashboard-server";
+import { bootstrap } from "@/features/feed/bootstrap";
 import { Diagnostics } from "@/features/feed/diagnostics";
 import { readTheme } from "./theme";
 import { ThemePicker } from "./theme-picker";
@@ -10,7 +9,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Pulse | Market overview",
-  description: "Explore a simulated market feed and test its recovery.",
+  description: "Explore spot markets, price alerts and feed health.",
   ...(process.env.PULSE_ORIGIN
     ? { metadataBase: new URL(process.env.PULSE_ORIGIN) }
     : {}),
@@ -22,18 +21,7 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   const theme = await readTheme();
-  const mode = (process.env.PULSE_MODE === "live" ? "live" : "demo") as
-    | "live"
-    | "demo";
-  const snapshot = await readDashboard(
-    "calm",
-    false,
-    AbortSignal.timeout(5000),
-    mode === "live" ? fetch : undefined,
-  );
-  const intercepted =
-    process.env.PULSE_E2E === "1" &&
-    (await headers()).get("x-pulse-transport") === "intercepted";
+  const { snapshot, intercepted, available, live } = await bootstrap();
   return (
     <html
       lang="en"
@@ -46,7 +34,7 @@ export default async function RootLayout({
           <Diagnostics
             snapshot={snapshot}
             intercepted={intercepted}
-            mode={mode}
+            available={available}
           />
           <Card>
             <ThemePicker initial={theme} />
@@ -65,8 +53,8 @@ export default async function RootLayout({
               Binance Spot API
             </a>{" "}
             public contracts.{" "}
-            {mode === "live"
-              ? "Live market data — use at your own risk."
+            {live
+              ? "Binance mode — check feed health for availability."
               : "Simulated data only — no live feed active."}
           </p>
         </footer>

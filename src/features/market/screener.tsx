@@ -177,7 +177,9 @@ const Results = memo(function Results({
         tabIndex={-1}
       >
         <table
-          aria-label="Demo spot markets"
+          aria-label={
+            session.live ? "Binance spot markets" : "Demo spot markets"
+          }
           aria-rowcount={rows.length + 1}
           className="w-full min-w-[48rem] table-fixed whitespace-nowrap text-sm"
         >
@@ -280,7 +282,7 @@ export const Screener = memo(function Screener({
       className="min-w-0 space-y-4 rounded-xl bg-card p-4 sm:p-6"
     >
       <h2 id="screener" className="text-2xl font-semibold">
-        Market screener · Demo
+        Market screener · {session.live ? "Binance" : "Demo"}
       </h2>
       <p id="scroll-help" className="text-sm text-muted-foreground">
         Prices update continuously. Movement and order stay fixed until you
@@ -294,7 +296,7 @@ export const Screener = memo(function Screener({
             type="search"
             className={`${control} min-w-0`}
             maxLength={48}
-            placeholder="DEMO14 / USDT"
+            placeholder={session.live ? "BTC / USDT" : "DEMO14 / USDT"}
             value={screen.q}
             onBlur={() => {
               typing.current = false;

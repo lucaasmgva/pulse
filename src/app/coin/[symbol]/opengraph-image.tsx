@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
-import { pairFor } from "@/features/coin/candles";
-export const alt = "Pulse simulated market detail";
+import { bootstrap, marketPair } from "@/features/feed/bootstrap";
+export const alt = "Pulse market detail";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export default async function Image({
@@ -8,7 +8,8 @@ export default async function Image({
 }: {
   params: Promise<{ symbol: string }>;
 }) {
-  const pair = pairFor((await params).symbol);
+  const pair = await marketPair((await params).symbol);
+  const { live } = await bootstrap();
   if (!pair) return new Response(null, { status: 404 });
   return new ImageResponse(
     <div
@@ -24,11 +25,17 @@ export default async function Image({
         fontSize: 49,
       }}
     >
-      <span style={{ color: "#75eed0" }}>Pulse · Demo</span>
+      <span style={{ color: "#75eed0" }}>
+        Pulse · {live ? "Binance" : "Demo"}
+      </span>
       <span style={{ fontSize: 94, marginTop: 30 }}>
         {pair.baseAsset} / {pair.quoteAsset}
       </span>
-      <span>Simulated prices and candle history</span>
+      <span>
+        {live
+          ? "Spot market and candle history"
+          : "Simulated prices and candle history"}
+      </span>
     </div>,
     size,
   );

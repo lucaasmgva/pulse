@@ -156,7 +156,7 @@ it("validates server data, missing prices, native BTC quotes and the restricted 
   expect(decodeSnapshot(data)).toHaveLength(30);
   const call = vi.fn(async (url: Parameters<typeof fetch>[0]) =>
     Response.json(
-      String(url).endsWith("exchangeInfo")
+      new URL(String(url)).pathname.endsWith("/exchangeInfo")
         ? {
             symbols: data.catalog.map((row) => ({ ...row, quoteAsset: "BTC" })),
           }

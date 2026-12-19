@@ -29,7 +29,7 @@ export function reconciliation(
         const timeout = setTimeout(() => task.abort(), 2500);
         try {
           const response = await read(task.signal);
-          if (response.status === 429 || response.status === 418) return [];
+          if ([429, 418, 451].includes(response.status)) return [];
           if (!response.ok) throw new Error("Snapshot unavailable");
           const body = schema.safeParse(await response.json());
           const at = now();

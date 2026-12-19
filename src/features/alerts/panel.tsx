@@ -3,7 +3,7 @@ import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { positiveDecimal } from "../feed/contracts";
-import type { Session } from "../market/screen";
+import type { startDemo } from "../feed/diagnostic-session";
 import { type Alert, alertLimit } from "./engine";
 import type { AlertPreferences } from "./preferences";
 
@@ -20,6 +20,10 @@ const states = {
   beyond: "Beyond · waiting for a return",
   triggered: "Triggered · rearm to watch again",
 };
+type Session = Pick<
+  ReturnType<typeof startDemo>,
+  "catalog" | "rule" | "crossing"
+>;
 type Shared = {
   preferences: AlertPreferences;
   catalog: Session["catalog"];

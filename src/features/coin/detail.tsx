@@ -9,6 +9,7 @@ import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { z } from "../../lib/validation";
 import type { Session } from "../market/screen";
+import { formatPrice } from "../market/series";
 import {
   type Candle,
   cap,
@@ -36,8 +37,20 @@ const time = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
   hourCycle: "h23",
 });
+type ChartSession = Session &
+  (
+    | {
+        live: true;
+        observe: (
+          symbol: string,
+          interval: Interval,
+          receive: (c: Candle) => void,
+        ) => () => void;
+      }
+    | { live?: false; seed: number }
+  );
 type Selection = {
-  session: Session;
+  session: ChartSession;
   symbol: string;
   paused: boolean;
   generation: number;
@@ -92,6 +105,42 @@ async function load(
   return rows.map((r) => ({ ...r, closed: true }));
 }
 
+async function liveHistory(
+  pair: Candle["market"] | undefined,
+  interval: Interval,
+  signal: AbortSignal,
+) {
+  if (!pair) throw Error("Unknown market");
+  const params = new URLSearchParams({
+    symbol: pair.symbol,
+    interval,
+    limit: String(cap),
+  });
+  const response = await fetch(
+    `https://data-api.binance.vision/api/v3/klines?${params}`,
+    {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      cache: "no-store",
+      redirect: "error",
+    },
+  );
+  if (!response.ok || Number(response.headers.get("Age") ?? 0) !== 0)
+    throw Error("History unavailable");
+  const text = await response.text();
+  if (text.length > 128000) throw Error("History too large");
+  const rows = decode(pair.symbol, interval, text, false, pair);
+  if (
+    !rows.length ||
+    rows.some((r, i) => i > 0 && r.openMs <= rows[i - 1].openMs)
+  )
+    throw Error("Ambiguous history");
+  // Only the next opening proves that a REST candle has ended.
+  return rows.map((r, i) => ({
+    ...r,
+    closed: i < rows.length - 1 ? true : null,
+  }));
+}
+
 function Series({
   session,
   symbol,
@@ -102,17 +151,31 @@ function Series({
   toggle,
 }: { interval: Interval; chart: Chart; toggle: () => void } & Selection) {
   const visible = typeof Plot === "function";
-  const { seed } = session;
+  const seed = session.live ? undefined : session.seed;
   const [cursor, setCursor] = useState(() =>
-    Math.floor(session.elapsed() / spans[interval]),
+    session.live ? 0 : Math.floor(session.elapsed() / spans[interval]),
   );
   const [events, setEvents] = useState<Candle[]>([]);
   const [last, setLast] = useState<number | null>(null);
   const [short, setShort] = useState(false);
   const history = useQuery({
-    queryKey: ["demo", symbol, interval, seed, generation, cursor],
-    queryFn: ({ signal }) => load(symbol, interval, seed, cursor, signal),
-    enabled: !paused,
+    queryKey: [
+      session.live ? "binance" : "demo",
+      symbol,
+      interval,
+      seed,
+      generation,
+      cursor,
+    ],
+    queryFn: ({ signal }): Promise<Candle[]> =>
+      session.live
+        ? liveHistory(
+            session.catalog.find((p) => p.symbol === symbol),
+            interval,
+            signal,
+          )
+        : load(symbol, interval, session.seed, cursor, signal),
+    enabled: session.live || !paused,
     retry: false,
     staleTime: 30000,
     gcTime: 0,
@@ -121,14 +184,20 @@ function Series({
   });
   useEffect(() => {
     if (paused) return;
+    if (session.live)
+      return session.observe(symbol, interval, (candle) => {
+        setEvents((old) => merge(old, [candle]));
+        setLast(session.elapsed());
+      });
+    const demoSeed = session.seed;
     let previous: number | undefined;
     function receive() {
       if (document.hidden) return;
       const now = session.elapsed(),
         index = Math.floor(now / spans[interval]);
-      const updates = [observation(symbol, interval, seed, now)];
+      const updates = [observation(symbol, interval, demoSeed, now)];
       if (previous !== undefined && previous + 1 === index)
-        updates.unshift(observation(symbol, interval, seed, now, true));
+        updates.unshift(observation(symbol, interval, demoSeed, now, true));
       previous = index;
       setCursor(index);
       setEvents((old) => merge(old, updates).slice(-2));
@@ -137,7 +206,7 @@ function Series({
     receive();
     const timer = setInterval(receive, 2000);
     return () => clearInterval(timer);
-  }, [session, symbol, interval, seed, paused]);
+  }, [session, symbol, interval, paused]);
   const rows = useMemo(
     () => merge(history.data ?? [], events),
     [history.data, events],
@@ -197,7 +266,7 @@ function Series({
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        Simulated candles · {interval} ·{" "}
+        {session.live ? "Binance candles" : "Simulated candles"} · {interval} ·{" "}
         {stale ? "No recent updates" : "Streaming"} ·{" "}
         {age === null ? "Unknown age" : `${age}s since observation`}
       </p>
@@ -206,8 +275,16 @@ function Series({
           <p data-testid="summary">
             {windowRows.length} candles · {time.format(first.openMs)} –{" "}
             {time.format(latest.openMs)} UTC ·{" "}
-            {latest.closed ? "Closed" : "Open"} candle close{" "}
-            {price.format(Number(latest.close))} USDT ·{" "}
+            {latest.closed === null
+              ? "Unconfirmed"
+              : latest.closed
+                ? "Closed"
+                : "Open"}{" "}
+            candle close{" "}
+            {session.live
+              ? formatPrice(Number(latest.close))
+              : price.format(Number(latest.close))}{" "}
+            USDT ·{" "}
             {Number(latest.close) > Number(first.close)
               ? "Up"
               : Number(latest.close) < Number(first.close)
@@ -269,10 +346,12 @@ export function Detail(props: Selection) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">
-            Demo · Last market price
+            {session.live ? "Binance" : "Demo"} · Last market price
           </p>
           <p className="text-3xl font-semibold">
-            {close ? `${price.format(Number(close))} USDT` : "Unavailable"}
+            {close
+              ? `${session.live ? formatPrice(Number(close)) : price.format(Number(close))} USDT`
+              : "Unavailable"}
           </p>
           <p className="text-sm text-muted-foreground">
             {covered ? age : "Switch to Burst for this pair’s price stream."}

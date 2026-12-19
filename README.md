@@ -1,6 +1,6 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 10 (V4.3.1). **[Live demo](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. Set `PULSE_MODE=live` on the server to connect to Binance public endpoints instead. The demo has no live prices, system notifications or trading by default. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+Personal crypto market dashboard, milestone 10 (V4.3.1). **[Live demo](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. Local only: set `PULSE_MODE=live` and run `pnpm start -H 127.0.0.1` after building. Use Return to demo to restart with simulated data. Vercel and non-loopback hosts use demo in this revision. The demo has no live prices, system notifications or trading by default. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
 
 Informational only, not investment advice
 
@@ -38,25 +38,29 @@ Server (Node / Vercel)                          Browser
 layout.tsx                                      Diagnostics (client)
   ├ readTheme() → cookie                          ├ PULSE_MODE=demo → Demo component
   ├ readDashboard() → snapshot                    │   ├ startDemo(seed, profile) → simulated feed
-  ├ PULSE_MODE → mode prop                        │   ├ market store (Zustand) ← miniTicker events
+  ├ bootstrap() → validated source                        │   ├ market store (Zustand) ← miniTicker events
   └ CSP proxy (nonce, connect-src by mode)        │   ├ alert evaluator ← price before publication
                                                   │   ├ preferences (localStorage) ← config + triggers
 coin/[symbol]/page.tsx                            │   └ Board / Screener / Detail / AlertPanel
   ├ generateMetadata + OG image                   │
-  └ skeleton placeholders (CLS fix)               ├ PULSE_MODE=live → Live component
-                                                  │   ├ catalog from /api/snapshot
+  └ market name from active catalog               ├ PULSE_MODE=live → Live component
+                                                  │   ├ catalog from server; /api/snapshot refreshes prices
 /api/snapshot → demo fixture or REST proxy        │   ├ createLiveFeed() → WebSocket to Binance
 /api/klines  → demo candle history                │   ├ same market store + alert evaluator
-                                                  │   └ Health / AlertPanel / Detail
+                                                  │   └ Board / Screener / Health / AlertPanel / Detail
 Theme: cookie → server HTML → CSS color-scheme    │
        ThemePicker → cookieStore || document.cookie│ PULSE_E2E=1 → Intercepted (test-only loopback)
 ```
 
 ## Decisions: milestone 10 - Final evidence and live selector
 
-**Mode selector.** The server reads `PULSE_MODE` (default `demo`) and passes it as a prop to the client `Diagnostics` component. When `live`, the client fetches the real catalog from `/api/snapshot`, creates a `LiveFeed` connected to `wss://data-stream.binance.vision` via the existing transport adapter, and renders Health, AlertPanel and Detail with live prices. When `demo` (default), the simulated feed runs as before. When `PULSE_E2E=1` with the test header, the intercepted loopback adapter runs for E2E testing. The CSP already restricts `connect-src` by mode. No new dependency. The footer text and Feed Health badge reflect the active mode.
+**Mode selector - correction after 82c84d2.** The earlier live selector used an incompatible demo resnapshot and the full exchangeInfo response exceeded the 4,000,000-character guard before local filtering (18,259,016 characters in one probe). Instead of relaxing the guard, use symbolStatus=TRADING with showPermissionSets=false for the catalog (2,638,654 characters) and type=MINI for tickers (389,426). The server validates active USDT markets, seeds display-only prices and bounds startup to five seconds. A failed bootstrap shows retry and demo controls, not a simulated live session. The browser checks Binance time to bound event age and shares a combined socket across views. Only accepted miniTickers feed alerts. Klines use a separate direct REST history request and the same socket. The 3 s freshness and 5 s silence thresholds remain provisional, not a field calibration. Public live remains blocked pending permission and deployment-region validation. No new dependencies.
 
 **In one sentence:** The server decides the data source; the client renders the same components regardless.
+
+**Local recovery evidence (2026-12-19).** Uncommitted tree based on `82c84d2`, SHA-256 `c3912ecc1d7a259c2ffe301b199d4a11bd74ab1a66c97763add0498f0f5215b4` (sorted nonignored tracked and untracked paths except README, each path + NUL + file bytes). Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production. Frozen install, lint, typecheck, build, Storybook and 85 Vitest tests passed; audit clean (0). `pnpm e2e --reporter=list`: 63 passed across Chromium 160.0.8195.19, Firefox 162.0 and WebKit 27.2, including demo axe scans and isolated mock REST/WS tests. An earlier WebKit run matched six demo cards during navigation; the corrected assertion waits for BTC and verifies only one card remains. The test process substitutes server REST without enabling a production mock endpoint.
+
+One final Chromium smoke (`PULSE_MODE=live`, `next start -H 127.0.0.1 -p 34782`, real public data, no seed) returned HTTP 200, Connected/Fresh and 120 BTCUSDT candles per interval, with 1m and 5m events observed on one socket. An earlier run showed Unknown despite inbound frames; clock sampling now retries once on slow reads. This is not a sustained availability or latency guarantee. `node bench/lighthouse.mjs`, desktop demo, one final local sample per route: home and DEMO14USDT detail each 100/100/100 performance/accessibility/best practices, CLS 0.0013 and 0 respectively. The first detail run scored 78 performance (CLS 0.573); reserving space only until hydration replaced the permanent skeleton. Subprocess failures now count as failed attempts. These lab samples are not field INP. Remote CI, current deployment and redistribution clearance remain unverified.
 
 **E1 final review.** The three-policy equivalence replay (`item`, `message`, `frame`) passes on `calm`, `proxy` and `burst` profiles after all milestones. The decision to keep `message` publication remains: no reproducible processing advantage from `frame` on the priority synthetic proxy, delayed p95 latency and insufficient evidence to justify the scheduling complexity. The previous card-level E1 measurements from milestone 4 and engine-only measurements from checkpoint 2.6 are unchanged and documented above. No new E1 card measurements were taken because the card rendering path and selector strategy are identical to milestone 4; repeating would not produce independent evidence.
 
@@ -66,7 +70,7 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ### Milestone 10 evidence · 2026-12-19 (UTC-03:00)
 
-Local gates **passed** on the current uncommitted tree: frozen install, strict typecheck, Biome, 85 Vitest tests (including E1 equivalence on three profiles), Next and Storybook builds, 45 E2E/axe across Chromium/Firefox/WebKit, audit clean exit 0. Live mode selector compiles and renders; actual Binance connection requires `PULSE_MODE=live` on the server. Deployed demo at [pulse-lyart-ten.vercel.app](https://pulse-lyart-ten.vercel.app/). Previous CI runs passed for commits up to `e7c7450`; this tree is unverified remotely until pushed.
+**Correction:** The prior 45 browser tests did not exercise live initialization. A successful build did not establish that the deployed site worked. The last observed public response was HTTP 500; its server-side cause was not independently confirmed. This revision has not been deployed. Hosted WebKit persistence and remote CI remain unverified.
 
 ## Decisions: milestone 9 - Production readiness and observability
 
@@ -117,7 +121,7 @@ Correction: the detail route originally scored Performance 78 with CLS 0.571 fro
 
 ### Milestone 8 evidence · 2026-12-18 (UTC-03:00)
 
-Uncommitted worktree `655946d0cb9805f7cb7ad734423272446be9ebdaf2873ead7c2b4668a2b80c21` excluding README (E3 method). Local gates **passed**: frozen install, strict typecheck, Biome, 85 Vitest tests, Next and Storybook builds, audit clean exit 0. `pnpm e2e --reporter=list`: 45 passed in 1.3 min across Chromium 160.0.8195.19, Firefox 162.0 and WebKit 27.2. Lighthouse 12.6.0 via `pnpm dlx` exit 0: both routes 100/100/100 with CLS ≤ 0.001. New axe test scans four states without violations. Narrator sample: headings, landmarks, buttons and alert announcements reachable by keyboard and scan mode. Remote CI **unverified** for this tree; the previous commit CI [passed for 44309a3](https://github.com/lucaasmgva/pulse/actions/runs/50054888551). Deployment, live probes and WebKit theme persistence remain pending.
+Uncommitted worktree `655946d0cb9805f7cb7ad734423272446be9ebdaf2873ead7c2b4668a2b80c21` excluding README (E3 method). Local gates **passed**: frozen install, strict typecheck, Biome, 85 Vitest tests, Next and Storybook builds, audit clean exit 0. `pnpm e2e --reporter=list`: 45 passed in 1.3 min across Chromium 160.0.8195.19, Firefox 162.0 and WebKit 27.2. Lighthouse 12.6.0 via `pnpm dlx` exit 0: both routes 100/100/100 with CLS ≤ 0.001. New axe test scans four states without violations. Correction: no retained evidence of a Narrator run; manual screen-reader verification remains pending. Remote CI **unverified** for this tree; the previous commit CI [passed for 44309a3](https://github.com/lucaasmgva/pulse/actions/runs/50054888551). Deployment, live probes and WebKit theme persistence remain pending.
 
 ## Decisions: milestone 7 - Alerts and preferences
 
