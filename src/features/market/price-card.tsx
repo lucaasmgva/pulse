@@ -10,6 +10,7 @@ type Quote = {
   close: number;
   open: number;
   samples: readonly number[];
+  history?: { points?: readonly number[]; unavailable: boolean };
   ageSeconds: number | null;
 };
 export type PriceCardProps = {
@@ -39,17 +40,17 @@ const direction = { up: "▲", down: "▼", flat: "—" };
 function Sparkline({
   samples,
   quote,
-}: {
-  samples: readonly number[];
-  quote: string;
-}) {
-  const graph = geometry(samples);
+  history,
+}: Pick<Quote, "samples" | "quote" | "history">) {
+  const points = history?.points;
+  const loading = history && !points && !history.unavailable;
+  const graph = loading ? null : geometry(points ?? samples);
   return (
     <figure className="min-w-0">
       {graph ? (
         <svg
           role="img"
-          aria-label={`${graph.trend} across ${graph.count} observations. Low ${formatPrice(graph.low)}, high ${formatPrice(graph.high)} ${quote}.`}
+          aria-label={`${graph.trend} across ${graph.count} ${points ? "one-minute Binance candles" : "observations"}. Low ${formatPrice(graph.low)}, high ${formatPrice(graph.high)} ${quote}.`}
           viewBox="0 0 320 80"
           preserveAspectRatio="none"
           className="h-20 w-full text-primary"
@@ -64,14 +65,22 @@ function Sparkline({
             vectorEffect="non-scaling-stroke"
           />
         </svg>
+      ) : loading ? (
+        <div
+          className="h-20 rounded-lg bg-muted-foreground/15 motion-safe:animate-pulse"
+          aria-hidden="true"
+        />
       ) : (
         <div className="grid h-20 place-items-center rounded-lg bg-background px-3 text-center text-sm text-muted-foreground">
-          Not enough observations
+          {history ? "Waiting for session prices" : "Not enough observations"}
         </div>
       )}
       <figcaption className="mt-2 text-sm text-muted-foreground">
-        Session · {graph?.count ?? Math.min(samples.length, limit)} observed ·
-        Last {limit} samples
+        {loading
+          ? "Loading Binance candles…"
+          : points
+            ? `Binance · ${points.length} candles · 1m${history.unavailable ? " · Refresh unavailable" : ""}`
+            : `${history ? "History unavailable · " : ""}Session · ${Math.min(samples.length, limit)} observed · Last ${limit} samples`}
       </figcaption>
     </figure>
   );
@@ -150,7 +159,11 @@ export function PriceCard({
                 · Rolling 24h
               </p>
             </div>
-            <Sparkline samples={data.samples} quote={data.quote} />
+            <Sparkline
+              samples={data.samples}
+              quote={data.quote}
+              history={data.history}
+            />
           </div>
         ) : (
           <p

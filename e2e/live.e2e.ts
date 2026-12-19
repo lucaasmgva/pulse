@@ -102,6 +102,61 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await expect(page.getByRole("article")).toHaveCount(1);
   await expect(page.getByText("Demo controls")).toHaveCount(0);
 });
+test("card history is cached while filtering and refreshes without ticks", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.clock.install();
+  await page.route("**/api/v3/klines?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get("symbol")).toBe("BTCUSDT");
+    expect(params.get("interval")).toBe("1m");
+    expect(params.get("limit")).toBe("60");
+    requests++;
+    if (requests === 1) return route.fallback();
+    return route.fulfill({ status: 503 });
+  });
+  await page.goto("/?silent=1");
+  const card = page.getByRole("article");
+  const chart = card.getByRole("img", { name: /2 one-minute Binance candles/ });
+  await expect(chart).toBeVisible();
+  await expect(card).toContainText("Binance snapshot");
+  await page.getByRole("button", { name: /Watchlist \(0\)/ }).click();
+  await expect(chart).toHaveCount(0);
+  await page.getByRole("button", { name: "Show all pairs" }).click();
+  await expect(chart).toBeVisible();
+  expect(requests).toBe(1);
+  await page.clock.fastForward(61000);
+  await expect(card).toContainText("Refresh unavailable");
+  await expect(chart).toBeVisible();
+  expect(requests).toBe(2);
+});
+test("history gaps fall back to session prices without mixing series", async ({
+  page,
+}) => {
+  await page.route("**/api/v3/klines?**", (route) =>
+    route.fulfill({
+      json: [0, 120000].map((t) => [
+        t,
+        "97",
+        "100",
+        "96",
+        "99",
+        "1",
+        t + 59999,
+        "99",
+        1,
+        "1",
+        "99",
+        "0",
+      ]),
+    }),
+  );
+  await page.goto("/");
+  const card = page.getByRole("article");
+  await expect(card).toContainText("History unavailable");
+  await expect(card.getByRole("img", { name: /observations/ })).toBeVisible();
+});
 test("connected without valid ticks preserves the snapshot and offers recovery", async ({
   page,
 }) => {

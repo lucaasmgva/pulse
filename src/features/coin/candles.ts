@@ -83,3 +83,41 @@ export function gapBefore(rows: readonly Candle[], i: number) {
   const prev = rows[i - 1];
   return !!prev && (!prev.closed || prev.closeMs + 1 !== rows[i].openMs);
 }
+
+export async function liveHistory(
+  pair: Candle["market"] | undefined,
+  interval: Interval,
+  signal: AbortSignal,
+  count = cap,
+) {
+  if (!pair) throw Error("Unknown market");
+  const params = new URLSearchParams({
+    symbol: pair.symbol,
+    interval,
+    limit: String(count),
+  });
+  const response = await fetch(
+    `https://data-api.binance.vision/api/v3/klines?${params}`,
+    {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      cache: "no-store",
+      redirect: "error",
+    },
+  );
+  if (!response.ok || Number(response.headers.get("Age") ?? 0) !== 0)
+    throw Error("History unavailable");
+  const text = await response.text();
+  if (text.length > 128000) throw Error("History too large");
+  const rows = decode(pair.symbol, interval, text, false, pair);
+  if (
+    !rows.length ||
+    rows.length > count ||
+    rows.some((r, i) => i > 0 && r.openMs <= rows[i - 1].openMs)
+  )
+    throw Error("Ambiguous history");
+  // Only the next opening proves that a REST candle has ended.
+  return rows.map((r, i) => ({
+    ...r,
+    closed: i < rows.length - 1 ? true : null,
+  }));
+}

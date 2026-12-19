@@ -1,12 +1,12 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 10 (V4.3.1). **[Live demo](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. Local only: set `PULSE_MODE=live` and run `pnpm start -H 127.0.0.1` after building. Use Return to demo to restart with simulated data. Public production defaults to demo pending redistribution clearance. The demo has no live prices, system notifications or trading by default. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+Personal crypto market dashboard, milestone 10 (V4.3.1). **[Pulse](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable market table. Open **Details** for 1m and 5m candles. Production served Binance at `d08ff6b`. Use Return to demo for simulated data (30 Calm or 300 Burst markets). For local live mode set `PULSE_MODE=live` and run `pnpm start -H 127.0.0.1` after building. Alerts can only cover observed events while the page runs. Check source availability, terms and redistribution rights before publishing real data.
 
 Informational only, not investment advice
 
 ## Run locally
 
-**Preview branch exception:** Only the generated deployment hostname (`VERCEL_URL`) on `preview/binance-live` can opt into hosted live testing with `PULSE_MODE=live` in Preview. Keep Vercel Authentication enabled. Branch aliases and other previews remain demo. This avoids exposing real data on the public domain while redistribution clearance is pending.
+**Preview branch exception:** Only the generated deployment hostname (`VERCEL_URL`) on `preview/binance-live` can opt into hosted live testing with `PULSE_MODE=live` in Preview. Keep Vercel Authentication enabled. Branch aliases and other previews remain demo.
 
 Use Git, Node 26.14.0 and pnpm 12.26.0. No API keys are needed. Set `NEXT_TELEMETRY_DISABLED=1` in the shell first. PowerShell:
 
@@ -55,6 +55,14 @@ Theme: cookie → server HTML → CSS color-scheme    │
 ```
 
 ## Decisions: milestone 10 - Final evidence and live selector
+
+**Correction (2026-12-19):** The owner subsequently confirmed redistribution requirements were met. Production at `d08ff6b` served Binance snapshots and live prices. Earlier notes about pending activation describe previous checks. The following card change is local only.
+
+**Quiet pairs.** In one roughly 17-second production session BTC had 14 observations, NEO zero and QTUM one. A session-only line needs two. Live cards now request up to 60 contiguous one-minute Binance closes through the validated Details loader. The last close is provisional. TanStack Query caches by pair and window for the board, with one minute of freshness and two minutes of inactive retention. Up to six displayed cards refresh once per minute in the foreground, not on each tick. An initial failure or gap falls back to labeled session samples. A failed refresh retains the chart with a warning and stops periodic requests until recovery, e.g. refocus after staleness. Revisit if request cost or chart lag becomes significant. No additional streams, invented points or changes to alert inputs. Demo stays session-only.
+
+**Local evidence:** Uncommitted tree `20853d98672cba4313ba576db0099be02069edbf11a8d3818aca9cf9da32c4a2` (SHA-256 excluding README as below), based on `d08ff6b`, Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production. Frozen install, lint, typecheck, 87 Vitest tests, Next and Storybook builds, 69 Playwright tests across Chromium, Firefox and WebKit, and audit passed. One localhost Chromium live load: six HTTP 200 history responses, 60 SVG points per pair including NEO and QTUM, one WebSocket, no horizontal overflow at 360px. One desktop demo run of `node bench/lighthouse.mjs` (Calm, seed 42): home 100/100/100, detail 99/100/100; CLS 0.0013 and 0.0615 respectively, up from zero on detail. Script transfers 305945 and 404145 bytes, TTI 549 and 740 ms (manual comparison from report, no budget audit field). Not field metrics. Remote CI unverified for this change.
+
+**In one sentence:** A quiet pair can show real minute history without claiming a fresh price update.
 
 **Correction - automatic detail chart and hosted source selection (2026-12-19).** Opening Details now requests the asynchronous chart module without a second click. The home page still does not request it. The text summary, source caption, keyboard toggle and retry remain available. This trades a larger detail load for immediate chart discovery; revisit if measured detail responsiveness regresses. The historical E4 comparison retains click-to-open in its disposable copy only; the normal chart probe now measures reopening, not a cold click. Neither full benchmark was rerun. Production requires both PULSE_MODE=live and documented redistribution clearance (PULSE_REDISTRIBUTION_APPROVED=true); the latter is not configured. The protected preview stays separate. Revisit public activation only after rights and regional access are verified.
 
