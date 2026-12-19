@@ -43,7 +43,7 @@ System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
 
 ## Decisions: milestone 9 - Production readiness and observability
 
-**Binance probe.** From `about:blank` in Chrome on the development machine, `fetch('https://data-api.binance.vision/api/v3/ping')` returned HTTP 200 and `new WebSocket('wss://data-stream.binance.vision/stream?streams=!miniTicker@arr')` fired `onopen`. The region does not block Binance public market endpoints. Live mode is technically reachable but not activated: terms, redistribution rights and license attribution have not been verified. The demo runs entirely on simulated data.
+**Binance probe.** From `about:blank` in Chrome on the development machine, `fetch('https://data-api.binance.vision/api/v3/ping')` returned HTTP 200 and `new WebSocket('wss://data-stream.binance.vision/stream?streams=!miniTicker@arr')` fired `onopen`. The region does not block Binance public market endpoints. Live mode is technically reachable but **not activated**: an independent LLM-assisted review of the Binance Terms of Use, Vision data terms and API documentation found no explicit authorization or prohibition for displaying public market data on a free non-commercial dashboard. The US appears on the prohibited countries list for Binance services, though the `.vision` endpoints respond from US IPs. The scope of the CC BY-NC-SA 4.0 Vision dataset license over the API endpoints is unresolved (GitHub issue #502 unanswered). Without a clear affirmative, the project rules require demo-only delivery. The live adapter, CSP and flag are ready; activation requires confirmed terms or an official response.
 
 **In one sentence:** The network path works; the legal path is unverified.
 
@@ -55,11 +55,11 @@ System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
 
 **In one sentence:** The demo deploys from the same branch without secrets or live data.
 
-**Sentry and telemetry.** Not activated. Sentry requires a production authorization, DSN and ingest endpoint in the CSP. Next.js telemetry is disabled via `NEXT_TELEMETRY_DISABLED=1` in CI and local scripts. No analytics, tracking or external monitoring is configured. Feed Health provides local diagnostics independent of any external service. Reconsider Sentry only after a live deployment is authorized and the CSP can include the ingest origin.
+**Sentry and telemetry.** Not activated. Sentry requires a production authorization, DSN and ingest endpoint in the CSP. To enable in the future: install `@sentry/nextjs`, configure with `SENTRY_DSN` environment variable, add the ingest origin to `connect-src` in the CSP proxy. Next.js telemetry is disabled via `NEXT_TELEMETRY_DISABLED=1` in CI and local scripts. No analytics, tracking or external monitoring is configured. Feed Health provides local diagnostics independent of any external service. Activation requires: (1) your authorization, (2) a Sentry account and project, (3) the DSN set in Vercel environment variables.
 
 **In one sentence:** Observability is local-only until an external service is authorized.
 
-**Pending items.** Binance terms and redistribution rights unverified. Live mode not activated. WebKit theme persistence untested on the hosted URL. Field performance metrics (INP, real-user CLS) require traffic and consent. No Sentry, no analytics, no background monitoring.
+**Pending items.** Binance terms and redistribution rights ambiguous (documented above). Live mode not activated. Field performance metrics (INP, real-user CLS) require traffic and consent. No Sentry, no analytics, no background monitoring. Correction: WebKit theme persistence now works via `document.cookie` fallback when Cookie Store API is unavailable.
 
 ### Milestone 9 evidence · 2026-12-19 (UTC-03:00)
 

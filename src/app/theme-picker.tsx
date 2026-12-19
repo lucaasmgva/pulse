@@ -9,20 +9,33 @@ type Theme = keyof typeof themes;
 export function ThemePicker({ initial }: { initial: Theme }) {
   const [selected, setSelected] = useState(initial);
   const [temporary, setTemporary] = useState(false);
+  function setCookieFallback(theme: Theme) {
+    // biome-ignore lint/suspicious/noDocumentCookie: intentional fallback for browsers without Cookie Store API (Safari/WebKit)
+    document.cookie = `pulse-theme=${theme};path=/;max-age=31536000;samesite=lax`;
+  }
   async function choose(theme: Theme) {
     document.documentElement.dataset.theme = theme;
     setSelected(theme);
     try {
-      await window.cookieStore.set({
-        name: "pulse-theme",
-        value: theme,
-        path: "/",
-        sameSite: "lax",
-        expires: Date.now() + 31536000000,
-      });
+      if ("cookieStore" in window) {
+        await window.cookieStore.set({
+          name: "pulse-theme",
+          value: theme,
+          path: "/",
+          sameSite: "lax",
+          expires: Date.now() + 31536000000,
+        });
+      } else {
+        setCookieFallback(theme);
+      }
       setTemporary(false);
     } catch {
-      setTemporary(true);
+      try {
+        setCookieFallback(theme);
+        setTemporary(false);
+      } catch {
+        setTemporary(true);
+      }
     }
   }
   return (

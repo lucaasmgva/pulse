@@ -44,8 +44,20 @@ export default async function RootLayout({
             <ThemePicker initial={theme} />
           </Card>
         </main>
-        <footer className="text-center text-sm text-muted-foreground">
-          Informational only, not investment advice
+        <footer className="space-y-1 text-center text-sm text-muted-foreground">
+          <p>Informational only, not investment advice</p>
+          <p>
+            Market data structure based on{" "}
+            <a
+              href="https://developers.binance.com/docs/binance-spot-api-docs"
+              className="underline"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Binance Spot API
+            </a>{" "}
+            public contracts. Simulated data only — no live feed active.
+          </p>
         </footer>
       </body>
     </html>
