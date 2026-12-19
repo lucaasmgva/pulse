@@ -214,20 +214,23 @@ async function trial(round, profile, mode) {
       await page.getByText(/300 pairs/).waitFor();
       await page.getByText(/^120 candles/).waitFor();
     }
+    // The detail route now opens the chart automatically. Start cycles hidden.
+    const hide = () => page.getByRole("button", { name: "Hide chart" }).click();
+    await page.waitForSelector("figure path.recharts-line-curve[d]");
+    await hide();
     await delay(500);
     if (quick) {
       await quickCheck(page, client, round);
       return;
     }
-    const hide = () => page.getByRole("button", { name: "Hide chart" }).click();
-    const cold = mode === "closed" ? null : await open(page);
+    const reopen = mode === "closed" ? null : await open(page);
     if (!memory) {
       await hide();
       await delay(500);
       const warm = await open(page);
-      save({ round, profile, cold, warm });
+      save({ round, profile, reopen, warm });
       process.stdout.write(
-        `${profile}: ${JSON.stringify(cold)} warm ${warm.frame}\n`,
+        `${profile}: ${JSON.stringify(reopen)} warm ${warm.frame}\n`,
       );
       return;
     }

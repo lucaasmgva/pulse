@@ -231,16 +231,15 @@ test("detail shares the active feed, streams closes and preserves keyboard acces
   await expect(text(page, "Seed 43")).toBeVisible();
   const summary = page.getByTestId("summary");
   await expect(summary).toContainText("120 candles");
-  await expect(page.locator("figure")).toHaveCount(0);
-  await button(page, "Show chart").press("Enter");
   await expect(
     page.locator("figure svg path.recharts-line-curve"),
   ).toBeVisible();
-  await expect(button(page, "Hide chart")).toBeFocused();
   await button(page, "Hide chart").press("Enter");
   await expect(page.locator("figure")).toHaveCount(0);
+  await expect(button(page, "Show chart")).toBeFocused();
   await button(page, "Show chart").press("Enter");
   await expect(page.locator("figure path.recharts-line-curve")).toBeVisible();
+  await expect(button(page, "Hide chart")).toBeFocused();
   await button(page, "Last 24 candles").click();
   await expect(summary).toContainText("24 candles");
   await button(page, "5m").click();
@@ -415,13 +414,13 @@ test("axe scans all routes and states without violations", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("table")).toBeVisible();
   await scan(page);
-  // Detail without chart
+  // Detail with the automatic chart, then with the chart hidden
   await page.goto("/coin/DEMO14USDT");
   await page.waitForSelector("[data-testid=summary]");
-  await scan(page);
-  // Detail with chart
-  await page.getByRole("button", { name: "Show chart" }).click();
   await page.waitForSelector("figure path.recharts-line-curve");
+  await scan(page);
+  await button(page, "Hide chart").click();
+  await expect(page.locator("figure")).toHaveCount(0);
   await scan(page);
   // Not found
   await page.goto("/coin/INVALID");

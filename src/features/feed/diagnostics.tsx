@@ -120,7 +120,7 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
             generation={reading.epoch ?? 0}
           />
         ) : (
-          <p className="min-h-96">Connecting to the simulated feed…</p>
+          <p className="min-h-[44rem]">Connecting to the simulated feed…</p>
         )
       ) : (
         <Board snapshot={snapshot} session={active} reading={reading} />
@@ -428,7 +428,9 @@ function Live({ snapshot }: { snapshot: Dashboard }) {
       {path === "/" && (
         <Board snapshot={snapshot} reading={reading} session={session} />
       )}
-      {pair && !session && <p className="min-h-96">Loading market detail…</p>}
+      {pair && !session && (
+        <p className="min-h-[44rem]">Loading market detail…</p>
+      )}
       {pair && session && (
         <Detail
           key={pair.symbol}

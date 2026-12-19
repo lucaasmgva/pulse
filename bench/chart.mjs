@@ -32,13 +32,18 @@ for (const file of [
 const file = join(cwd, "src/features/coin/detail.tsx");
 const source = readFileSync(file, "utf8");
 const marker = "const loadPlot =";
+// Reproduce the historical click-to-open experiment only in the disposable copy.
+const auto = 'useState<Chart>("loading")';
+if (source.split(auto).length !== 2) throw Error("Review chart initial state");
 if (source.split(marker).length !== 2) throw Error("Review chart import");
 writeFileSync(
   file,
-  source.replace(
-    marker,
-    `if(typeof window!=='undefined'&&new URLSearchParams(location.search).has('immediate'))void import('./plot');\n${marker}`,
-  ),
+  source
+    .replace(auto, "useState<Chart>(null)")
+    .replace(
+      marker,
+      `if(typeof window!=='undefined'&&new URLSearchParams(location.search).has('immediate'))void import('./plot');\n${marker}`,
+    ),
 );
 execFileSync(process.execPath, [cli, "build", "--webpack"], {
   cwd,

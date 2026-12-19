@@ -270,6 +270,12 @@ function Series({
         {stale ? "No recent updates" : "Streaming"} ·{" "}
         {age === null ? "Unknown age" : `${age}s since observation`}
       </p>
+      {(Plot === "loading" || (visible && !first && history.isFetching)) && (
+        <div
+          aria-hidden="true"
+          className="h-72 rounded-lg bg-muted-foreground/10 motion-safe:animate-pulse"
+        />
+      )}
       {first && latest ? (
         <>
           <p data-testid="summary">
@@ -295,7 +301,7 @@ function Series({
           {Plot === "failed" && (
             <p>Chart unavailable. Candle values are still available below.</p>
           )}
-          {visible && <Plot rows={windowRows} />}
+          {visible && <Plot rows={windowRows} live={!!session.live} />}
           <details>
             <summary className="cursor-pointer py-3 text-primary">
               Latest candle values
@@ -316,20 +322,24 @@ function Series({
 export function Detail(props: Selection) {
   const { session, symbol } = props;
   const [client] = useState(() => new QueryClient());
-  const [chart, setChart] = useState<Chart>(null);
-  async function toggle() {
-    if (chart === "loading") return;
-    if (typeof chart === "function") {
-      setChart(null);
-      return;
-    }
-    setChart("loading");
-    try {
-      const module = await loadPlot();
-      setChart(() => module.default);
-    } catch {
-      setChart("failed");
-    }
+  const [chart, setChart] = useState<Chart>("loading");
+  useEffect(() => {
+    if (chart !== "loading") return;
+    let active = true;
+    void loadPlot().then(
+      (module) => {
+        if (active) setChart(() => module.default);
+      },
+      () => {
+        if (active) setChart("failed");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [chart]);
+  function toggle() {
+    setChart(typeof chart === "function" ? null : "loading");
   }
   const [interval, setIntervalValue] = useState<Interval>("1m");
   const select = session.view.select(symbol);

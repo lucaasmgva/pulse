@@ -12,7 +12,21 @@ test.beforeEach(async ({ page }) => {
     )
       return route.fulfill({
         json: [
-          [0, "99", "102", "98", "101", "1", 59999, "101", 1, "1", "101", "0"],
+          [0, "97", "100", "96", "99", "1", 59999, "99", 1, "1", "99", "0"],
+          [
+            60000,
+            "99",
+            "102",
+            "98",
+            "101",
+            "1",
+            119999,
+            "101",
+            1,
+            "1",
+            "101",
+            "0",
+          ],
         ],
       });
     return route.abort();
@@ -75,6 +89,10 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await expect(page.getByText("Binance live", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: /Details BTC/ }).click();
   await expect(page.getByTestId("summary")).toContainText("101.00");
+  await expect(page.locator("figure path.recharts-line-curve")).toBeVisible();
+  await expect(page.locator("figcaption")).toContainText(
+    "Binance closing prices",
+  );
   await page.getByRole("button", { name: "Return to demo" }).click();
   await expect(page.getByText("Demo controls")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(6);

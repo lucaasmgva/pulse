@@ -14,7 +14,13 @@ const time = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
   timeZone: "UTC",
 });
-export default function Plot({ rows }: { rows: Candle[] }) {
+export default function Plot({
+  rows,
+  live,
+}: {
+  rows: Candle[];
+  live: boolean;
+}) {
   const data = rows.flatMap((row, i) => {
     const points: { at: number; price: number | null }[] = [];
     if (gapBefore(rows, i)) points.push({ at: row.openMs - 1, price: null });
@@ -53,7 +59,8 @@ export default function Plot({ rows }: { rows: Candle[] }) {
         </ResponsiveContainer>
       </div>
       <figcaption>
-        Simulated closing prices in USDT by candle opening time (UTC).
+        {live ? "Binance" : "Simulated"} closing prices in USDT by candle
+        opening time (UTC).
       </figcaption>
     </figure>
   );
