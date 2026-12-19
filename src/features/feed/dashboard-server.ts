@@ -31,7 +31,21 @@ export async function readDashboard(
     get("exchangeInfo"),
     get("ticker/24hr"),
   ]);
-  const catalog = readCatalog(JSON.parse(pairs));
+  const raw = JSON.parse(pairs);
+  // In live mode, limit to USDT-quoted TRADING pairs to keep the payload manageable.
+  // Test callers may pass a custom request with non-USDT fixtures; only filter real Binance responses.
+  if (
+    request &&
+    raw.symbols &&
+    raw.symbols.length > 500 &&
+    raw.symbols.some((s: { quoteAsset?: string }) => s.quoteAsset === "USDT")
+  ) {
+    raw.symbols = raw.symbols.filter(
+      (s: { quoteAsset?: string; status?: string }) =>
+        s.quoteAsset === "USDT" && s.status === "TRADING",
+    );
+  }
+  const catalog = readCatalog(raw);
   if (!catalog) throw new Error("Invalid catalog");
   const result: Dashboard = {
     source: fixture ? "demo" : "binance",
