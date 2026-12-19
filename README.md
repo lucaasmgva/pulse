@@ -1,6 +1,6 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 9 (V4.3.1). **[Live demo](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. The demo has no live prices, system notifications or trading. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+Personal crypto market dashboard, milestone 10 (V4.3.1). **[Live demo](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. Set `PULSE_MODE=live` on the server to connect to Binance public endpoints instead. The demo has no live prices, system notifications or trading by default. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
 
 Informational only, not investment advice
 
@@ -33,13 +33,40 @@ GitHub Actions runs frozen install, type generation + strict TypeScript, Biome (
 ## Architecture
 
 ```text
-Request cookie -> validated theme -> Server Components (layout + home)
-                                     | HTML data-theme + Card
-                                     v
-System preference -> CSS color-scheme + OKLCH tokens <- ThemePicker + Button
-                                     ^                  | next request
-                                     +------ cookie ----+
+Server (Node / Vercel)                          Browser
+─────────────────────                           ───────
+layout.tsx                                      Diagnostics (client)
+  ├ readTheme() → cookie                          ├ PULSE_MODE=demo → Demo component
+  ├ readDashboard() → snapshot                    │   ├ startDemo(seed, profile) → simulated feed
+  ├ PULSE_MODE → mode prop                        │   ├ market store (Zustand) ← miniTicker events
+  └ CSP proxy (nonce, connect-src by mode)        │   ├ alert evaluator ← price before publication
+                                                  │   ├ preferences (localStorage) ← config + triggers
+coin/[symbol]/page.tsx                            │   └ Board / Screener / Detail / AlertPanel
+  ├ generateMetadata + OG image                   │
+  └ skeleton placeholders (CLS fix)               ├ PULSE_MODE=live → Live component
+                                                  │   ├ catalog from /api/snapshot
+/api/snapshot → demo fixture or REST proxy        │   ├ createLiveFeed() → WebSocket to Binance
+/api/klines  → demo candle history                │   ├ same market store + alert evaluator
+                                                  │   └ Health / AlertPanel / Detail
+Theme: cookie → server HTML → CSS color-scheme    │
+       ThemePicker → cookieStore || document.cookie│ PULSE_E2E=1 → Intercepted (test-only loopback)
 ```
+
+## Decisions: milestone 10 - Final evidence and live selector
+
+**Mode selector.** The server reads `PULSE_MODE` (default `demo`) and passes it as a prop to the client `Diagnostics` component. When `live`, the client fetches the real catalog from `/api/snapshot`, creates a `LiveFeed` connected to `wss://data-stream.binance.vision` via the existing transport adapter, and renders Health, AlertPanel and Detail with live prices. When `demo` (default), the simulated feed runs as before. When `PULSE_E2E=1` with the test header, the intercepted loopback adapter runs for E2E testing. The CSP already restricts `connect-src` by mode. No new dependency. The footer text and Feed Health badge reflect the active mode.
+
+**In one sentence:** The server decides the data source; the client renders the same components regardless.
+
+**E1 final review.** The three-policy equivalence replay (`item`, `message`, `frame`) passes on `calm`, `proxy` and `burst` profiles after all milestones. The decision to keep `message` publication remains: no reproducible processing advantage from `frame` on the priority synthetic proxy, delayed p95 latency and insufficient evidence to justify the scheduling complexity. The previous card-level E1 measurements from milestone 4 and engine-only measurements from checkpoint 2.6 are unchanged and documented above. No new E1 card measurements were taken because the card rendering path and selector strategy are identical to milestone 4; repeating would not produce independent evidence.
+
+**In one sentence:** Message publication still wins on balance; frame deferred complexity without reliable savings.
+
+**Demo walkthrough (≤ 3 minutes).** 0:00–0:30 open the deployed demo, observe six cards with snapshot prices and feed health showing Connected/Fresh. Toggle Burst (300 pairs in screener), search and sort. 0:30–1:00 click Details on a pair, show the chart, switch interval, toggle 24 candles, observe streaming updates. 1:00–1:30 Prepare 99 and create an alert, Run crossing, observe the trigger announcement at 101 USDT while the market returns to 99. Edit, rearm and remove. 1:30–2:00 disconnect and reconnect, observe stale states and recovery. 2:00–2:30 switch themes, verify keyboard tab order, check 404 page. 2:30–3:00 run `pnpm test` to show 85 Vitest tests passing and point to E1–E4 results in the README.
+
+### Milestone 10 evidence · 2026-12-19 (UTC-03:00)
+
+Local gates **passed** on the current uncommitted tree: frozen install, strict typecheck, Biome, 85 Vitest tests (including E1 equivalence on three profiles), Next and Storybook builds, 45 E2E/axe across Chromium/Firefox/WebKit, audit clean exit 0. Live mode selector compiles and renders; actual Binance connection requires `PULSE_MODE=live` on the server. Deployed demo at [pulse-lyart-ten.vercel.app](https://pulse-lyart-ten.vercel.app/). Previous CI runs passed for commits up to `e7c7450`; this tree is unverified remotely until pushed.
 
 ## Decisions: milestone 9 - Production readiness and observability
 

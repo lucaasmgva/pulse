@@ -222,6 +222,148 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
   );
 }
 
+function Live() {
+  const path = usePathname();
+  const pair = path.startsWith("/coin/") ? pairFor(path.slice(6)) : null;
+  const [catalog, setCatalog] = useState<Map<
+    string,
+    { symbol: string; baseAsset: string; quoteAsset: string; status: string }
+  > | null>(null);
+  const [preferences, setPreferences] = useState<ReturnType<
+    typeof alertPreferences
+  > | null>(null);
+  const [delivery] = useState(() =>
+    notifications(
+      "live",
+      typeof Notification === "undefined" ? undefined : Notification,
+      () => !document.hidden && window.isSecureContext,
+    ),
+  );
+  const [reading, setReading] = useState(initial);
+  const [feed, setFeed] = useState<ReturnType<typeof createLiveFeed> | null>(
+    null,
+  );
+
+  // Fetch the real catalog once from the server
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const response = await fetch("/api/snapshot?profile=calm", {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const body = await response.json();
+        const parsed = readCatalog({ symbols: body.catalog });
+        if (!parsed) return;
+        setCatalog(new Map(parsed));
+        const prefs = alertPreferences("live", parsed);
+        void prefs.restore();
+        setPreferences(prefs);
+      } catch {
+        // Catalog unavailable; stay in connecting state
+      }
+    })();
+    return () => controller.abort();
+  }, []);
+
+  // Connect to Binance once we have the catalog
+  useEffect(() => {
+    if (!catalog || !preferences) return;
+    const symbols = [...catalog.keys()];
+    const controller = createLiveFeed({
+      catalog,
+      rules: preferences.bind(delivery.send),
+      symbols,
+      visibility: document,
+      originAgeMs: (ms) => Date.now() - ms,
+      limits: {
+        priceMs: 3000,
+        priceGapMs: 5000,
+        candleMs: 3000,
+        candleGapMs: 5000,
+      },
+      snapshot: (signal) =>
+        fetch("/api/snapshot?profile=calm", { signal, cache: "no-store" }),
+    });
+    setFeed(controller);
+    const timer = setInterval(() => {
+      const h = controller.health(symbols[0]);
+      setReading({
+        ...initial,
+        connection: h.status[0].toUpperCase() + h.status.slice(1),
+        freshness:
+          h.price === "fresh"
+            ? "Fresh"
+            : h.price === "stale"
+              ? "No recent updates"
+              : "Unknown",
+        reconnects: Math.max(0, h.generation - 1),
+        age: h.ageMs ?? null,
+        last: h.ageMs === undefined ? null : Date.now() - h.ageMs,
+      });
+    }, 200);
+    return () => {
+      clearInterval(timer);
+      controller.dispose();
+    };
+  }, [catalog, preferences, delivery]);
+
+  useLiveFeed(feed);
+
+  if (!catalog || !preferences) {
+    return (
+      <Card>
+        <p className="text-center font-semibold">
+          Connecting to Binance live feed…
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      {pair && feed ? (
+        <Detail
+          key={pair.symbol}
+          symbol={pair.symbol}
+          session={{
+            catalog: [...catalog.values()],
+            view: feed.view,
+            subscribeAge: () => () => {},
+            freshness: () => "Live feed",
+            seed: 0,
+            profile: "calm" as const,
+            elapsed: () => 0,
+            rule: feed.rule,
+            crossing: () => {
+              throw Error("Not available in live mode");
+            },
+            hydrate() {},
+            disconnect() {},
+            silence() {},
+            malformed() {},
+            dispose() {},
+          }}
+          paused={reading.connection === "Disconnected"}
+          generation={reading.reconnects}
+        />
+      ) : null}
+      <Health reading={reading} source="Binance live" />
+      {feed && (
+        <AlertPanel
+          mode="live"
+          catalog={[...catalog.values()]}
+          preferences={preferences}
+          rule={feed.rule}
+          enable={delivery.enable}
+        />
+      )}
+    </>
+  );
+}
+
 function Intercepted() {
   const [catalog] = useState(
     () =>
@@ -312,9 +454,13 @@ function Intercepted() {
 export function Diagnostics({
   intercepted,
   snapshot,
+  mode,
 }: {
   intercepted: boolean;
   snapshot: Dashboard;
+  mode: "demo" | "live";
 }) {
-  return intercepted ? <Intercepted /> : <Demo snapshot={snapshot} />;
+  if (intercepted) return <Intercepted />;
+  if (mode === "live") return <Live />;
+  return <Demo snapshot={snapshot} />;
 }

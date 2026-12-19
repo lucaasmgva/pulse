@@ -27,6 +27,9 @@ export default async function RootLayout({
     false,
     AbortSignal.timeout(2500),
   );
+  const mode = (process.env.PULSE_MODE === "live" ? "live" : "demo") as
+    | "live"
+    | "demo";
   const intercepted =
     process.env.PULSE_E2E === "1" &&
     (await headers()).get("x-pulse-transport") === "intercepted";
@@ -39,7 +42,11 @@ export default async function RootLayout({
       <body className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 py-8 sm:px-8">
         <main className="my-auto space-y-6 pb-8">
           {children}
-          <Diagnostics snapshot={snapshot} intercepted={intercepted} />
+          <Diagnostics
+            snapshot={snapshot}
+            intercepted={intercepted}
+            mode={mode}
+          />
           <Card>
             <ThemePicker initial={theme} />
           </Card>
@@ -56,7 +63,10 @@ export default async function RootLayout({
             >
               Binance Spot API
             </a>{" "}
-            public contracts. Simulated data only — no live feed active.
+            public contracts.{" "}
+            {mode === "live"
+              ? "Live market data — use at your own risk."
+              : "Simulated data only — no live feed active."}
           </p>
         </footer>
       </body>
