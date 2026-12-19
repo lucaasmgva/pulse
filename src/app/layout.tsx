@@ -22,14 +22,15 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   const theme = await readTheme();
-  const snapshot = await readDashboard(
-    "calm",
-    false,
-    AbortSignal.timeout(2500),
-  );
   const mode = (process.env.PULSE_MODE === "live" ? "live" : "demo") as
     | "live"
     | "demo";
+  const snapshot = await readDashboard(
+    "calm",
+    false,
+    AbortSignal.timeout(5000),
+    mode === "live" ? fetch : undefined,
+  );
   const intercepted =
     process.env.PULSE_E2E === "1" &&
     (await headers()).get("x-pulse-transport") === "intercepted";
