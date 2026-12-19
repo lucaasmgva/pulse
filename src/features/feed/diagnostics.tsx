@@ -222,16 +222,16 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
   );
 }
 
-function Live() {
+function Live({ snapshot }: { snapshot: Dashboard }) {
   const path = usePathname();
   const pair = path.startsWith("/coin/") ? pairFor(path.slice(6)) : null;
-  const [catalog, setCatalog] = useState<Map<
-    string,
-    { symbol: string; baseAsset: string; quoteAsset: string; status: string }
-  > | null>(null);
-  const [preferences, setPreferences] = useState<ReturnType<
-    typeof alertPreferences
-  > | null>(null);
+  const [state] = useState(() => {
+    const catalog = readCatalog({ symbols: snapshot.catalog });
+    if (!catalog) throw Error("Invalid live catalog");
+    const prefs = alertPreferences("live", catalog);
+    return { catalog, prefs };
+  });
+  const { catalog, prefs: preferences } = state;
   const [delivery] = useState(() =>
     notifications(
       "live",
@@ -239,38 +239,15 @@ function Live() {
       () => !document.hidden && window.isSecureContext,
     ),
   );
+  useEffect(() => {
+    void preferences.restore();
+  }, [preferences]);
   const [reading, setReading] = useState(initial);
   const [feed, setFeed] = useState<ReturnType<typeof createLiveFeed> | null>(
     null,
   );
 
-  // Fetch the real catalog once from the server
   useEffect(() => {
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const response = await fetch("/api/snapshot?profile=calm", {
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        if (!response.ok) return;
-        const body = await response.json();
-        const parsed = readCatalog({ symbols: body.catalog });
-        if (!parsed) return;
-        setCatalog(new Map(parsed));
-        const prefs = alertPreferences("live", parsed);
-        void prefs.restore();
-        setPreferences(prefs);
-      } catch {
-        // Catalog unavailable; stay in connecting state
-      }
-    })();
-    return () => controller.abort();
-  }, []);
-
-  // Connect to Binance once we have the catalog
-  useEffect(() => {
-    if (!catalog || !preferences) return;
     const symbols = [...catalog.keys()];
     const controller = createLiveFeed({
       catalog,
@@ -311,16 +288,6 @@ function Live() {
   }, [catalog, preferences, delivery]);
 
   useLiveFeed(feed);
-
-  if (!catalog || !preferences) {
-    return (
-      <Card>
-        <p className="text-center font-semibold">
-          Connecting to Binance live feed…
-        </p>
-      </Card>
-    );
-  }
 
   return (
     <>
@@ -461,6 +428,6 @@ export function Diagnostics({
   mode: "demo" | "live";
 }) {
   if (intercepted) return <Intercepted />;
-  if (mode === "live") return <Live />;
+  if (mode === "live") return <Live snapshot={snapshot} />;
   return <Demo snapshot={snapshot} />;
 }
