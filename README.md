@@ -1,12 +1,12 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 10 (V4.3.1). **[Live demo](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. Local only: set `PULSE_MODE=live` and run `pnpm start -H 127.0.0.1` after building. Use Return to demo to restart with simulated data. Vercel and non-loopback hosts use demo in this revision. The demo has no live prices, system notifications or trading by default. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
+Personal crypto market dashboard, milestone 10 (V4.3.1). **[Live demo](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable demo catalog (30 Calm or 300 Burst markets). Open **Details** or a market in the table for simulated 1m and 5m candles. Local only: set `PULSE_MODE=live` and run `pnpm start -H 127.0.0.1` after building. Use Return to demo to restart with simulated data. Public production defaults to demo pending redistribution clearance. The demo has no live prices, system notifications or trading by default. Alerts can only cover observed events while the page runs. Source availability, terms and redistribution rights must be checked before publishing real data.
 
 Informational only, not investment advice
 
 ## Run locally
 
-**Preview branch exception:** Only the generated deployment hostname (`VERCEL_URL`) on `preview/binance-live` can opt into hosted live testing with `PULSE_MODE=live` in Preview. Keep Vercel Authentication enabled. Branch aliases, public production and other previews remain demo. This avoids exposing real data on the public domain while redistribution clearance is pending.
+**Preview branch exception:** Only the generated deployment hostname (`VERCEL_URL`) on `preview/binance-live` can opt into hosted live testing with `PULSE_MODE=live` in Preview. Keep Vercel Authentication enabled. Branch aliases and other previews remain demo. This avoids exposing real data on the public domain while redistribution clearance is pending.
 
 Use Git, Node 26.14.0 and pnpm 12.26.0. No API keys are needed. Set `NEXT_TELEMETRY_DISABLED=1` in the shell first. PowerShell:
 
@@ -56,6 +56,12 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions: milestone 10 - Final evidence and live selector
 
+**Correction - automatic detail chart and hosted source selection (2026-12-19).** Opening Details now requests the asynchronous chart module without a second click. The home page still does not request it. The text summary, source caption, keyboard toggle and retry remain available. This trades a larger detail load for immediate chart discovery; revisit if measured detail responsiveness regresses. The historical E4 comparison retains click-to-open in its disposable copy only; the normal chart probe now measures reopening, not a cold click. Neither full benchmark was rerun. Production requires both PULSE_MODE=live and documented redistribution clearance (PULSE_REDISTRIBUTION_APPROVED=true); the latter is not configured. The protected preview stays separate. Revisit public activation only after rights and regional access are verified.
+
+**Local evidence:** Uncommitted tree f9f6ddbc2a167a2d71a8b3c0dc4da80be0e37e6c43305357865869a2d4ba00cf (same SHA-256 method below), based on 146d013, Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production. Frozen install, lint, typecheck, 87 Vitest tests, build, 63 Playwright tests across Chromium/Firefox/WebKit, Storybook and audit (clean) passed. A localhost Chromium smoke against Binance showed 120 BTCUSDT candles at 1m and 5m without a Show chart click. Final mock tests also verify the live caption. One final desktop demo sample per route via node bench/lighthouse.mjs (Calm, seed 42): home and DEMO14USDT detail 100/100/100, CLS 0.0014 and 0 respectively. Earlier detail performance 93 and CLS 0.164 prompted a larger temporary placeholder. Not field data. Remote CI unverified; changes not deployed.
+
+**In one sentence:** Load the chart on entry to Details, not on the dashboard or after an extra click.
+
 **Mode selector - correction after 82c84d2.** The earlier live selector used an incompatible demo resnapshot and the full exchangeInfo response exceeded the 4,000,000-character guard before local filtering (18,259,016 characters in one probe). Instead of relaxing the guard, use symbolStatus=TRADING with showPermissionSets=false for the catalog (2,638,654 characters) and type=MINI for tickers (389,426). The server validates active USDT markets, seeds display-only prices and bounds startup to five seconds. A failed bootstrap shows retry and demo controls, not a simulated live session. The browser checks Binance time to bound event age and shares a combined socket across views. Only accepted miniTickers feed alerts. Klines use a separate direct REST history request and the same socket. The 3 s freshness and 5 s silence thresholds remain provisional, not a field calibration. Public live remains blocked pending permission and deployment-region validation. No new dependencies.
 
 **In one sentence:** The server decides the data source; the client renders the same components regardless.
@@ -68,7 +74,7 @@ One final Chromium smoke (`PULSE_MODE=live`, `next start -H 127.0.0.1 -p 34782`,
 
 **In one sentence:** Message publication still wins on balance; frame deferred complexity without reliable savings.
 
-**Demo walkthrough (≤ 3 minutes).** 0:00–0:30 open the deployed demo, observe six cards with snapshot prices and feed health showing Connected/Fresh. Toggle Burst (300 pairs in screener), search and sort. 0:30–1:00 click Details on a pair, show the chart, switch interval, toggle 24 candles, observe streaming updates. 1:00–1:30 Prepare 99 and create an alert, Run crossing, observe the trigger announcement at 101 USDT while the market returns to 99. Edit, rearm and remove. 1:30–2:00 disconnect and reconnect, observe stale states and recovery. 2:00–2:30 switch themes, verify keyboard tab order, check 404 page. 2:30–3:00 run `pnpm test` to show 85 Vitest tests passing and point to E1–E4 results in the README.
+**Demo walkthrough (≤ 3 minutes).** 0:00–0:30 open the deployed demo, observe six cards with snapshot prices and feed health showing Connected/Fresh. Toggle Burst (300 pairs in screener), search and sort. 0:30–1:00 click Details on a pair, inspect the automatic chart, switch interval, toggle 24 candles, observe streaming updates. 1:00–1:30 Prepare 99 and create an alert, Run crossing, observe the trigger announcement at 101 USDT while the market returns to 99. Edit, rearm and remove. 1:30–2:00 disconnect and reconnect, observe stale states and recovery. 2:00–2:30 switch themes, verify keyboard tab order, check 404 page. 2:30–3:00 run `pnpm test` to show 85 Vitest tests passing and point to E1–E4 results in the README.
 
 ### Milestone 10 evidence · 2026-12-19 (UTC-03:00)
 
