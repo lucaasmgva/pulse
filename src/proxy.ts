@@ -1,14 +1,34 @@
 import { type NextRequest, NextResponse } from "next/server";
+
+const binanceWs = "wss://data-stream.binance.vision";
+const binanceRest = "https://data-api.binance.vision";
+
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
-  const socket =
-    process.env.PULSE_E2E === "1"
-      ? " ws://127.0.0.1:31725"
-      : dev
-        ? " ws://localhost:*"
-        : "";
-  const csp = `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${socket}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`;
+  const mode = process.env.PULSE_MODE ?? "demo";
+  const test = process.env.PULSE_E2E === "1";
+
+  // connect-src: demo allows only self; live adds Binance endpoints; test adds loopback WS.
+  const connect = [
+    "'self'",
+    ...(mode === "live" ? [binanceWs, binanceRest] : []),
+    ...(test ? ["ws://127.0.0.1:31725"] : []),
+    ...(dev ? ["ws://localhost:*"] : []),
+  ].join(" ");
+
+  const csp = [
+    `default-src 'self'`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `style-src 'self' 'unsafe-inline'`,
+    `img-src 'self' data:`,
+    `connect-src ${connect}`,
+    `object-src 'none'`,
+    `base-uri 'none'`,
+    `frame-ancestors 'none'`,
+    `form-action 'self'`,
+  ].join("; ");
+
   const headers = new Headers(request.headers);
   headers.set("Content-Security-Policy", csp);
   const response = NextResponse.next({ request: { headers } });

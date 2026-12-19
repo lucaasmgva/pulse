@@ -11,6 +11,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Pulse | Market overview",
   description: "Explore a simulated market feed and test its recovery.",
+  ...(process.env.PULSE_ORIGIN
+    ? { metadataBase: new URL(process.env.PULSE_ORIGIN) }
+    : {}),
 };
 
 export default async function RootLayout({
