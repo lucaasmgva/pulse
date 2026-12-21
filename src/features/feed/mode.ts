@@ -1,3 +1,13 @@
+export function interceptedTransport(headers: Pick<Headers, "get">) {
+  return (
+    !process.env.VERCEL &&
+    process.env.PULSE_E2E === "1" &&
+    process.env.PULSE_MODE === "demo" &&
+    headers.get("host") === "127.0.0.1:31725" &&
+    headers.get("x-pulse-transport") === "intercepted"
+  );
+}
+
 export function localLive(host: string | null) {
   if (process.env.PULSE_MODE !== "live") return false;
   if (process.env.VERCEL) {

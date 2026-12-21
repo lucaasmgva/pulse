@@ -1,8 +1,64 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { localLive } from "./mode";
+import { interceptedTransport, localLive } from "./mode";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+it("only enables intercepted sockets on the designated local demo runner", () => {
+  vi.stubEnv("VERCEL", undefined);
+  vi.stubEnv("PULSE_MODE", "demo");
+  vi.stubEnv("PULSE_E2E", "1");
+  const headers = new Headers({ host: "127.0.0.1:31725" });
+  expect(interceptedTransport(headers)).toBe(false);
+  headers.set("x-pulse-transport", "intercepted");
+  expect(interceptedTransport(headers)).toBe(true);
+  headers.set("host", "example.org");
+  expect(interceptedTransport(headers)).toBe(false);
+  headers.set("host", "127.0.0.1:31725");
+  vi.stubEnv("VERCEL", "1");
+  expect(interceptedTransport(headers)).toBe(false);
+  vi.stubEnv("VERCEL", undefined);
+  vi.stubEnv("PULSE_MODE", "live");
+  expect(interceptedTransport(headers)).toBe(false);
+  vi.stubEnv("PULSE_MODE", "demo");
+  vi.stubEnv("PULSE_E2E", undefined);
+  expect(interceptedTransport(headers)).toBe(false);
+});
+
+it("limits non-hosted live mode to explicit loopback hosts", () => {
+  vi.stubEnv("VERCEL", undefined);
+  vi.stubEnv("PULSE_MODE", "live");
+  for (const host of ["localhost", "127.0.0.1:31725", "[::1]:3000"]) {
+    expect(localLive(host)).toBe(true);
+  }
+  for (const host of [
+    null,
+    "localhost.example",
+    "127.0.0.1.example",
+    "example.org",
+  ]) {
+    expect(localLive(host)).toBe(false);
+  }
+  vi.stubEnv("PULSE_MODE", undefined);
+  expect(localLive("localhost")).toBe(false);
+});
+
+it("rejects malformed approvals and unknown hosted environments", () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("PULSE_MODE", "live");
+  for (const value of ["", "1", "TRUE", "true "]) {
+    vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", value);
+    expect(localLive("example.org")).toBe(false);
+  }
+  vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", "true");
+  for (const env of [undefined, "development", "preview"]) {
+    vi.stubEnv("VERCEL_ENV", env);
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF", "preview/binance-live");
+    vi.stubEnv("VERCEL_URL", "example.org");
+    expect(localLive("example.org")).toBe(false);
+  }
 });
 
 it("restricts previews to the designated branch and deployment", () => {
