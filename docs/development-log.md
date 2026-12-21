@@ -1,5 +1,21 @@
 # Development log
 
+## 12.1 Structure and hierarchy
+
+2026-12-21 · Milestone 12 · R3 · Last accepted: 11.4. Local `main` based on `75542bb`, uncommitted. CI and deployment unverified for this tree. No production or external market probes. Next after acceptance: plan 13.1. See [market navigation](decisions.md#121-market-navigation).
+
+Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production builds. Local Chromium, reduced motion, 800 px high, light and dark system preferences. `node capture.cjs baseline` and `node measure.cjs final` in the local evidence directory outside Git. One screenshot per combination per build (30 each): Calm seed 42 overview and screener at the five-second clock mark, disconnect, DEMO14 detail after chart render and intercepted live network failure. Dynamic samples can vary. Heading and appearance offsets from document top in CSS pixels, before to after:
+
+- 360: overview 116 to 209, screener 5022 to 3035, theme 5835 to 104.
+- 768: overview 116 to 161, screener 2651 to 1550, theme 3332 to 56.
+- 1280: overview 116 to 113, screener 2208 to 1079, theme 2889 to 8.
+
+Previously, the mobile watchlist wrapped below the heading and technical panels separated prices from search. The new header costs vertical space on narrow screens, including above the detail chart. The watchlist now fits beside the heading in the 360 px sample. No global overflow in these captures; the table still scrolls internally. Final demo home header heights with scripts held and after hydration matched at 165, 117 and 69 px respectively in both themes. This is not a general guarantee against layout shift. The paint probe again saw two local demo detail history requests in one WebKit sample; cause unverified. No history policy change.
+
+Passing Playwright tree SHA-256 `9341cfcf58da62bfbd95806ffee8dc46aad43908455ae92f596ba94e93bf6d7e` over sorted `git ls-files -co --exclude-standard -z -- src e2e` paths, each followed by NUL and working file bytes. Only tests changed between final captures and that run. Final tree `ff84f4e1093f18586dc891063093997baa5dfd19f35e9a3809331847036029a9` differs only by Biome wrapping the theme fieldset attributes after lint reported a formatting error. Typecheck passed again; browser tests were not repeated after formatting. Frozen install, 91/91 Vitest, Next and Storybook builds passed. `pnpm audit`: clean (exit 0). After a WebKit tab-order failure, explicit zero tab indices on header links passed the focused check.
+
+`pnpm e2e --reporter=list` (two workers): 113/114, 113/114, then 114/114 across Chromium, Firefox and WebKit, including axe, keyboard, touch, reduced motion, source isolation and CSP checks. First, WebKit timed out selecting the Burst-only alert pair. Next, the table showed 31 instead of 301 rows after Back. Assert the initial catalog and the transition to Burst before selecting a pair or leaving the dashboard; check profile and count on return. No timeout increase or automatic retries. Timing is a hypothesis, not a confirmed cause. Automated coverage does not replace manual screen reader testing.
+
 ## 11.4 Freshness and traffic
 
 2026-12-21 · Milestone 11 · R3 · Last accepted: 11.3. Local `main` at `45492ee`, uncommitted. Before: 11.3 fingerprint below. After: SHA-256 `598d540c846e96bcaf979f1dcb965fc0c7c8db4f9f4d117251821eabefb44c5e` using the same sorted path/NUL/bytes method. CI unverified for these edits. No deployment, production or external market probes. Next after acceptance: plan 12.1.

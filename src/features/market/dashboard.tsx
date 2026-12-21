@@ -141,13 +141,17 @@ export function Board({
   }, [prefs]);
   const visible = keys.filter((key) => !only || favorites.includes(key));
   return (
-    <section aria-labelledby="overview" className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <section aria-labelledby="overview" className="min-w-0 space-y-panel">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-sm font-medium text-primary">
             {live ? "Binance" : "Demo"} · Spot markets
           </p>
-          <h2 id="overview" className="text-3xl font-semibold tracking-tight">
+          <h2
+            id="overview"
+            tabIndex={-1}
+            className="text-2xl font-semibold tracking-tight sm:text-3xl"
+          >
             Market overview
           </h2>
         </div>
@@ -171,7 +175,7 @@ export function Board({
         <p>Your watchlist is empty. Show all pairs to add a favorite.</p>
       )}
       <QueryClientProvider client={client}>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-panel md:grid-cols-2 xl:grid-cols-3">
           {visible.map((symbol) => {
             const pair = snapshot.catalog.find((row) => row.symbol === symbol);
             if (!pair) return null;

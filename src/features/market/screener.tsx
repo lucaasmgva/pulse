@@ -281,7 +281,11 @@ export const Screener = memo(function Screener({
       aria-labelledby="screener"
       className="min-w-0 space-y-4 rounded-xl bg-card p-4 sm:p-6"
     >
-      <h2 id="screener" className="text-2xl font-semibold">
+      <h2
+        id="screener"
+        tabIndex={-1}
+        className="text-2xl font-semibold tracking-tight"
+      >
         Market screener · {session.live ? "Binance" : "Demo"}
       </h2>
       <p id="scroll-help" className="text-sm text-muted-foreground">

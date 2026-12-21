@@ -1,5 +1,17 @@
 # Decisions
 
+## 12.1 Market navigation
+
+The previous home put diagnostics, simulation and alerts between the market cards and the screener. Appearance was last. Keep one market shell around the current route: the server still reads the theme and supplies route content, while the existing session supplies connection state. Do not mirror the feed in another store. Show source and transport separately from the age of individual prices. Only offer a source switch when permitted. Explain that switching opens the dashboard with a different watchlist and alerts. Keep the full navigation on source change to reapply the server policy.
+
+Use real section links rather than a drawer, modal or separate diagnostics route. Headings accept fragment focus without adding tab stops. Shortcuts only target mounted sections. A wrapping header takes more space on mobile, but the user can reach the screener without traversing all cards. The [local comparison](development-log.md#121-structure-and-hierarchy) measures position, not task completion time. Revisit if the navigation grows, or more cards obscure the primary task. No synthetic market summary.
+
+Integration points for milestone 13: keep `Market overview` and `Watchlist` together above the responsive card grid, `Search pairs` inside `Market screener`, and `Price alerts` in the supporting area. Preserve `#overview`, `#screener`, `#alerts-title`, `#health` and `#controls`. Use the section and panel spacing tokens and collapse unused areas. Do not reserve empty controls. The simulator and health share a column alongside alerts on wide demo screens.
+
+Reviewed the Next [component composition](https://nextjs.org/docs/app/getting-started/server-and-client-components) and [fragment navigation](https://nextjs.org/docs/app/api-reference/components/link) guides (16.5.3 displayed; project 16.5.2), Tailwind [theme namespaces](https://tailwindcss.com/docs/theme) (4.3; project 4.3.5) and Playwright [touch actions](https://playwright.dev/docs/api/class-locator#locator-tap) (project 1.66.0). Validate the pinned build rather than relying on guide versions alone.
+
+**In one sentence:** Prioritize prices and search without creating another session or hiding the controls needed to recover from a failure.
+
 ## 11.4 Price age and history
 
 Show the validated dashboard snapshot on direct detail entry when present. Keep the same reserved section height across hydration and the chart's 18rem slot. Do not fetch candle histories or render the screener on the server: neither is needed to show that price. This adds a local decode, not another request. A missing pair stays unavailable. Review if [first-paint measurements](development-log.md#114-freshness-and-traffic) show that decoding or layout shifts become material.

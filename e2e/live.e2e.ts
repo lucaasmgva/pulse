@@ -97,6 +97,12 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await expect(page.getByRole("article")).toContainText("101.00");
   await expect(page.getByRole("table")).toContainText("BTC / USDT");
   await expect(page.getByText("Binance live", { exact: true })).toBeVisible();
+  await expect(page.getByRole("banner")).toContainText(
+    "Live · Binance · Connected",
+  );
+  await expect(
+    page.getByRole("button", { name: "Return to demo" }),
+  ).toHaveAccessibleDescription(/simulated prices.*watchlist and alerts/);
   await page.getByRole("button", { name: "Watchlist BTC / USDT" }).click();
   await expect(
     page.getByRole("button", { name: "Watchlist (1)" }),
@@ -109,6 +115,9 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   );
   await page.getByRole("button", { name: "Return to demo" }).click();
   await expect(page.getByText("Demo controls")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Try Binance" }),
+  ).toHaveAccessibleDescription(/live Binance prices.*watchlist and alerts/);
   await expect(page.getByRole("article")).toHaveCount(6);
   await expect(
     page.getByRole("button", { name: "Watchlist (0)" }),
@@ -325,6 +334,10 @@ for (const scenario of ["missing", "malformed", "network", "timeout"]) {
     await page.setExtraHTTPHeaders({ "x-live-case": scenario });
     expect((await page.goto("/", { timeout: 10000 }))?.status()).toBe(200);
     await expect(page.getByText(/Binance unavailable/)).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText(
+      "Live · Binance · Unavailable",
+    );
+    await expect(page.getByRole("navigation")).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Return to demo" }),
     ).toBeVisible();

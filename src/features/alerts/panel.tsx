@@ -88,6 +88,7 @@ export function AlertPanel(props: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id="alerts-title"
+            tabIndex={-1}
             className="text-2xl font-semibold tracking-tight"
           >
             Price alerts

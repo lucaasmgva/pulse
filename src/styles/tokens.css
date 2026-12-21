@@ -1,6 +1,8 @@
 @theme {
   --font-sans: system-ui, sans-serif;
   --spacing: 0.25rem;
+  --spacing-section: 1.5rem;
+  --spacing-panel: 1rem;
   --radius-lg: 0.75rem;
   --radius-xl: 1.5rem;
   --shadow-sm: 0 1rem 4rem oklch(0.1 0.02 265 / 0.12);

@@ -56,6 +56,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**12.1 - Market navigation.** Pulse links to the overview. The screener follows the cards, with shortcuts to alerts, feed health and the demo simulator when available. Instead of a drawer, visible links wrap on small screens. This costs space above the first card but avoids hiding connection warnings. [Review the layout](docs/decisions.md#121-market-navigation) when watchlists and search change.
+
+**In one sentence:** Keep market tasks first and diagnostics one link away, without restarting the feed.
+
 **11.4 - Price age and history requests.** [Local measurements](docs/development-log.md#114-freshness-and-traffic) found two history requests on direct live detail entry and another request on focus after a rate limit. Reuse the initial snapshot rather than blocking HTML on extra requests. Stagger card reads by up to one second; [revisit the six-card budget](docs/decisions.md#114-price-age-and-history) before adding more.
 
 **In one sentence:** A recent arrival does not prove a recent price, and loading a chart should not delay the price.

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Card } from "@/components/ui/card";
 import { bootstrap } from "@/features/feed/bootstrap";
 import { Diagnostics } from "@/features/feed/diagnostics";
 import { readTheme } from "./theme";
@@ -28,19 +27,16 @@ export default async function RootLayout({
       data-theme={theme}
       className="bg-background text-foreground"
     >
-      <body className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 py-8 sm:px-8">
-        <main className="my-auto space-y-6 pb-8">
+      <body className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 sm:px-8">
+        <Diagnostics
+          snapshot={snapshot}
+          intercepted={intercepted}
+          available={available}
+          appearance={<ThemePicker initial={theme} />}
+        >
           {children}
-          <Diagnostics
-            snapshot={snapshot}
-            intercepted={intercepted}
-            available={available}
-          />
-          <Card>
-            <ThemePicker initial={theme} />
-          </Card>
-        </main>
-        <footer className="space-y-1 text-center text-sm text-muted-foreground">
+        </Diagnostics>
+        <footer className="mt-auto space-y-1 border-t border-border py-6 text-center text-sm text-muted-foreground">
           <p>Informational only, not investment advice</p>
           <p>
             Market data structure based on{" "}
@@ -54,7 +50,7 @@ export default async function RootLayout({
             </a>{" "}
             public contracts.{" "}
             {live
-              ? "Binance mode — check feed health for availability."
+              ? "Binance mode — check connection status for availability."
               : "Simulated data only — no live feed active."}
           </p>
         </footer>

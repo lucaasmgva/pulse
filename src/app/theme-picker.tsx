@@ -39,16 +39,20 @@ export function ThemePicker({ initial }: { initial: Theme }) {
     }
   }
   return (
-    <fieldset className="min-w-0">
-      <legend className="text-xl font-semibold">Appearance</legend>
-      <p className="mt-1 mb-5 text-muted-foreground">
+    <fieldset
+      className="w-full min-w-0 sm:w-auto"
+      aria-describedby="theme-help"
+    >
+      <legend className="sr-only">Appearance</legend>
+      <p id="theme-help" className="sr-only">
         System follows your device settings.
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-card p-1">
         {(["light", "dark", "system"] as const).map((theme) => (
           <Button
             type="button"
             key={theme}
+            className="min-h-11 gap-1 border-transparent px-2 text-sm aria-pressed:border-primary aria-[pressed=false]:bg-card"
             aria-pressed={selected === theme}
             onClick={() => choose(theme)}
           >

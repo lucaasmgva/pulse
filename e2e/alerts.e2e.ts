@@ -89,8 +89,12 @@ test("Burst-only alert survives profile change and is not promoted by a snapshot
   page,
 }) => {
   await page.goto("/");
+  const pair = page.getByLabel("Alert pair");
+  const options = pair.locator("option");
+  await expect(options).toHaveCount(30);
   await page.getByRole("button", { name: "Burst", exact: true }).click();
-  await page.getByLabel("Alert pair").selectOption("DEMO300USDT");
+  await expect(options).toHaveCount(300);
+  await pair.selectOption("DEMO300USDT");
   await page.getByLabel("Threshold (USDT)").fill("500");
   await page.getByRole("button", { name: "Create alert" }).click();
   await page.getByRole("button", { name: "Calm", exact: true }).click();

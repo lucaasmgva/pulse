@@ -22,6 +22,7 @@ import {
   startDemo,
 } from "./diagnostic-session";
 import { createLiveFeed } from "./live-feed";
+import { MarketShell, type ShellSlots } from "./market-shell";
 import { useLiveFeed } from "./use-live-feed";
 
 const time = new Intl.DateTimeFormat("en-US", {
@@ -56,7 +57,11 @@ function Health({ reading, source }: { reading: Reading; source: string }) {
     <Card>
       <section aria-labelledby="health">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="health" className="text-2xl font-semibold tracking-tight">
+          <h2
+            id="health"
+            tabIndex={-1}
+            className="text-2xl font-semibold tracking-tight"
+          >
             Feed health
           </h2>
           <span className="rounded-lg bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground">
@@ -80,7 +85,8 @@ function Health({ reading, source }: { reading: Reading; source: string }) {
   );
 }
 
-function Demo({ snapshot }: { snapshot: Dashboard }) {
+type SessionProps = { snapshot: Dashboard; shell: ShellSlots };
+function Demo({ snapshot, shell }: SessionProps) {
   const [preferences] = useState(() => {
     const catalog = readCatalog({ symbols: demoData("burst", false).catalog });
     if (!catalog) throw Error("Invalid demo alert catalog");
@@ -107,123 +113,146 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
     };
   }, [profile, seed, snapshot, preferences]);
   const down = reading.connection === "Disconnected";
-  if (path !== "/" && !pair) return null;
+  const market = path === "/" || !!pair;
   return (
-    <>
-      {pair ? (
-        active ? (
-          <Detail
-            key={`${pair.symbol}-${active.seed}-${active.profile}`}
-            symbol={pair.symbol}
-            session={active}
-            paused={!!reading.paused}
-            generation={reading.epoch ?? 0}
-          />
-        ) : (
-          <InitialDetail snapshot={snapshot} symbol={pair.symbol} />
-        )
-      ) : (
-        <Board snapshot={snapshot} session={active} reading={reading} />
-      )}
-      <Health reading={reading} source="Local simulator" />
-      <Card>
-        <section aria-labelledby="controls" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="controls" className="text-xl font-semibold">
-              Demo controls
-            </h2>
-            <span className="text-sm text-muted-foreground">Seed {seed}</span>
-          </div>
-          <p className="text-muted-foreground">
-            Simulated prices only. Changing the profile or seed restarts the
-            session.
-          </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {(["calm", "burst"] as const).map((key) => (
-              <Button
-                type="button"
-                key={key}
-                aria-pressed={profile === key}
-                onClick={() => {
-                  if (key !== profile) {
-                    setSilent(false);
-                    setProfile(key);
-                  }
-                }}
-              >
-                {profile === key && <span aria-hidden="true">✓</span>}
-                {key === "calm" ? "Calm" : "Burst"}
-              </Button>
+    <MarketShell
+      mode="demo"
+      appearance={shell.appearance}
+      available={shell.available}
+      title={shell.children}
+      reading={market ? reading : undefined}
+      overview={path === "/"}
+      ready={!!active}
+    >
+      {market && (
+        <>
+          {pair ? (
+            active ? (
+              <Detail
+                key={`${pair.symbol}-${active.seed}-${active.profile}`}
+                symbol={pair.symbol}
+                session={active}
+                paused={!!reading.paused}
+                generation={reading.epoch ?? 0}
+              />
+            ) : (
+              <InitialDetail snapshot={snapshot} symbol={pair.symbol} />
+            )
+          ) : (
+            <Board snapshot={snapshot} session={active} reading={reading} />
+          )}
+          {!pair &&
+            (active ? (
+              <Screener key={`${profile}-${seed}`} session={active} />
+            ) : (
+              <p>Loading market screener…</p>
             ))}
-            <Button
-              className="col-span-2 sm:col-span-1"
-              type="button"
-              onClick={() => {
-                setSilent(false);
-                setSeed((value) => (value + 1) >>> 0);
-              }}
-            >
-              Next seed
-            </Button>
+          <div className="grid min-w-0 grid-cols-1 items-start gap-section xl:grid-cols-2">
+            <div className="grid min-w-0 gap-section">
+              <Health reading={reading} source="Local simulator" />
+              <Card>
+                <section aria-labelledby="controls" className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2
+                      id="controls"
+                      tabIndex={-1}
+                      className="text-xl font-semibold"
+                    >
+                      Demo controls
+                    </h2>
+                    <span className="text-sm text-muted-foreground">
+                      Seed {seed}
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground">
+                    Simulated prices only. Changing the profile or seed restarts
+                    the session.
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {(["calm", "burst"] as const).map((key) => (
+                      <Button
+                        type="button"
+                        key={key}
+                        aria-pressed={profile === key}
+                        onClick={() => {
+                          if (key !== profile) {
+                            setSilent(false);
+                            setProfile(key);
+                          }
+                        }}
+                      >
+                        {profile === key && <span aria-hidden="true">✓</span>}
+                        {key === "calm" ? "Calm" : "Burst"}
+                      </Button>
+                    ))}
+                    <Button
+                      className="col-span-2 sm:col-span-1"
+                      type="button"
+                      onClick={() => {
+                        setSilent(false);
+                        setSeed((value) => (value + 1) >>> 0);
+                      }}
+                    >
+                      Next seed
+                    </Button>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {profiles[profile].symbols} pairs ·{" "}
+                    {profile === "calm"
+                      ? "5 items per second"
+                      : "1,000 items every 2 seconds"}{" "}
+                    (target)
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        active?.disconnect();
+                        setSilent(false);
+                      }}
+                    >
+                      {down ? "Reconnect" : "Disconnect"}
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={down}
+                      onClick={() => {
+                        active?.silence();
+                        setSilent((v) => !v);
+                      }}
+                    >
+                      {silent ? "Resume feed" : "Simulate silence"}
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={down || silent}
+                      onClick={() => active?.malformed()}
+                    >
+                      Send invalid data
+                    </Button>
+                  </div>
+                  <p className="text-sm font-medium">
+                    Accepted items: {count.format(reading.accepted)} · Invalid
+                    messages: {reading.invalid}
+                  </p>
+                </section>
+              </Card>
+            </div>
+            {active && (
+              <AlertPanel
+                key={`alerts-${active.profile}-${active.seed}`}
+                preferences={preferences}
+                mode="demo"
+                catalog={active.catalog}
+                rule={active.rule}
+                crossing={active.crossing}
+                paused={down || silent}
+              />
+            )}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {profiles[profile].symbols} pairs ·{" "}
-            {profile === "calm"
-              ? "5 items per second"
-              : "1,000 items every 2 seconds"}{" "}
-            (target)
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Button
-              type="button"
-              onClick={() => {
-                active?.disconnect();
-                setSilent(false);
-              }}
-            >
-              {down ? "Reconnect" : "Disconnect"}
-            </Button>
-            <Button
-              type="button"
-              disabled={down}
-              onClick={() => {
-                active?.silence();
-                setSilent((v) => !v);
-              }}
-            >
-              {silent ? "Resume feed" : "Simulate silence"}
-            </Button>
-            <Button
-              type="button"
-              disabled={down || silent}
-              onClick={() => active?.malformed()}
-            >
-              Send invalid data
-            </Button>
-          </div>
-          <p className="text-sm font-medium">
-            Accepted items: {count.format(reading.accepted)} · Invalid messages:{" "}
-            {reading.invalid}
-          </p>
-        </section>
-      </Card>
-      {active && (
-        <AlertPanel
-          key={`alerts-${active.profile}-${active.seed}`}
-          preferences={preferences}
-          mode="demo"
-          catalog={active.catalog}
-          rule={active.rule}
-          crossing={active.crossing}
-          paused={down || silent}
-        />
+        </>
       )}
-      {pair ? null : active ? (
-        <Screener key={`${profile}-${seed}`} session={active} />
-      ) : (
-        <p>Loading market screener…</p>
-      )}
-    </>
+    </MarketShell>
   );
 }
 
@@ -385,7 +414,7 @@ function liveSession(
     },
   };
 }
-function Live({ snapshot }: { snapshot: Dashboard }) {
+function Live({ snapshot, shell }: SessionProps) {
   const path = usePathname();
   const pair = snapshot.catalog.find(
     (p) => path === `/coin/${encodeURIComponent(p.symbol)}`,
@@ -421,7 +450,15 @@ function Live({ snapshot }: { snapshot: Dashboard }) {
     };
   }, [snapshot, preferences, delivery]);
   return (
-    <>
+    <MarketShell
+      mode="live"
+      appearance={shell.appearance}
+      available={shell.available}
+      title={shell.children}
+      reading={reading}
+      overview={path === "/"}
+      ready={!!session}
+    >
       {reading.freshness === "No recent updates" && (
         <Card>
           <p>Binance price updates unavailable. Last values may be stale.</p>
@@ -443,6 +480,7 @@ function Live({ snapshot }: { snapshot: Dashboard }) {
           generation={reading.epoch ?? 0}
         />
       )}
+      {session && path === "/" && <Screener session={session} />}
       <Health
         reading={reading}
         source={
@@ -460,8 +498,7 @@ function Live({ snapshot }: { snapshot: Dashboard }) {
           enable={delivery.enable}
         />
       )}
-      {session && path === "/" && <Screener session={session} />}
-    </>
+    </MarketShell>
   );
 }
 function Retry() {
@@ -472,7 +509,7 @@ function Retry() {
   );
 }
 
-function Intercepted() {
+function Intercepted({ shell }: { shell: ShellSlots }) {
   const [catalog] = useState(
     () =>
       new Map([
@@ -544,7 +581,14 @@ function Intercepted() {
   }, [catalog, preferences, delivery]);
   useLiveFeed(feed);
   return (
-    <>
+    <MarketShell
+      mode="test"
+      appearance={shell.appearance}
+      available={false}
+      title={shell.children}
+      reading={reading}
+      ready={!!feed}
+    >
       <Health reading={reading} source="Intercepted socket" />
       {feed && (
         <AlertPanel
@@ -555,49 +599,38 @@ function Intercepted() {
           enable={delivery.enable}
         />
       )}
-    </>
+    </MarketShell>
   );
 }
 
 export function Diagnostics({
   intercepted,
   snapshot,
-  available,
-}: {
+  ...shell
+}: ShellSlots & {
   intercepted: boolean;
   snapshot: Dashboard | null;
-  available: boolean;
 }) {
-  if (intercepted) return <Intercepted />;
-  const demo = snapshot?.source === "demo";
+  if (intercepted) return <Intercepted shell={shell} />;
+  if (snapshot)
+    return snapshot.source === "demo" ? (
+      <Demo snapshot={snapshot} shell={shell} />
+    ) : (
+      <Live snapshot={snapshot} shell={shell} />
+    );
   return (
-    <>
-      {available && (
-        <Button
-          type="button"
-          onClick={() => {
-            // biome-ignore lint/suspicious/noDocumentCookie: non-sensitive local mode switch, including WebKit
-            document.cookie = demo
-              ? "pulse-demo=; Max-Age=0; Path=/; SameSite=Lax"
-              : "pulse-demo=1; Path=/; SameSite=Lax";
-            location.assign("/");
-          }}
-        >
-          {demo ? "Try Binance" : "Return to demo"}
-        </Button>
-      )}
-      {!snapshot ? (
-        <Card>
-          <p role="alert">
-            Binance unavailable. Could not load markets. No live feed is active.
-          </p>
-          <Retry />
-        </Card>
-      ) : demo ? (
-        <Demo snapshot={snapshot} />
-      ) : (
-        <Live snapshot={snapshot} />
-      )}
-    </>
+    <MarketShell
+      mode="live"
+      appearance={shell.appearance}
+      available={shell.available}
+      title={shell.children}
+    >
+      <Card className="space-y-4">
+        <p role="alert">
+          Binance unavailable. Could not load markets. No live feed is active.
+        </p>
+        <Retry />
+      </Card>
+    </MarketShell>
   );
 }

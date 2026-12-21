@@ -13,3 +13,12 @@ html[data-theme="dark"] {
 body {
   font-variant-numeric: tabular-nums;
 }
+
+main :is(h2, button)[id] {
+  scroll-margin-block-start: var(--spacing-panel);
+}
+
+main h2[tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 4px;
+}

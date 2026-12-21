@@ -135,12 +135,30 @@ test("keyboard, focus, themes and responsive layout", async ({
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toMatch(/^image\/svg\+xml/);
   await expect(text(page, "Fresh")).toBeVisible();
+  const shortcuts = [
+    "Pulse markets",
+    "Screener",
+    "Alerts",
+    "Health",
+    "Simulator",
+  ];
   for (const name of [
+    ...shortcuts,
+    "Light",
+    "Dark",
+    "System",
     "Watchlist (0)",
     ...[14, 18, 22, 6, 30, 26].flatMap((n) => [
       `Watchlist DEMO${n} / USDT`,
       `Details DEMO${n} / USDT`,
     ]),
+    "Search pairs",
+    "Movement",
+    "Refresh rankings",
+    "Pair",
+    "Price",
+    "24h change",
+    ...Array.from({ length: 30 }, (_, i) => `DEMO${i + 1} / USDT`),
     "Calm",
     "Burst",
     "Next seed",
@@ -152,16 +170,6 @@ test("keyboard, focus, themes and responsive layout", async ({
     "Condition",
     "Threshold (USDT)",
     "Create alert",
-    "Search pairs",
-    "Movement",
-    "Refresh rankings",
-    "Pair",
-    "Price",
-    "24h change",
-    ...Array.from({ length: 30 }, (_, i) => `DEMO${i + 1} / USDT`),
-    "Light",
-    "Dark",
-    "System",
   ]) {
     await page.keyboard.press("Tab");
     const control = ["Alert pair", "Condition", "Threshold (USDT)"].includes(
@@ -171,7 +179,8 @@ test("keyboard, focus, themes and responsive layout", async ({
           name,
           exact: true,
         })
-      : name.includes(" / ") && !name.startsWith("Watchlist")
+      : shortcuts.includes(name) ||
+          (name.includes(" / ") && !name.startsWith("Watchlist"))
         ? page.getByRole("link", { name, exact: true })
         : name === "Search pairs"
           ? page.getByRole("searchbox")
@@ -212,6 +221,57 @@ test("keyboard, focus, themes and responsive layout", async ({
   expect(errors).toEqual([]);
 });
 
+test.describe("Market shortcuts", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
+  test("touch and keyboard reach existing targets without resetting the market", async ({
+    page,
+  }) => {
+    await page.goto("/?q=demo14");
+    const header = page.getByRole("banner");
+    const jump = (name: string) =>
+      header.getByRole("link", { name, exact: true });
+    await expect(header).toContainText("Demo · Connected");
+    await jump("Simulator").tap();
+    await expect(page.locator("#controls")).toBeInViewport();
+    await button(page, "Next seed").tap();
+    await button(page, "Disconnect").tap();
+    await expect(header).toContainText("Demo · Disconnected");
+    await jump("Health").tap();
+    await expect(page.locator("#health")).toBeInViewport();
+    await button(page, "Reconnect").tap();
+    await jump("Alerts").tap();
+    await expect(page.locator("#alerts-title")).toBeInViewport();
+    await jump("Screener").press("Enter");
+    await expect(page.locator("#screener")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("searchbox")).toBeFocused();
+    await expect(page.getByRole("searchbox")).toHaveValue("demo14");
+    await page.goBack();
+    await expect(page).toHaveURL(/q=demo14#alerts-title$/);
+    await page.goForward();
+    await expect(page).toHaveURL(/q=demo14#screener$/);
+    await jump("Pulse markets").tap();
+    await expect(page.locator("#overview")).toBeInViewport();
+    await expect(text(page, "Seed 43")).toBeVisible();
+    await button(page, "Dark").tap();
+    await expect
+      .poll(
+        async () =>
+          (await page.context().cookies()).find((c) => c.name === "pulse-theme")
+            ?.value,
+      )
+      .toBe("dark");
+    const response = await page.reload();
+    expect(await response?.text()).toContain('data-theme="dark"');
+    await expect(button(page, "Dark")).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("link", { name: "Details DEMO14 / USDT" }).tap();
+    await expect(page.getByTestId("summary")).toBeVisible();
+    await expect(jump("Screener")).toHaveCount(0);
+    await jump("Pulse markets").tap();
+    await expect(page.getByRole("table")).toBeVisible();
+  });
+});
+
 test("detail shares the active feed, streams closes and preserves keyboard access", async ({
   page,
 }) => {
@@ -223,9 +283,14 @@ test("detail shares the active feed, streams closes and preserves keyboard acces
   page.on("websocket", (socket) => errors.push(socket.url()));
   const home = await page.goto("/");
   expect(home?.headers()["content-security-policy"]).toContain("'nonce-");
+  const markets = page.getByRole("table");
+  await expect(markets).toHaveAttribute("aria-rowcount", "31");
   await button(page, "Burst").click();
+  await expect(markets).toHaveAttribute("aria-rowcount", "301");
   await button(page, "Next seed").click();
   await expect(text(page, "Seed 43")).toBeVisible();
+  await expect(button(page, "Burst")).toHaveAttribute("aria-pressed", "true");
+  await expect(markets).toHaveAttribute("aria-rowcount", "301");
   await page.getByRole("link", { name: "Details DEMO14 / USDT" }).click();
   await expect(page).toHaveTitle(/DEMO14/);
   await expect(text(page, "Seed 43")).toBeVisible();
@@ -259,6 +324,7 @@ test("detail shares the active feed, streams closes and preserves keyboard acces
   await scan(page);
   await page.goBack();
   await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "301");
+  await expect(button(page, "Burst")).toHaveAttribute("aria-pressed", "true");
   await expect(text(page, "Seed 43")).toBeVisible();
   await page.getByRole("table").getByRole("link").first().click();
   await expect(page).toHaveURL(/coin\/DEMO1USDT/);
