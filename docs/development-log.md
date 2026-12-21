@@ -2,6 +2,10 @@
 
 ## 12.1 Structure and hierarchy
 
+**Correction, 2026-12-21:** [CI #22](https://github.com/lucaasmgva/pulse/actions/runs/50895088725) failed on `c690bee` (113/114). WebKit on Ubuntu did not expose `pulse-theme=dark` within five seconds. No trace was uploaded. On Windows with the versions below, demo Calm at 360 × 800, seed 42 to 43, `pnpm exec playwright test --project=webkit --grep 'Market shortcuts' --repeat-each=3 --workers=1 --retries=0` passed 3/3 before edits. A separate local Node probe recorded touch and click targets and fragments in two WebKit instances with five fresh contexts each. All ten saved the cookie via the document fallback, but one tapped Dark while still on `#screener`. This demonstrates a timing gap, not the cause of the missing cookie in CI.
+
+Local follow-up on `c690bee`, sorted `src` and `e2e` fingerprint `ccdb7d27e6894a9b009d8bf01ddcf8a9de1e0bf0597f41ddbd62e0aa296601b4` (method below). Require `#overview` and verify selection before checking persistence. No app changes. Same focused command with `--repeat-each=10 --workers=2` passed 10/10. `pnpm e2e --reporter=list` passed 114/114 across all three engines. Frozen install, Next production build, typecheck, 91/91 Vitest and Storybook build passed; audit clean (exit 0). Remote validation pending before resuming 13.1.
+
 2026-12-21 · Milestone 12 · R3 · Last accepted: 11.4. Local `main` based on `75542bb`, uncommitted. CI and deployment unverified for this tree. No production or external market probes. Next after acceptance: plan 13.1. See [market navigation](decisions.md#121-market-navigation).
 
 Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production builds. Local Chromium, reduced motion, 800 px high, light and dark system preferences. `node capture.cjs baseline` and `node measure.cjs final` in the local evidence directory outside Git. One screenshot per combination per build (30 each): Calm seed 42 overview and screener at the five-second clock mark, disconnect, DEMO14 detail after chart render and intercepted live network failure. Dynamic samples can vary. Heading and appearance offsets from document top in CSS pixels, before to after:

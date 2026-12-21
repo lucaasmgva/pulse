@@ -58,6 +58,8 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 **12.1 - Market navigation.** Pulse links to the overview. The screener follows the cards, with shortcuts to alerts, feed health and the demo simulator when available. Instead of a drawer, visible links wrap on small screens. This costs space above the first card but avoids hiding connection warnings. [Review the layout](docs/decisions.md#121-market-navigation) when watchlists and search change.
 
+**Correction (CI #22):** The overview can be visible before its URL changes. Check the destination before testing theme persistence rather than extending the cookie timeout. [Revisit if WebKit fails again](docs/development-log.md#121-structure-and-hierarchy); local timing does not establish the CI cause.
+
 **In one sentence:** Keep market tasks first and diagnostics one link away, without restarting the feed.
 
 **11.4 - Price age and history requests.** [Local measurements](docs/development-log.md#114-freshness-and-traffic) found two history requests on direct live detail entry and another request on focus after a rate limit. Reuse the initial snapshot rather than blocking HTML on extra requests. Stagger card reads by up to one second; [revisit the six-card budget](docs/decisions.md#114-price-age-and-history) before adding more.

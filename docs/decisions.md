@@ -10,6 +10,8 @@ Integration points for milestone 13: keep `Market overview` and `Watchlist` toge
 
 Reviewed the Next [component composition](https://nextjs.org/docs/app/getting-started/server-and-client-components) and [fragment navigation](https://nextjs.org/docs/app/api-reference/components/link) guides (16.5.3 displayed; project 16.5.2), Tailwind [theme namespaces](https://tailwindcss.com/docs/theme) (4.3; project 4.3.5) and Playwright [touch actions](https://playwright.dev/docs/api/class-locator#locator-tap) (project 1.66.0). Validate the pinned build rather than relying on guide versions alone.
 
+**Correction (CI #22):** A visible overview alone did not establish that the brand link had changed the fragment. Use Playwright 1.66.0 [URL assertions](https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-url) alongside visibility, then check the pressed state, document theme, [browser cookie](https://playwright.dev/docs/api/class-browsercontext#browser-context-cookies) and server response on reload. This ties the test to the public fragment, but distinguishes navigation from selection and persistence failures. Review these signals if WebKit fails again rather than increasing timeouts or changing cookie handling without a reproduction.
+
 **In one sentence:** Prioritize prices and search without creating another session or hiding the controls needed to recover from a failure.
 
 ## 11.4 Price age and history

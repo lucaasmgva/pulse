@@ -251,9 +251,14 @@ test.describe("Market shortcuts", () => {
     await page.goForward();
     await expect(page).toHaveURL(/q=demo14#screener$/);
     await jump("Pulse markets").tap();
+    // Scrolling the brand into view can expose the heading before navigation.
+    await expect(page).toHaveURL(/#overview$/);
     await expect(page.locator("#overview")).toBeInViewport();
     await expect(text(page, "Seed 43")).toBeVisible();
-    await button(page, "Dark").tap();
+    const dark = button(page, "Dark");
+    await dark.tap();
+    await expect(dark).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect
       .poll(
         async () =>
@@ -263,7 +268,7 @@ test.describe("Market shortcuts", () => {
       .toBe("dark");
     const response = await page.reload();
     expect(await response?.text()).toContain('data-theme="dark"');
-    await expect(button(page, "Dark")).toHaveAttribute("aria-pressed", "true");
+    await expect(dark).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("link", { name: "Details DEMO14 / USDT" }).tap();
     await expect(page.getByTestId("summary")).toBeVisible();
     await expect(jump("Screener")).toHaveCount(0);
