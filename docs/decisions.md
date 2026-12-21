@@ -1,0 +1,359 @@
+# Decisions
+
+## 11.4 Price age and history
+
+Show the validated dashboard snapshot on direct detail entry when present. Keep the same reserved section height across hydration and the chart's 18rem slot. Do not fetch candle histories or render the screener on the server: neither is needed to show that price. This adds a local decode, not another request. A missing pair stays unavailable. Review if [first-paint measurements](development-log.md#114-freshness-and-traffic) show that decoding or layout shifts become material.
+
+The live SSR snapshot has unknown age. The uncached snapshot route reports zero cache residence, not zero event age. Reconciliation adds request duration through body parsing and rejects invalid ages, stale responses and revised pairs. It cannot supply a tick timestamp. Use the last eligible miniTicker's receipt and calibrated event bound for aggregate freshness, rather than receipt alone. Per-pair stamps can be older. Label seconds as time since receipt; lost continuity can invalidate a price immediately. Keep the existing live 3 s freshness and 5 s silence bounds, independent candle subscription and alert rules. Revisit only with authorized representative data.
+
+TanStack Query 5.90.21: retain the board-local cache by source, symbol, interval and limit. Allow six mounted cards per tab for 13.1, at most six initial reads and one periodic read per successful visible key per minute (up to 60 contiguous candles each). Offset enablement by 200 ms per slot on mount and return, not a catch-up loop. This can delay the sixth chart by one second; timers are not a hard network rate limiter. No automatic focus retry after error, even on 429. Keep the previous graph with a warning or fall back to observed samples. Failed keys require eviction (two minutes inactive) or a new board to try again. No cross-tab pooling. Revisit before raising the budget or introducing explicit recovery. Detail has a separate window and cache, 30 s staleness and immediate inactive eviction. Treat the initial pending dial as generation one for history only, without collapsing subsequent reconnects.
+
+**In one sentence:** Use the snapshot for first paint, accepted ticks for freshness and a bounded visible window for history.
+
+## 11.3 document policy
+
+The previous matcher missed generic HTML errors. Apply the nonce policy to unknown paths, including unknown API paths, rather than maintaining a page allowlist. Exclude framework static assets, the image optimizer, the app icon and the two known data handlers. This costs additional proxy work on unmatched paths and OG requests. Keep the request and response policies aligned; do not weaken scripts. In production allow same-origin stylesheets and deny inline style attributes. Replace the framework's inline-styled 404 with utility classes rather than making a global exception. Development keeps its existing tooling exceptions.
+
+Only the explicit intercepted demo request on the local test host can add the loopback socket. Hosted and live requests cannot opt in. The [local measurements](development-log.md#113-policy-checks) cover Next 16.5.2, not provider-generated error documents. Recheck after framework, route, theme or chart changes. References: [Next CSP](https://nextjs.org/docs/app/guides/content-security-policy), [Proxy](https://nextjs.org/docs/app/api-reference/file-conventions/proxy) and [not-found](https://nextjs.org/docs/app/api-reference/file-conventions/not-found).
+
+**In one sentence:** Prefer a compatible error page to a site-wide style exception.
+
+## 11.2b demo isolation
+
+Browser interception misses server rendering, and a caught request failure can leave a working page. Use a fresh local Next process for each simulated production case. Only the Playwright child environment loads the [guard](../e2e/network-guard.cjs) via Node `--import`. Each preloaded process or thread writes synchronous, separately tagged control and attempt records. Playwright installs fetch and WebSocket checks before page scripts, with context routing as a second barrier. A separate live snapshot control must record one denied request despite the route returning 503.
+
+The extra starts and two worker ports buy independent counters without application instrumentation. This covers the current dynamic Node routes and browser transports, not arbitrary network libraries, uninstrumented builds or remote infrastructure. Revisit if market hosts, runtimes, static generation or workers change. See [local results](development-log.md#112b-isolation-checks). The [live decision](live-data.md) is unchanged.
+
+**In one sentence:** A zero count means something only after a known attempt is detected and blocked.
+
+## 11.2a live data and release authority
+
+Earlier notes mixed network reachability, owner approval and production state. Retain the December 19 owner decision for the existing dashboard and keep [source, evidence and contingency](live-data.md) together. Inferring clearance from a public endpoint or a deployment flag would miss regional and usage limits. The cost is a separate release check; demo also suspends live alert coverage when required. Current runtime region and aliases remain unverified. Revisit on changes to terms, audience, data flow or region.
+
+**In one sentence:** A working feed proves connectivity, not the scope of a release.
+
+## 11.1 documentation split
+
+The README mixed current setup with old failures, later corrections and experiment tables. Keep setup and a short decision summary in the [README](../README.md), rationale here and reproducible runs in the [development log](development-log.md#111-baseline). A single chronological README avoids cross-file navigation but makes superseded claims look current. The split costs an extra link to maintain; revisit if readers cannot trace a decision to its run. Historical records are not fresh checks of production.
+
+**In one sentence:** Keep the reason for a choice close to the evidence without treating a past result as today's state.
+
+## Decisions: milestone 10 - Final evidence and live selector
+
+**Correction (2026-12-19):** The owner subsequently confirmed redistribution requirements were met. Production at `d08ff6b` served Binance snapshots and live prices. Earlier notes about pending activation describe previous checks. The following card change is local only.
+
+**Correction (2026-12-21):** The local-only description above predates publication in `45492ee`. See the [baseline](development-log.md#111-baseline) for the later production observation and CI result.
+
+**Quiet pairs.** In one roughly 17-second production session BTC had 14 observations, NEO zero and QTUM one. A session-only line needs two. Live cards now request up to 60 contiguous one-minute Binance closes through the validated Details loader. The last close is provisional. TanStack Query caches by pair and window for the board, with one minute of freshness and two minutes of inactive retention. Up to six displayed cards refresh once per minute in the foreground, not on each tick. An initial failure or gap falls back to labeled session samples. A failed refresh retains the chart with a warning and stops periodic requests until recovery, e.g. refocus after staleness. Revisit if request cost or chart lag becomes significant. No additional streams, invented points or changes to alert inputs. Demo stays session-only.
+
+**In one sentence:** A quiet pair can show real minute history without claiming a fresh price update.
+
+**Correction - automatic detail chart and hosted source selection (2026-12-19).** Opening Details now requests the asynchronous chart module without a second click. The home page still does not request it. The text summary, source caption, keyboard toggle and retry remain available. This trades a larger detail load for immediate chart discovery; revisit if measured detail responsiveness regresses. The historical E4 comparison retains click-to-open in its disposable copy only; the normal chart probe now measures reopening, not a cold click. Neither full benchmark was rerun. Production requires both PULSE_MODE=live and documented redistribution clearance (PULSE_REDISTRIBUTION_APPROVED=true); the latter is not configured. The protected preview stays separate. Revisit public activation only after rights and regional access are verified.
+
+**Correction (2026-12-21):** See the owner confirmation above for the subsequent production decision.
+
+**In one sentence:** Load the chart on entry to Details, not on the dashboard or after an extra click.
+
+**Mode selector - correction after 82c84d2.** The earlier live selector used an incompatible demo resnapshot and the full exchangeInfo response exceeded the 4,000,000-character guard before local filtering (18,259,016 characters in one probe). Instead of relaxing the guard, use symbolStatus=TRADING with showPermissionSets=false for the catalog (2,638,654 characters) and type=MINI for tickers (389,426). The server validates active USDT markets, seeds display-only prices and bounds startup to five seconds. A failed bootstrap shows retry and demo controls, not a simulated live session. The browser checks Binance time to bound event age and shares a combined socket across views. Only accepted miniTickers feed alerts. Klines use a separate direct REST history request and the same socket. The 3 s freshness and 5 s silence thresholds remain provisional, not a field calibration. Public live remains blocked pending permission and deployment-region validation. No new dependencies.
+
+**Correction (2026-12-21):** The pending permission statement describes that earlier revision. See the [subsequent approval and deployment evidence](development-log.md#111-baseline).
+
+**In one sentence:** The server decides the data source; the client renders the same components regardless.
+
+**E1 final review.** The three-policy equivalence replay (`item`, `message`, `frame`) passes on `calm`, `proxy` and `burst` profiles after all milestones. The decision to keep `message` publication remains: no reproducible processing advantage from `frame` on the priority synthetic proxy, delayed p95 latency and insufficient evidence to justify the scheduling complexity. The previous card-level E1 measurements from milestone 4 and engine-only measurements from checkpoint 2.6 are unchanged and documented above. No new E1 card measurements were taken because the card rendering path and selector strategy are identical to milestone 4; repeating would not produce independent evidence.
+
+**In one sentence:** Message publication still wins on balance; frame deferred complexity without reliable savings.
+
+## Decisions: milestone 9 - Production readiness and observability
+
+**Correction (2026-12-21):** The browser probe below only established access from that machine at that time, not regional eligibility or server access. The [owner decision](live-data.md#decision-and-scope) supersedes the earlier pending status.
+
+**Binance probe.** From `about:blank` in Chrome on the development machine, `fetch('https://data-api.binance.vision/api/v3/ping')` returned HTTP 200 and `new WebSocket('wss://data-stream.binance.vision/stream?streams=!miniTicker@arr')` fired `onopen`. The region does not block Binance public market endpoints. Live mode is technically reachable but **not activated**: an independent LLM-assisted review of the Binance Terms of Use, Vision data terms and API documentation found no explicit authorization or prohibition for displaying public market data on a free non-commercial dashboard. The US appears on the prohibited countries list for Binance services, though the `.vision` endpoints respond from US IPs. The scope of the CC BY-NC-SA 4.0 Vision dataset license over the API endpoints is unresolved (GitHub issue #502 unanswered). Without a clear affirmative, the project rules require demo-only delivery. The live adapter, CSP and flag are ready; activation requires confirmed terms or an official response.
+
+**In one sentence:** The network path works; the legal path is unverified.
+
+**CSP hardened.** The proxy now reads `PULSE_MODE` (default `demo`). Demo `connect-src` allows only `'self'`. Live mode would add `wss://data-stream.binance.vision` and `https://data-api.binance.vision`. Test mode adds the loopback WebSocket. Development adds `ws://localhost:*` and `'unsafe-eval'`. All other directives unchanged: no `unsafe-eval` in production, per-request nonce, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`. Verified on the deployed demo with Playwright: CSP present, no Binance endpoints, nonce rotated.
+
+**In one sentence:** The browser cannot reach Binance unless the server operator explicitly opts in.
+
+**Deploy.** Vercel project linked to `lucaasmgva/pulse`, auto-deploy on push to `main`. Node engine relaxed to `>=26.14.0` for hosted runtimes (local `.node-version` stays at 26.14.0). `PULSE_ORIGIN` set to `https://pulse-lyart-ten.vercel.app` for absolute OG image links. No `PULSE_E2E`, no `PULSE_MODE` override (defaults to demo), no API keys or secrets. Storybook, benchmarks and test fixtures are excluded from the production bundle by Next.js. The deployed CSP was confirmed by automated Playwright checks against the public URL.
+
+**In one sentence:** The demo deploys from the same branch without secrets or live data.
+
+**Sentry and telemetry.** Not activated. Sentry requires a production authorization, DSN and ingest endpoint in the CSP. To enable in the future: install `@sentry/nextjs`, configure with `SENTRY_DSN` environment variable, add the ingest origin to `connect-src` in the CSP proxy. Next.js telemetry is disabled via `NEXT_TELEMETRY_DISABLED=1` in CI and local scripts. No analytics, tracking or external monitoring is configured. Feed Health provides local diagnostics independent of any external service. Activation requires: (1) your authorization, (2) a Sentry account and project, (3) the DSN set in Vercel environment variables.
+
+**In one sentence:** Observability is local-only until an external service is authorized.
+
+**Pending items.** Binance terms and redistribution rights ambiguous (documented above). Live mode not activated in the public demo. Field performance metrics (INP, real-user CLS) require traffic and consent. No Sentry, no analytics, no background monitoring. Correction: WebKit theme persistence now works via `document.cookie` fallback when Cookie Store API is unavailable.
+
+**Correction (2026-12-21):** The milestone 10 owner confirmation supersedes the pending status for live redistribution. See the [baseline](development-log.md#111-baseline).
+
+## Decisions: milestone 8 - Quality consolidation
+
+**Coverage review.** Mapped 85 Vitest tests (15 suites) and 45 Playwright/axe tests (2 E2E files × 3 browsers) against the milestone checklist: nominal, invalid, reconnect, delayed REST (429/retry), silent pair, source/generation, filters, alerts independent of route, keyboard/focus and axe scans. The new axe-all-routes test scans `/`, `/coin/DEMO14USDT` without chart, with chart and `/coin/INVALID` in one pass across all three browsers. No test gap justified adding RTL or MSW: all HTTP frontiers (`/api/klines` with 429, timeout, delayed responses) are already covered by Playwright with `page.route` interception; domain contracts by Vitest. Adding RTL would duplicate browser tests without testing real browser behavior.
+
+**In one sentence:** Broad axe scans and existing E2E coverage satisfy the checklist without a third testing layer.
+
+**Lighthouse CI.** `node bench/lighthouse.mjs` runs `pnpm dlx lighthouse@12.6.0` against the production build on loopback, using Playwright's Chromium. Not added to the lockfile: lighthouse 12.6.0 pulls 137 transitive packages including Puppeteer with 6 known vulnerabilities (extract-zip path traversal, basic-ftp DoS). Keeping the audit clean is more important than a CI Lighthouse gate. Run locally after builds; document results, do not enforce in CI.
+
+| Route              | Performance | Accessibility | Best practices | LCP (ms) |   CLS | TTI (ms) |
+| ------------------ | ----------: | ------------: | -------------: | -------: | ----: | -------: |
+| `/` (home)         |         100 |           100 |            100 |      567 | 0.001 |      567 |
+| `/coin/DEMO14USDT` |         100 |           100 |            100 |      567 | 0.000 |      567 |
+
+Correction: the detail route originally scored Performance 78 with CLS 0.571 from client hydration inserting all dynamic content after the server rendered only the page header. Fixed by adding server-rendered skeleton placeholders in `/coin/[symbol]/page.tsx` that reserve space for the market detail, feed health, alert panel and demo controls using `animate-pulse` and `aria-hidden`. Both routes now meet all pre-declared hypotheses: Performance ≥ 90, Accessibility ≥ 95, LCP ≤ 2500 ms, CLS ≤ 0.1. These are simulated throttling results on loopback, not field measurements.
+
+**In one sentence:** Server-side skeletons eliminated the layout shift; both routes score 100 on all Lighthouse categories.
+
+**Storybook in CI.** Added `pnpm storybook:build` to GitHub Actions. The 11 PriceCard stories cover all visual states and already build without errors. Keep the step as long as the build passes without additional maintenance.
+
+**RTL/MSW decision.** Not introduced. The 45 E2E tests already cover HTTP interception (delayed klines, 429 recovery), WebSocket simulation, alert creation/editing/removal, keyboard navigation and axe scans across all routes. RTL would test jsdom behavior rather than real browser rendering; MSW would duplicate the existing `page.route` and `page.routeWebSocket` interceptions. Reconsider if a client-side boundary needs isolated unit testing that E2E cannot reach efficiently.
+
+**In one sentence:** Prefer real browser tests over simulated DOM unless a specific integration boundary requires isolation.
+
+## Decisions: milestone 7 - Alerts and preferences
+
+```text
+Native form -> validated rule -> shared market evaluator <- accepted miniTicker c
+                                   | before message publication
+                                   +-> versioned preferences and trigger record
+                                   +-> panel / polite announcement / live-only delivery
+```
+
+**Try threshold-cross-and-return.** Start with no DEMO1 alerts, Calm seed 42. In Price alerts choose **Prepare 99**, then **Create alert** (DEMO1USDT, at or above 100 USDT). Optionally open DEMO14 and select 5m. Choose **Run crossing**. One synthetic message delivers 99 → 101 → 99. The first 99 arms a pending rule. Expect 3/3 accepted, one trigger at 101 and a final market price of 99. The scenario affects all DEMO1 rules and holds its simulated price at 99 until a seed/profile restart or reload. Rearm explicitly to repeat. The UTC timestamp is simulated event time, not the wall clock.
+
+**One evaluator across routes.** Evaluate unrounded positive decimals in native units (above includes equality, below includes equality). Pending needs a fresh baseline; beyond must return outside before arming. Editing or rearming starts a new cycle with the latest trustworthy logical price, not a rendered quote. A gap resets untriggered references. A silent market, candle, REST correction or route change never supplies a crossing. Keep the 50-rule cap including triggered records, one trigger per rule, and a single announcement for each batch of new hits. No continuous tick announcements. Reconsider indexing only if measured evaluation cost warrants it.
+
+**In one sentence:** The screen can finish at 99 without missing an observed crossing at 101.
+
+**Storage and delivery.** Zustand persist v1 separates demo and live keys from watchlist and market state. Restore after mount, validate the catalog, mode, IDs, quote, decimals and recorded trigger with Zod; discard invalid sets with a warning. Storage failures fall back to memory. Save configuration and terminal records rather than prices or transient sides. Restore triggered records silently and all other rules as pending. Burst-only pairs retain configuration without coverage in Calm. No cross-tab coordination or guaranteed background monitoring; missed crossings cannot be reconstructed.
+
+The demo never requests permission or sends OS notifications. Only the intercepted adapter exercises the live delivery path: explicit button, secure visible page, supported API and current grant. Browser tests substitute the API and loopback socket. Real delivery and live access are not verified. Use native controls and existing Zod 4.6.7 / Zustand 5.1.0; no new dependencies. USD/BRL deferred until a current verified conversion source exists. Never convert alert thresholds for evaluation.
+
+**In one sentence:** Remember the user's configuration and observed triggers, not a stale market reference or a permission grant.
+
+## Decisions: milestone 6 - Pair detail and local demo
+
+```text
+Root layout -> server snapshot -> shared demo session -> canonical miniTicker prices
+                                     |                    -> alert evaluator (tests)
+                                     +-> seed, elapsed time, continuity and controls
+Pair URL -> catalog check -> server heading, metadata and OG image
+         -> Query /api/klines (closed) + normalized simulated klines (active)
+         -> bounded merge -> text summary and optional Recharts line
+```
+
+**Ownership.** A page-owned session would restart the evaluator on navigation. Keep one session in the shared layout, with the same message publication and symbol selectors across client transitions. Reload, profile and seed changes start a new simulation. `/coin/DEMO14USDT` works directly. For DEMO31 through DEMO300 choose Burst for market-price coverage; a chart alone never proves price freshness. Demo candles are a separate deterministic synthetic series, not an aggregation of the miniTicker replay. Both start from the same base and may diverge. Only observed eligible miniTickers can cross thresholds. The test interleaves 1m and 5m chart traffic and history at 101 with 99, 99, 101 and compares trigger identity with a no-chart replay. No notification UI.
+
+**In one sentence:** Changing charts must not change the price reference or restart the market session.
+
+**History.** `GET /api/klines?symbol=DEMO14USDT&interval=1m&seed=42&cursor=0&limit=120` accepts exactly those keys once. Demo symbols only, interval 1m or 5m, unsigned 32-bit seed, cursor 0–1000000 in intervals since 2026-01-01 UTC, limit 1–120. The local server fixture returns only finalized rows before the cursor, no upstream URL or public API. Responses use no-store. Query owns active history by source, symbol, interval, seed, generation and cursor; 30 s stale time, discard inactive queries, consume cancellation signals, 2.5 s timeout, explicit retry. No second history cache or duplicate SSR history fetch. The client validates identity, size, OHLC ranges and time bounds. Simulated observations every two seconds update a two-slot transition buffer. Merge by market, interval and UTC opening, retain at most 120 rows, never reopen a finalized bar or bridge a detected gap. The demo clock orders revisions, not unrelated exchange clocks. Four seconds without an observation is a demo warning, not live calibration. The chart shows closes, not an OHLC candlestick plot; the text includes trend, time window, native quote and latest OHLC.
+
+**In one sentence:** Late history can supply missing closed bars without replacing the current candle.
+
+**Dependencies and security.** Pinned `@tanstack/react-query` 5.90.21, `recharts` 3.8.0 and peer `react-is` 19.3.1. Reviewed lock changes including Query Core, D3, Redux internals of Recharts and React peers. Zustand remains the application store. Reviewed [Query cancellation](https://tanstack.com/query/v5/docs/framework/react/guides/query-cancellation), [Recharts Line](https://github.com/recharts/recharts/blob/v3.8.0/src/cartesian/Line.tsx) and [Next CSP](https://nextjs.org/docs/app/guides/content-security-policy). Dynamic HTML uses a per-request script nonce; production demo connections are same-origin. Inline styles remain allowed for dynamic geometry. Test socket access is restricted to the loopback test configuration. Correction: Firefox exposed a blocked Zod dynamic-code probe. Use jitless validation rather than enabling script eval. WebKit required explicit zero tab indices for links. Vitest uses relative handler imports; browser tests cover the real client, deferred HTTP and 429 recovery, so no extra RTL/MSW suite.
+
+**In one sentence:** Keep the demo local and the script policy strict, testing real browser behavior instead of filtering errors.
+
+**Keep on demand.** It defers 344946 bytes (24.6%) without reducing the eventual total. Window changes met 200 ms and lazy frame p95 stayed under 25 ms at 60 Hz. First open missed 200 ms in all Burst runs, including immediate loading. One immediate run missed the frame target. Separate module evaluation, first layout and rendering before attributing cost. Do not infer that preloading or a different chart library solves it.
+
+**Correction (2026-12-21):** This was the original click-to-open choice. See the [E4 record](development-log.md#e1-review-and-e4---when-to-load-the-chart) and the milestone 10 change to automatic loading on detail entry.
+
+**In one sentence:** Defer chart code for readers who only need the summary, but report first-open cost separately from interaction after warmup.
+
+## Decisions: milestone 5 - Market screener
+
+```text
+Active demo catalog + explicit ranking snapshot -> deferred search -> Table -> Virtual
+Shared message store + sampled arrival age ------------------------> mounted rows
+Native history <-> q, move, sort, dir (not prices, seed or demo profile)
+```
+
+**Stable rankings.** After hydration use the active session catalog, not just the six watchlist keys or the changing ticker subset. Retain one arrival stamp per pair, not a chart per row. The 200 ms health sampler supplies local ages; snapshot freshness is uncertain, gaps mark old values stale and an isolated quiet pair is not a socket failure. Prices and signed 24h changes update independently of ranking. No volume comparison or cross-currency conversion; the demo is USDT only. Revisit price sorting before adding heterogeneous quotes.
+
+Use `/?q=demo2&sort=price&dir=desc` or `?move=up` (also `down`). The first search edit pushes history; subsequent edits replace it until blur. Invalid or duplicate settings revert to defaults. Reload and history navigation restore criteria against current data, not past prices. Movement membership and order are captured on activation, history restoration, sort, movement selection or **Refresh rankings**, not every tick. Search only narrows this set. A gainer may now show a loss. On a column button press Enter to sort or use arrows up/down, Page Up/Down and Home/End to scroll. Stable symbol keys, sticky controls and logical row indices avoid focusing recycled cells. Horizontal scrolling exposes all columns on narrow screens.
+
+**In one sentence:** The catalog determines which pairs exist; the feed changes their values, not their position under the reader.
+
+**Rendering.** Pinned `@tanstack/react-table` 8.21.3 and `@tanstack/react-virtual` 3.13.12. Lockfile adds only these and their matching core packages. Reviewed the [Table v8 guide](https://tanstack.com/table/v8/docs/guide/virtualization), [Virtual v3 API](https://tanstack.com/virtual/v3/docs/api/virtualizer), [deferred rendering](https://react.dev/reference/react/useDeferredValue) and [Next history integration](https://nextjs.org/docs/app/getting-started/linking-and-navigating). Keep compiler memoization off locally for the two mutable table/virtualizer consumers. Row height is estimated at 48 px with four overscan rows; revisit for wrapping content. No Worker or alternative scheduler: filtering, ranking capture and sorting still depend on catalog size.
+
+See the [E3 measurements](development-log.md#e3---conventional-vs-virtual-table).
+
+**Keep virtualization.** Burst reduced median table descendants by 95% (target at least 70%). Virtual trials stayed within the predeclared 200 ms interaction and 25 ms frame p95 hypotheses. Full Burst missed the latter once. Calm interaction worsened, including a 134.4 ms outlier; no cause established. Recheck small catalogs if this recurs. Retain those budgets for visible chart testing at 60 Hz, recalibrate for display variation and check sustained heap growth after warmup separately. These short runs do not measure heap, chart cost or field responsiveness.
+
+**In one sentence:** Virtualization reduced mounted work under bursts but did not make sorting constant-time or every interaction faster.
+
+## Decisions: milestone 4 - Hybrid dashboard
+
+```text
+Server REST fixtures -> validated catalog + serializable snapshot -> initial HTML
+Activation -> bounded aggregate read -> per-key revision guard -> market store
+Shared feed -> accepted miniTickers -> alerts + session observations -> cards
+Browser storage -> validated preferences after hydration -> watchlist filter
+```
+
+**Snapshot ownership.** The server renders the initial quotes and the first client render uses the same data, not a loading shell. One per-session market store owns subsequent display prices. The default REST reader uses local responses shaped like exchangeInfo and ticker/24hr. The fixed-host HTTP path was exercised with injected responses only. No live request or live cache/clock guarantee. The local no-store snapshot endpoint accepts only a single calm or burst profile. No client historical cache: six series of up to 60 observations, starting a new window after a gap. Reconsider history caching when fetching real history becomes necessary.
+
+After activation the feed runs without waiting for the aggregate. One in-flight read, 2.5 s timeout, one 300 ms delayed retry for transient errors, no automatic retry on timeout or HTTP 418/429. Reject old requests, generations, incompatible sources, cached or unproven ages and duplicate keys. Without comparable clocks, an observed tick takes precedence, including ticks preceding a request. This can keep old quotes uncertain until a new valid tick. Snapshot corrections never evaluate alerts. The five transition cases use controlled fixtures; in the browser a delayed response corrected DEMO26 from 120 to 125 USDT while DEMO14 stayed at 114. This is synthetic, not exchange evidence.
+
+**In one sentence:** Correct a silent pair without rolling back another pair or inventing a crossing.
+
+**Watchlist.** Hydrate the separate versioned demo preferences store after mount. Persist only unique featured IDs, not market snapshots. Denied storage falls back to memory. Removing a filtered pair returns focus to the filter. Correction: axe caught a visible-label mismatch; the toggle now exposes its visible Watchlist text plus the pair. Revisit the six-key limit when the catalog UI expands.
+
+**In one sentence:** A stored preference may change the view but cannot change the initial server quote or alert stream.
+
+See the [E1 and E2 measurements](development-log.md#e1-and-e2---protocol-and-recovery).
+
+**Keep message.** The priority proxy required at least 20% reproducible processing savings, no more than 20 ms extra p95 and no relevant regression. Frame saved 8.7% by median cost, cleared 20% in only one paired round and added 15.2 ms to median p95. Burst saved 39.6% by median cost but results varied widely, with higher median frame interval p95. Review at milestones 6 and 10.
+
+**In one sentence:** Waiting for a frame did not reliably improve the priority workload and delayed published prices.
+
+**Keep granular selectors.** They reduced median render calls without changing copied slots. They did not improve every metric: burst median interaction p95 was 37.7 vs 29.6 ms broad, processing 188.9 vs 175.5 ms and one frame p95 reached 29.4 ms. Recheck under full dashboard load before claiming responsiveness gains.
+
+**In one sentence:** Selecting the pair reduces unrelated work, but fewer renders alone do not prove a faster interface.
+
+## Decisions: milestone 3 - PriceCard
+
+```text
+Accepted demo miniTicker -> bounded session samples -> SVG and text summary
+                         -> message snapshot -> open/close selectors -> native quote and 24h change
+```
+
+**Window and freshness.** Follow the first accepted pair in the session. Keep up to 60 immutable observations, including repeat prices, rather than fetching histories or filling gaps. Horizontal spacing is by observation, not elapsed time. Fewer than two samples show an explicit empty chart. After interruption the old value remains identified; only a new observation of that pair starts the next window. The demo quiet threshold of 10 seconds is a display heuristic, independent of transport and global silence, not live calibration. A profile or seed change starts a new session.
+
+The signed rolling change compares miniTicker close with open before display rounding. The simulator supplies a synthetic opening reference, not a measured day of trading. The session trend can differ from the 24h direction. Native units and en-US formatting are for display only; alert decimals are unchanged. Container queries adapt the card without viewport assumptions. The 420 ms glow is limited to once per second per card and disabled with reduced motion. Ticks are not live announcements. Keep `message`; measure render and subscription costs in milestone 4 rather than inferring them here.
+
+**In one sentence:** A connected feed does not make a silent pair current, and a session sparkline is not a 24-hour history.
+
+**Component review.** Run `pnpm storybook` and open localhost:6006, Market / PriceCard. Switch the toolbar theme and resize the preview. The 11 stories isolate rising, falling, flat, first observation, loading, empty, error, quiet, reconnecting, unavailable live and unknown freshness. Only demo fixtures supply chart values. The live preview is offline and empty. Use `pnpm storybook:build` locally; reconsider a dedicated CI build at milestone 8 if maintained. No page replicas or additional add-ons.
+
+Storybook and its Next.js Vite integration are pinned at 11.0.6, Vite at 8.4.4 for tooling only. Next still builds with Turbopack. Telemetry is disabled. Reviewed the lockfile including platform binaries. The initial frozen install blocked esbuild 0.28.2 postinstall. Explicitly deny that script instead of allowing a fallback download; the platform package performed a local TS transform and the frozen install and builds passed. Recheck on other platforms. Storybook warns about automatic type extraction with TypeScript 7, chunk size and client directives in the preview bundle. Docgen is off; typed stories and the actual Next build are checked separately. No second compiler was installed.
+
+**In one sentence:** Isolate visual states without changing the application bundler or requiring live data.
+
+## Decisions: checkpoint 2.6 - E1 engine only
+
+**Keep `message` provisionally.** Before measuring, we required a reproducible 20% reduction in processing including selection on the priority synthetic proxy, at most 20 ms added p95 latency and no material regression. `frame` saved 8.7% comparing median costs (50.6 to 46.2 ms per 30 s); it met the cost threshold in only two of five paired rounds and cost more in three. Median p95 rose by 17.3 ms. Both published exactly 30 times. Under burst, `frame` cut median publications from 150 to 53 but saved only 4.6% of median processing time and added 11.9 ms to median p95. Fewer publications alone do not justify scheduling complexity. `item` is diagnostic only. Revisit with real cards at milestone 4, holding selector scope fixed.
+
+**In one sentence:** A frame can merge repeated keys across packets, but waiting for it did not reliably pay for itself on the expected synthetic workload.
+
+## Decisions: checkpoint 2.5
+
+```text
+Local simulator -> market ingestion -> session counters + arrival age -> Feed health
+Playwright only -> intercepted native socket -> live controller health -> same view
+```
+
+**Demo controls.** Calm and Burst replay 60-second sequences, starting with seed 42. Selecting another profile or the next seed restarts the session. Disconnect interrupts coverage; reconnect waits for a valid price. Simulate silence withholds messages without disconnecting. Send invalid data feeds malformed JSON through the normal parser. Accepted items and invalid messages are cumulative session counts, not rates, renders or publications. The last valid arrival is shown in UTC; age uses the local monotonic clock. The demo samples feed-wide health every 200 ms, using synthetic silence thresholds of 300 ms and 3,000 ms respectively. A busy tab can delay sampling. Revisit cadence with measured workloads rather than adding a separate monitoring stack.
+
+**In one sentence:** The controls change the input to the market pipeline rather than setting a status label.
+
+**Test isolation.** Rather than rely on public endpoints, the server requires both `PULSE_E2E=1` and a test header to select the WebSocket scenario. Do not set this flag on deployed servers. Playwright installs `routeWebSocket` before navigation, answers the subscription check, sends synthetic data and closes the socket. The real adapter uses a loopback dial target in this scenario; the mock responses live in the test, not the app. The default demo opens no socket. No REST fixture is needed yet. Revisit server fixtures when adding server-side market reads.
+
+**In one sentence:** Separate tests demonstrate simulator recovery and socket reconnection without depending on exchange access.
+
+## Decisions: checkpoint 2.4
+
+```text
+Client effect -> one controller -> combined WebSocket per generation
+  price subscription confirmation -> activation signal (no REST yet)
+  price messages -> common market pipeline -> alerts before publication
+  selected 1m candle -> validated candle callback, independent clock
+```
+
+**Ownership and activation.** Keep one stable controller per browser app, not per chart. `useLiveFeed` starts it after mount and stops it during cleanup. Deferred startup cancels the first Strict Mode setup. Dispose the old controller before replacing a source. The combined market-only URL requests `!miniTicker@arr` once. Opening the socket does not prove coverage: a matching `LIST_SUBSCRIPTIONS` response confirms prices for the generation. Valid prices can be processed before that signal. Chart changes serialize unsubscribe/subscribe acknowledgments, keeping only the latest desired pair. One command at a time, at least 400 ms apart. No protocol ping in JS. Review against the official Binance Spot WebSocket Streams contract when probing. REST reconciliation belongs to milestone 4.
+
+**In one sentence:** Changing the chart must not change the price stream used by alerts.
+
+**Recovery.** Rather than retry immediately, use equal jitter over the upper half of an exponential window starting at 2 s and capped at 30 s. Reset after 30 s of confirmed subscription. Connection and command timeouts are 10 s and 5 s. Rotate at 23 h 55 min; handle combined serverShutdown and close/error. Detach callbacks and clear timers before retrying. Reject late socket events. Freeze stops transport; resume opens a new generation. A gap preserves displayed prices as stale and resets untriggered alert references. The first trustworthy price restores the side without firing.
+
+**In one sentence:** A new connection cannot prove what happened during a gap.
+
+**Freshness.** Separate transport, last message, channel traffic, accepted price time and per-key freshness. Origin age requires a caller-supplied estimate including clock uncertainty. Without it, valid traffic may be observed but values stay unknown and are not eligible for alerts. Candle traffic cannot restore price coverage. Only the current candle is tracked for ordering; historical reconciliation is deferred. Revisit after authorized probes, not from socket-open time.
+
+**In one sentence:** A working connection and a current price are different claims.
+
+## Decisions: checkpoint 2.3
+
+```text
+Message -> normalize -> eligibility -> ordered price observations -> alert records
+                                           | latest logical quote per active pair
+                                           v
+                              private pending values per selected pair
+                                           | visible + net change
+                                           v
+                              Zustand snapshot -> symbol / field selectors
+```
+
+**Publication.** A market instance owns one source and generation. Only accepted fresh miniTickers enter this price projection. Evaluate every eligible item before replacing pending values. Compare the final prices and volumes with the previous snapshot, not with intermediate quotes. Publish at most once per changed message. Alert edits use logical prices even when publication is suspended. Active alerts keep their pairs covered outside the visual selection. Per-item and frame policies are deferred until the controlled comparison in 2.6.
+
+**In one sentence:** A round trip can trigger an alert without changing a single displayed value.
+
+**Snapshots.** Zustand 5.1.0 vanilla `createStore` and `subscribeWithSelector` provide per-instance reads and subscriptions. Instead of copying a full catalog or mutating a public Map, freeze rows, pages of 64 slots and the root. A single changed row copies at most one page plus a root of at most 157 page references for the 10,000-entry catalog cap. This adds an index lookup; revisit page size with measured copy and selector costs. Only Zustand was added to the lockfile; its registry integrity matched and React peers were already present.
+
+**In one sentence:** A change to one pair leaves all other row references intact.
+
+**Visibility and retention.** Keep at most one logical reference per active key and one pending value per selected key. Hidden price messages still reach alerts; returning to visible flushes net changes once. A gap clears pending and logical values, not recorded triggers. Last published prices are not evidence of freshness. Dispose before replacing a session; consumers unsubscribe their selectors. The visibility listener is removed on disposal. The injected assessment supplies source freshness and acceptance. Test bounds (500 ms local age and 1,000 ms global silence) are synthetic, not live calibration. Transport and uncertain-resume signals remain external.
+
+**In one sentence:** Hiding the page pauses price publication, not the evaluation of observed prices.
+
+## Decisions: checkpoint 2.2
+
+```text
+Normalized item + acceptance, freshness and continuity supplied by fixtures
+  -> check source and generation -> handle gaps -> check eligibility
+  -> evaluate matching native prices in arrival order -> updated book + new triggers
+```
+
+**Crossing, not presence.** Only an accepted, fresh miniTicker price for the same pair, quote currency and mode establishes a side. The first such price moves `pending` to `armed` outside the condition or `beyond` inside it, without firing. Leaving `beyond` arms the rule. Entering from `armed` records the price, source, generation and event time once. The `triggered` record survives interruptions until confirmed editing or explicit rearming. Creation, editing and rearming use the caller's latest trusted logical price, not the screen; without it they start pending.
+
+For `above` use >= and for `below` use <=. Compare validated positive decimal strings in native units by aligning digits on both sides of the decimal point. This avoids binary rounding at equality without another library. Revisit if the feed starts using scientific notation. A bounded scan (default 50 total rules including triggered records) keeps updates simple; add an index only if the limit or measured cost justifies it.
+
+**In one sentence:** An alert records the first observed crossing in a cycle even if the displayed price never changes.
+
+**Continuity.** The caller supplies acceptance, freshness and gap decisions, not a timestamp heuristic. Reject abandoned sources and generations before handling gaps. Disconnect, uncertain resume, replacement without continuity, restore and global loss reset untriggered rules; confirmed pair loss resets only that pair. A fresh observation on the gap boundary can establish a new side but cannot fire. A continuous REST resnapshot keeps the reference. Silence on one pair is not global loss. Equal times do not imply duplicates. A repeated event rejected upstream cannot change the side. Crossings during gaps may be missed. Revisit signal production during transport integration; no live calibration, UI, persistence, system notification or visual scheduler is implemented here.
+
+**In one sentence:** Missing coverage invalidates the comparison, not a previously recorded trigger.
+
+## Decisions: checkpoint 2.1
+
+```text
+Demo (seed + clock) or fixtures -> message + source/generation/arrival
+                                    | JSON + envelope + per-item validation
+Validated catalog ----------------> ordered batch of indexed events or errors
+                                    | price / candle / snapshot
+```
+
+**Price identity.** Only miniTicker `c` produces `price`. Keep `k.c` and REST history in `candle` (pair, UTC interval, opening time); REST history alone cannot confirm finality. A rolling REST ticker produces `snapshot`. A shared last-value field would let chart traffic change alert inputs. The isolation fixture keeps 99, 99, 101 and the same event times with or without chart and snapshot traffic. This is classification, not alert evaluation.
+
+**In one sentence:** The origin of a number determines whether it belongs to the price series.
+
+**Validation.** Zod 4.6.7 checks the catalog, envelope and individual records instead of rejecting a whole batch on one bad item. Preserve native quote, base and quote volumes and original decimal strings (48 characters maximum). Only catalog pairs in TRADING status qualify. Ignore obsolete sources/generations. Keep indexed ties, repeats and delays: neither equal time nor equal content proves identity. No cross-source sorting, freshness inference or downstream acceptance yet. Revisit validation costs only with measurements.
+
+Local bounds: 10,000 catalog entries or batch items, 1,000 history rows, 4,000,000 UTF-16 code units per message before parsing. Reject oversized messages, never silently truncate; future transport must treat lost coverage as a gap. These are local guards, not exchange guarantees. Unknown symbols never grow the catalog.
+
+**In one sentence:** Preserve each valid observation and its original position without guessing the order of unrelated feeds.
+
+**Replay.** Use a seeded 32-bit generator and an injected monotonic clock instead of wall time or a WebSocket server. Synthetic event time starts at 2026-01-01 UTC; delayed delivery changes arrival time only. The clock must honor cancellation during waits. Duration is 1-60,000 ms, end exclusive. Each pair starts with one historical minute and a matching snapshot. No financial model or rolling-statistics equivalence is claimed. Revisit cadence after an authorized probe.
+
+**In one sentence:** A slower consumer should see the same logical input, not a different experiment.
+
+### Documented source assumptions, not live observations
+
+Spot market-only REST host `data-api.binance.vision`: exchangeInfo weight 20, ticker/24hr weight 2 for one or up to 20 symbols, 40 for 21-100, 80 for all; klines weight 2, default 500 and maximum 1,000. No cache or HTTP requests here. Verify caching, rolling windows, volumes and deployment access before relying on them.
+
+Combined streams on `stream.binance.com` or `data-stream.binance.vision` use `/stream?streams=...` and lowercase symbol names. `!miniTicker@arr` reports changes only at 1 s cadence; do not subscribe twice for individual tickers. UTC `kline_1m` updates every 2 s. Payload sizes remain unmeasured. Plan for 24 h rotation, serverShutdown, 1,024 streams, 300 connection attempts per IP per five minutes and five client-to-server messages per second including control frames. The browser handles protocol ping/pong (server ping every 20 s, pong deadline one minute); JS cannot inspect these frames. No live adapter or coverage guarantee in 2.1.
+
+## Decisions: milestone 1
+
+**First paint.** Render the validated cookie on the server and let CSS resolve System. Unlike a local-storage bootstrap this needs no inline theme script or hydration suppression. The route is dynamic; revisit if static caching becomes important. Cookie Store needs a compatible secure context (localhost works); on write failure the current view still changes and reports temporary use. This is not a complete CSP policy.
+
+**In one sentence:** The server and browser start from the same choice without waiting for hydration.
+
+**UI and compiler.** Next 16.5.2 App Router, React/DOM 19.3.1, TypeScript 7.0.2, official React Compiler plugin 1.0.0 and Tailwind 4.3.5. Use one CSS token registry rather than a parallel JS theme. Reviewed `pnpm dlx shadcn@4.24.1 add card button --view`; adapted only Card and Button. The dry run proposed an unexpected `cn` package; approved local `clsx` + `tailwind-merge` helper instead. Recheck generated imports on upgrades. No feed libraries before a feed exists; domain tests start at 2.1, browser automation with accessibility checks at 2.5.
+
+**In one sentence:** Ship only controls in use and verify compiler output rather than assuming a flag works.
+
+**Supply chain.** Exact versions and a two-document lockfile (17 toolchain and 225 project package entries, SHA-512 integrity). Reviewed platform binaries, Radix packages, both PostCSS versions and registry sources. Keep pnpm's 1,440-minute default explicit and strict for direct and transitive packages, reject missing timestamps and recheck frozen locks (`trustLockfile: false`). This can delay patches. For the approved security release only, exempted `next`, `@next/env` and the eight listed SWC binaries at exactly 16.5.2 rather than disabling checks or downgrading. An isolated frozen install without exceptions rejected the young entries (exit 1). Remove the list after 2026-12-16 18:55:02 UTC once all qualify and rerun frozen install. No automatic exception for future versions.
+
+**In one sentence:** Make the urgent security fix reproducible without relaxing the policy for unrelated packages.
