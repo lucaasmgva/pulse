@@ -6,18 +6,19 @@
 
 Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build, demo Calm seed 42 and intercepted live BTCUSDT. [Paint probe](../e2e/paint.e2e.ts): `pnpm exec playwright test --project=chromium --workers=1 --grep 'paint live'` (before: equivalent observer without the new assertions; final sample from `pnpm e2e --reporter=list`, two workers). One observation per cell at 1280 × 720. TTFB / LCP in ms, raw layout shift sum as a short-window CLS approximation, document plus resource timing entries excluding socket. No input. Hold external scripts until 350 ms after the HTML response, then sample two seconds after load. This separates visible server output from hydration, not the arrival time of each streamed chunk. No field metrics or speed claim: scheduling, warm-up and concurrent load vary.
 
-| Chromium | Before: TTFB / LCP / shift / requests | After: TTFB / LCP / shift / requests |
-| --- | --- | --- |
-| Demo home | 26.7 / 100 / 0.0014 / 11 | 10.8 / 92 / 0.0012 / 11 |
-| Demo detail | 23.3 / 108 / 0.0230 / 15 | 12.8 / 88 / 0.0221 / 15 |
-| Live fixture home | 13.7 / 108 / 0.0018 / 13 | 10.4 / 104 / 0.0018 / 13 |
-| Live fixture detail | 20.2 / 80 / 0.0375 / 17 | 10.8 / 84 / 0.0192 / 16 |
+| Chromium            | Before: TTFB / LCP / shift / requests | After: TTFB / LCP / shift / requests |
+| ------------------- | ------------------------------------- | ------------------------------------ |
+| Demo home           | 26.7 / 100 / 0.0014 / 11              | 10.8 / 92 / 0.0012 / 11              |
+| Demo detail         | 23.3 / 108 / 0.0230 / 15              | 12.8 / 88 / 0.0221 / 15              |
+| Live fixture home   | 13.7 / 108 / 0.0018 / 13              | 10.4 / 104 / 0.0018 / 13             |
+| Live fixture detail | 20.2 / 80 / 0.0375 / 17               | 10.8 / 84 / 0.0192 / 16              |
 
 Home already showed the snapshot. Direct detail previously showed a loading message; both modes now include the price heading before hydration. Live 99.00 persisted across hydration, one clock read, one snapshot refresh, one socket and one history read on each route. Detail previously fetched history twice as the initial generation changed. An intermediate demo home regression (shift 0.0435–0.0445 in three Chromium runs) led to stacking narrow card footers. Demo detail made two local history calls in one exploratory Chromium run and the final WebKit run, one in three isolated Chromium repeats and final Chromium/Firefox. Cause unverified; no Binance calls in demo. Do not infer a single demo read guarantee.
 
 - [Controlled clocks](../src/features/feed/transport.test.ts): open without ticks, quiet pair with active peer, unknown source clock, recent receipt invalidated on interruption, global silence, candles without prices, late arrivals, freeze/resume and reconnect. In the test's 800 ms window a tick already 700 ms old expires after 101 ms despite recent receipt. The previous aggregate used receipt alone. A disconnect can invalidate a zero-second receipt. An unknown source age cannot arm an alert; the first valid observation after a gap rebuilds the reference. No live threshold change. [Reconciliation](../src/features/feed/reconcile.test.ts) and the silent browser fixture distinguish cache age zero from unknown tick age. No evidence that route zero caused a fresh label.
 - [Traffic regressions](../e2e/live.e2e.ts): one tab, six distinct initial history reads, none added during 125 simulated hidden seconds, six on return, no missed-minute replay. One-pair cache hit across filtering, pending request aborted on removal, demo switch isolated. After 181 hidden seconds a failed foreground refresh retained history with a warning. Another focus after 429 previously produced request three; now two total. Also covered 503 and discontinuous history. [Budget and trade-offs](decisions.md#114-price-age-and-history). Visibility is synthetic, not OS throttling; no cross-tab rate guarantee.
 - Local gates passed: frozen install, typecheck, Biome, Vitest 91/91, Next and Storybook builds, audit clean (exit 0), Playwright 111/111 in Chromium, Firefox and WebKit including isolation, axe, keyboard and themes at 360/768/1280 px. Manual assistive technology and production behavior remain unverified.
+- **Correction (2026-12-21):** The local lint pass preceded the final table edit. [CI run 20](https://github.com/lucaasmgva/pulse/actions/runs/50862240455) failed at `pnpm lint` on `8c8be52` because Biome required aligned Markdown columns. Subsequent CI steps did not run. The pre-commit check excludes Markdown, so run the full lint command after documentation edits.
 
 ## 11.3 policy checks
 
