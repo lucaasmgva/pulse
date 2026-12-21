@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { localLive } from "./features/feed/mode";
+import { interceptedTransport, localLive } from "./features/feed/mode";
 
 const binanceWs = "wss://data-stream.binance.vision";
 const binanceRest = "https://data-api.binance.vision";
@@ -10,7 +10,7 @@ export function proxy(request: NextRequest) {
   const live =
     localLive(request.headers.get("host")) &&
     request.cookies.get("pulse-demo")?.value !== "1";
-  const test = process.env.PULSE_E2E === "1";
+  const test = interceptedTransport(request.headers);
 
   // connect-src: demo allows only self; live adds Binance endpoints; test adds loopback WS.
   const connect = [
@@ -23,7 +23,9 @@ export function proxy(request: NextRequest) {
   const csp = [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self' 'unsafe-inline'`,
+    dev
+      ? "style-src 'self' 'unsafe-inline'"
+      : "style-src 'self'; style-src-elem 'self'; style-src-attr 'none'",
     `img-src 'self' data:`,
     `connect-src ${connect}`,
     `object-src 'none'`,
@@ -38,4 +40,9 @@ export function proxy(request: NextRequest) {
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }
-export const config = { matcher: ["/", "/coin/:symbol"] };
+// Unknown paths (including unknown API paths) can render HTML error pages.
+export const config = {
+  matcher: [
+    "/((?!_next/static/|_next/image$|icon\\.svg$|api/(?:snapshot|klines)$).*)",
+  ],
+};
