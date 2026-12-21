@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.use({ baseURL: "http://127.0.0.1:31726" });
+const connections = new WeakMap<object, number>();
 test.beforeEach(async ({ page }) => {
   await page.route("https://data-api.binance.vision/**", (route) => {
     const url = new URL(route.request().url());
@@ -32,6 +33,7 @@ test.beforeEach(async ({ page }) => {
     return route.abort();
   });
   await page.routeWebSocket(/wss:\/\/data-stream\.binance\.vision/, (ws) => {
+    connections.set(page, (connections.get(page) ?? 0) + 1);
     ws.onMessage((raw) => {
       const { id, method } = JSON.parse(String(raw));
       ws.send(
@@ -133,6 +135,59 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await expect(page.getByText("Demo controls")).toHaveCount(0);
   expect(violations).toEqual([]);
 });
+test("catalog watchlist requests history only for the visible page and reuses the feed", async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-live-case": "seven" });
+  const reads: string[] = [];
+  await page.route("**/api/v3/klines?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    reads.push(params.get("symbol") ?? "");
+    await route.fulfill({
+      json: [0, 60000].map((t) => [
+        t,
+        "97",
+        "100",
+        "96",
+        "99",
+        "1",
+        t + 59999,
+        "99",
+        1,
+        "1",
+        "99",
+        "0",
+      ]),
+    });
+  });
+  await page.goto("/");
+  const action = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const picks = ["BTC", "ETH", "BNB", "SOL", "XRP", "ADA"];
+  await expect(page.getByRole("article").getByRole("img")).toHaveCount(6);
+  expect([...reads].sort()).toEqual(picks.map((key) => `${key}USDT`).sort());
+  for (const key of [...picks, "DOT"])
+    await action(`Favorite ${key} / USDT`).click();
+  await action("Watchlist (7)").click();
+  await expect(page.getByText(/Page 1 of 2/)).toBeVisible();
+  expect(reads).toHaveLength(6);
+  await action("Next page").click();
+  await expect(page.getByRole("article").getByRole("img")).toHaveCount(1);
+  expect(reads.slice(6)).toEqual(["DOTUSDT"]);
+  await action("Previous page").click();
+  await expect(page.getByRole("article").getByRole("img")).toHaveCount(6);
+  expect(reads).toHaveLength(7);
+  await page.getByRole("link", { name: /Details BTC/ }).click();
+  await expect(page).toHaveURL(/\/coin\/BTCUSDT$/);
+  const detail = page.getByRole("region", { name: "Market detail" });
+  await expect(
+    detail.getByRole("button", { name: "Watchlist BTC / USDT" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(action("Watchlist (7)")).toBeVisible();
+  expect(connections.get(page)).toBe(1);
+});
+
 test("card history is cached while filtering and refreshes without ticks", async ({
   page,
 }) => {

@@ -10,6 +10,7 @@ import { alertPreferences } from "../alerts/preferences";
 import { type Candle, type Interval, pairFor } from "../coin/candles";
 import { Detail, InitialDetail } from "../coin/detail";
 import { Board } from "../market/dashboard";
+import { WatchlistProvider } from "../market/favorite";
 import { Screener } from "../market/screener";
 import { append } from "../market/series";
 import { readCatalog } from "./contracts";
@@ -267,7 +268,6 @@ function liveSession(
     throw Error("Invalid live source");
   const symbols = [...catalog.keys()];
   const samples = new Map<string, readonly number[]>();
-  for (const key of symbols.slice(0, 6)) samples.set(key, []);
   const listeners = new Set<() => void>();
   let candle: ((c: Candle) => void) | undefined;
   let sync = "REST snapshot · awaiting subscription";
@@ -342,7 +342,9 @@ function liveSession(
     const age =
       h.lastPriceMs === undefined ? null : Math.max(0, now - h.lastPriceMs);
     const cards = new Map<string, NonNullable<Reading["card"]>>();
-    for (const pair of snapshot.catalog.slice(0, 6)) {
+    for (const key of samples.keys()) {
+      const pair = catalog.get(key);
+      if (!pair) continue;
       const health = controller.health(pair.symbol);
       if (health.ageMs !== undefined)
         cards.set(pair.symbol, {
@@ -381,6 +383,11 @@ function liveSession(
   controller.start();
   return {
     live: true as const,
+    trackCards(keys: readonly string[]) {
+      for (const key of samples.keys())
+        if (!keys.includes(key)) samples.delete(key);
+      for (const key of keys) if (!samples.has(key)) samples.set(key, []);
+    },
     catalog: snapshot.catalog,
     view: controller.view,
     rule: controller.rule,
@@ -613,10 +620,14 @@ export function Diagnostics({
 }) {
   if (intercepted) return <Intercepted shell={shell} />;
   if (snapshot)
-    return snapshot.source === "demo" ? (
-      <Demo snapshot={snapshot} shell={shell} />
-    ) : (
-      <Live snapshot={snapshot} shell={shell} />
+    return (
+      <WatchlistProvider key={snapshot.source} source={snapshot.source}>
+        {snapshot.source === "demo" ? (
+          <Demo snapshot={snapshot} shell={shell} />
+        ) : (
+          <Live snapshot={snapshot} shell={shell} />
+        )}
+      </WatchlistProvider>
     );
   return (
     <MarketShell

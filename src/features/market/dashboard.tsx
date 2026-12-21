@@ -5,7 +5,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { liveHistory, spans } from "../coin/candles";
 import {
@@ -14,10 +14,11 @@ import {
   featured,
 } from "../feed/dashboard-data";
 import type { Reading } from "../feed/diagnostic-session";
+import { Favorite, useWatchlist, WatchlistWarning } from "./favorite";
 import { PriceCard } from "./price-card";
 import type { Session } from "./screen";
 import { limit } from "./series";
-import { createWatchlist } from "./watchlist";
+import { highlights, pageSize } from "./watchlist";
 
 type Pair = Dashboard["catalog"][number];
 const samples: readonly number[] = [];
@@ -122,24 +123,43 @@ export function Board({
   session: Session | null;
   reading: Reading;
 }) {
-  const [warning, setWarning] = useState(false);
   const [client] = useState(() => new QueryClient());
   const live = snapshot.source === "binance";
   const common = labels(live);
-  const [keys] = useState(() =>
-    live ? snapshot.catalog.slice(0, 6).map((p) => p.symbol) : featured,
+  const catalog = session?.catalog ?? snapshot.catalog;
+  const eligible = useMemo(
+    () =>
+      new Map(
+        catalog.filter((p) => p.status === "TRADING").map((p) => [p.symbol, p]),
+      ),
+    [catalog],
   );
-  const [prefs] = useState(() =>
-    createWatchlist(() => setWarning(true), keys, snapshot.source),
+  const picks = useMemo(
+    () => (live ? highlights(new Set(eligible.keys())) : featured),
+    [live, eligible],
   );
+  const prefs = useWatchlist();
   const favorites = useStore(prefs, (s) => s.symbols);
   const [only, setOnly] = useState(false);
   const filter = useRef<HTMLButtonElement>(null);
   const [initial] = useState(() => decodeSnapshot(snapshot));
+  const [index, setIndex] = useState(0);
+  const pages = Math.max(1, Math.ceil(favorites.length / pageSize));
+  const page = Math.min(index, pages - 1);
+  const visible = useMemo(
+    () =>
+      only ? favorites.slice(page * pageSize, (page + 1) * pageSize) : picks,
+    [only, favorites, page, picks],
+  );
   useEffect(() => {
-    void prefs.persist.rehydrate();
-  }, [prefs]);
-  const visible = keys.filter((key) => !only || favorites.includes(key));
+    session?.trackCards(visible.filter((key) => eligible.has(key)));
+  }, [session, visible, eligible]);
+  useEffect(() => () => session?.trackCards([]), [session]);
+  function removed() {
+    filter.current?.focus();
+    if (page > 0 && favorites.length === page * pageSize + 1)
+      setIndex(page - 1);
+  }
   return (
     <section aria-labelledby="overview" className="min-w-0 space-y-panel">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -160,33 +180,77 @@ export function Board({
           className="rounded-lg border border-muted-foreground px-4 py-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           aria-pressed={only}
           ref={filter}
-          onClick={() => setOnly(!only)}
+          onClick={() => {
+            setOnly(!only);
+            setIndex(0);
+          }}
         >
           {only ? "Show all pairs" : `Watchlist (${favorites.length})`}
         </button>
       </div>
-      {warning && (
-        <p role="status">
-          Saved pairs could not be restored or saved. Your selection still works
-          on this page.
-        </p>
+      <WatchlistWarning />
+      {only ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status">
+            Watchlist ({favorites.length})
+            {pages > 1 && ` · Page ${page + 1} of ${pages}`}
+          </p>
+          {pages > 1 && (
+            <>
+              <button
+                type="button"
+                className="min-h-11 px-3 text-primary underline disabled:text-muted-foreground"
+                disabled={page === 0}
+                onClick={() => {
+                  setIndex(page - 1);
+                  filter.current?.focus();
+                }}
+              >
+                Previous page
+              </button>
+              <button
+                type="button"
+                className="min-h-11 px-3 text-primary underline disabled:text-muted-foreground"
+                disabled={page === pages - 1}
+                onClick={() => {
+                  setIndex(page + 1);
+                  filter.current?.focus();
+                }}
+              >
+                Next page
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        live && (
+          <p className="text-sm text-muted-foreground">
+            Editorial highlights · Not a ranking
+          </p>
+        )
       )}
       {!visible.length && (
         <p>Your watchlist is empty. Show all pairs to add a favorite.</p>
       )}
       <QueryClientProvider client={client}>
         <div className="grid gap-panel md:grid-cols-2 xl:grid-cols-3">
-          {visible.map((symbol) => {
-            const pair = snapshot.catalog.find((row) => row.symbol === symbol);
-            if (!pair) return null;
+          {visible.map((symbol, slot) => {
+            const pair = eligible.get(symbol);
+            if (!pair)
+              return (
+                <div key={symbol} className="min-w-0 rounded-xl bg-card p-4">
+                  <p className="break-all">{symbol}</p>
+                  <p>Currently unavailable</p>
+                  <Favorite symbol={symbol} label={symbol} onRemove={removed} />
+                </div>
+              );
             const price = initial.find((row) => row.market.symbol === symbol);
-            const saved = favorites.includes(symbol);
             return (
               <div className="min-w-0" key={symbol}>
                 {session ? (
                   <Current
                     pair={pair}
-                    slot={keys.indexOf(symbol)}
+                    slot={slot}
                     session={session}
                     card={reading.cards?.get(symbol)}
                     connection={reading.connection}
@@ -214,25 +278,11 @@ export function Board({
                     state="empty"
                   />
                 )}
-                <button
-                  type="button"
-                  aria-pressed={saved}
-                  onClick={() => {
-                    if (only && saved) filter.current?.focus();
-                    prefs.setState({
-                      symbols: saved
-                        ? favorites.filter((key) => key !== symbol)
-                        : [...favorites, symbol],
-                    });
-                  }}
-                  className="min-h-11 rounded-lg px-3 text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <span aria-hidden="true">{saved ? "★" : "☆"}</span> Watchlist
-                  <span className="sr-only">
-                    {" "}
-                    {pair.baseAsset} / {pair.quoteAsset}
-                  </span>
-                </button>
+                <Favorite
+                  symbol={symbol}
+                  label={`${pair.baseAsset} / ${pair.quoteAsset}`}
+                  onRemove={only ? removed : undefined}
+                />
                 <Link
                   tabIndex={0}
                   prefetch={false}

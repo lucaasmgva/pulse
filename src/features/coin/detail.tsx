@@ -9,6 +9,7 @@ import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { z } from "../../lib/validation";
 import { type Dashboard, decodeSnapshot } from "../feed/dashboard-data";
+import { Favorite, WatchlistWarning } from "../market/favorite";
 import type { Session } from "../market/screen";
 import { formatPrice } from "../market/series";
 import {
@@ -20,6 +21,7 @@ import {
   type Interval,
   liveHistory,
   merge,
+  pairFor,
   spans,
 } from "./candles";
 import { observation } from "./fixture";
@@ -354,7 +356,8 @@ export function Detail(props: Selection) {
   const age = useSyncExternalStore(session.subscribeAge, () =>
     session.freshness(symbol),
   );
-  const covered = session.catalog.some((p) => p.symbol === symbol);
+  const covered = session.catalog.find((p) => p.symbol === symbol);
+  const pair = covered ?? (!session.live && pairFor(symbol));
   return (
     <section
       aria-label="Market detail"
@@ -371,6 +374,13 @@ export function Detail(props: Selection) {
           <p className="text-sm text-muted-foreground">
             {covered ? age : "Switch to Burst for this pair’s price stream."}
           </p>
+          {pair && pair.status === "TRADING" && (
+            <Favorite
+              symbol={symbol}
+              label={`${pair.baseAsset} / ${pair.quoteAsset}`}
+            />
+          )}
+          <WatchlistWarning />
         </div>
         <fieldset className="flex gap-2">
           <legend className="mb-2 text-sm">Candle interval</legend>

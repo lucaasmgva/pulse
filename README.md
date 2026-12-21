@@ -56,6 +56,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**13.1 - Catalog watchlist.** Use the star in Market screener or Watchlist on a card or detail to save any eligible pair. Open Watchlist to page through saved pairs, including unavailable ones. Show all pairs returns to the highlights; the full catalog is in the screener. Instead of fetching every saved chart, mount six at once. This adds page changes but keeps the [history budget](docs/decisions.md#131-catalog-watchlist). Revisit if measured navigation costs outweigh the savings.
+
+**In one sentence:** Six is the number of visible cards, not the number of pairs you can save.
+
 **12.1 - Market navigation.** Pulse links to the overview. The screener follows the cards, with shortcuts to alerts, feed health and the demo simulator when available. Instead of a drawer, visible links wrap on small screens. This costs space above the first card but avoids hiding connection warnings. [Review the layout](docs/decisions.md#121-market-navigation) when watchlists and search change.
 
 **Correction (CI #22):** The overview can be visible before its URL changes. Check the destination before testing theme persistence rather than extending the cookie timeout. [Revisit if WebKit fails again](docs/development-log.md#121-structure-and-hierarchy); local timing does not establish the CI cause.

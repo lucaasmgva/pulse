@@ -1,6 +1,9 @@
 import { z } from "../../lib/validation";
 
 const symbol = z.string().regex(/^[\p{L}\p{N}]{1,32}$/u);
+
+export { symbol as marketSymbol };
+
 const market = z.object({
   symbol,
   baseAsset: symbol,

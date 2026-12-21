@@ -18,6 +18,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useStore } from "zustand";
+import { Favorite } from "./favorite";
 import {
   capture,
   change,
@@ -78,6 +79,15 @@ export const MarketRow = memo(function MarketRow({
           {pair.baseAsset} / {pair.quoteAsset}
         </Link>
       </th>
+      <td className="text-center">
+        {pair.status === "TRADING" && (
+          <Favorite
+            compact
+            symbol={pair.symbol}
+            label={`${pair.baseAsset} / ${pair.quoteAsset}`}
+          />
+        )}
+      </td>
       <td className="px-3 text-right">
         {close
           ? `${price.format(Number(close))} ${pair.quoteAsset}`
@@ -103,7 +113,7 @@ function Spacer({ size }: { size: number }) {
   return size > 0 ? (
     <tbody aria-hidden="true">
       <tr>
-        <td colSpan={4} style={{ height: size, padding: 0 }} />
+        <td colSpan={5} style={{ height: size, padding: 0 }} />
       </tr>
     </tbody>
   ) : null;
@@ -181,52 +191,62 @@ const Results = memo(function Results({
             session.live ? "Binance spot markets" : "Demo spot markets"
           }
           aria-rowcount={rows.length + 1}
-          className="w-full min-w-[48rem] table-fixed whitespace-nowrap text-sm"
+          className="w-full min-w-[54rem] table-fixed whitespace-nowrap text-sm"
         >
           <thead className="sticky top-0 z-10 bg-background">
             <tr aria-rowindex={1}>
-              {(["pair", "price", "change"] as const).map((key) => (
-                <th
-                  key={key}
-                  scope="col"
-                  className={
-                    key === "pair" ? "w-1/4 text-left" : "w-1/5 text-right"
-                  }
-                  aria-sort={
-                    key !== sort ? undefined : desc ? "descending" : "ascending"
-                  }
-                >
-                  <button
-                    type="button"
-                    aria-describedby="scroll-help"
-                    onKeyDown={(event) => {
-                      const el = viewport.current;
-                      if (!el) return;
-                      const page = el.clientHeight - height;
-                      const offsets = new Map([
-                        ["Home", 0],
-                        ["End", el.scrollHeight],
-                        ["PageDown", el.scrollTop + page],
-                        ["PageUp", el.scrollTop - page],
-                        ["ArrowDown", el.scrollTop + height],
-                        ["ArrowUp", el.scrollTop - height],
-                      ]);
-                      const top = offsets.get(event.key);
-                      if (top !== undefined) {
-                        event.preventDefault();
-                        el.scrollTop = top;
-                      }
-                    }}
-                    className={`${focus} min-h-12 px-3`}
-                    onClick={() => onSort(key)}
+              {(["pair", "favorite", "price", "change"] as const).map((key) =>
+                key === "favorite" ? (
+                  <th key={key} scope="col" className="w-20 text-center">
+                    Favorite
+                  </th>
+                ) : (
+                  <th
+                    key={key}
+                    scope="col"
+                    className={
+                      key === "pair" ? "w-1/5 text-left" : "w-1/6 text-right"
+                    }
+                    aria-sort={
+                      key !== sort
+                        ? undefined
+                        : desc
+                          ? "descending"
+                          : "ascending"
+                    }
                   >
-                    {labels[key]}{" "}
-                    <span aria-hidden="true">
-                      {sort === key ? (desc ? "↓" : "↑") : "↕"}
-                    </span>
-                  </button>
-                </th>
-              ))}
+                    <button
+                      type="button"
+                      aria-describedby="scroll-help"
+                      onKeyDown={(event) => {
+                        const el = viewport.current;
+                        if (!el) return;
+                        const page = el.clientHeight - height;
+                        const offsets = new Map([
+                          ["Home", 0],
+                          ["End", el.scrollHeight],
+                          ["PageDown", el.scrollTop + page],
+                          ["PageUp", el.scrollTop - page],
+                          ["ArrowDown", el.scrollTop + height],
+                          ["ArrowUp", el.scrollTop - height],
+                        ]);
+                        const top = offsets.get(event.key);
+                        if (top !== undefined) {
+                          event.preventDefault();
+                          el.scrollTop = top;
+                        }
+                      }}
+                      className={`${focus} min-h-12 px-3`}
+                      onClick={() => onSort(key)}
+                    >
+                      {labels[key]}{" "}
+                      <span aria-hidden="true">
+                        {sort === key ? (desc ? "↓" : "↑") : "↕"}
+                      </span>
+                    </button>
+                  </th>
+                ),
+              )}
               <th scope="col" className="px-3 text-left">
                 Source · Freshness · Age
               </th>

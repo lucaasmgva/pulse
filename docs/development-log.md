@@ -1,5 +1,11 @@
 # Development log
 
+## 13.1 Catalog watchlist
+
+2026-12-21, local tree on `9d42167` (12.1 accepted, CI #24 for that base only). SHA-256 `f832540377757e8273428c61216bf7ee81c040ea36400600b0f0dbf81d76c0ba` over sorted `src` and `e2e` paths, NUL and working bytes per file. Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build, Playwright 1.66.0. Frozen install, typecheck, `pnpm test` (93/93), Next and Storybook builds passed. `pnpm audit`: clean, exit 0.
+
+`pnpm e2e --reporter=list`, two workers, one case per engine (Chromium, Firefox, WebKit) for each scenario. First run 121/126: corrected a Details link locator and waited for the detail URL and region before testing Back. Final 126/126. Calm/Burst seed 42: saved seven, restored after reload, kept DEMO300USDT while unavailable, returned focus after removal and retained in-memory edits on quota failure. Keyboard, touch, axe and both themes; keyboard pagination at 360, 768 and 1280 px. Seven-pair intercepted live fixture: six initial card reads, one additional read for DOT on page two, zero additional reads on immediate return to page one, one market socket through detail and back. No real exchange traffic or production measurements. See [decision](decisions.md#131-catalog-watchlist). Pending acceptance and remote verification; next: 13.2.
+
 ## 12.1 Structure and hierarchy
 
 **Second correction, 2026-12-21:** [CI #23](https://github.com/lucaasmgva/pulse/actions/runs/50898506800/job/157112628399) failed on `6bdb095` (113/114). WebKit reached the expected fragment and selected Dark, but the context lookup returned no theme cookie. The test stopped before reload. Native Windows WebKit did not reproduce this. A local probe on demo Calm seed 42 found the cookie in the document, context and server-rendered HTML even when WebKit did not expose it in the reload request headers. Simulating a resolved Cookie Store write with no effect reproduced silent loss on reload. This does not prove the Linux cause; the local Docker Linux engine was unavailable.

@@ -63,6 +63,7 @@ export function startDemo(
   const now = () => performance.now();
   const startedAt = now();
   const gap = profile === "calm" ? 300 : 3000;
+  let tracked = new Set(featured);
   const history = new Map<
     string,
     {
@@ -104,7 +105,7 @@ export function startDemo(
     onPrice(event, at) {
       const key = event.market.symbol;
       stamps.set(key, { at, epoch, snapshot: false });
-      if (!featured.includes(key)) return;
+      if (!tracked.has(key)) return;
       const old = history.get(key);
       history.set(key, {
         samples: append(
@@ -222,7 +223,7 @@ export function startDemo(
       syncStatus = keys.length ? "Snapshot checked" : "Snapshot uncertain";
       for (const key of keys) {
         stamps.set(key, { at: started, epoch, snapshot: true });
-        if (featured.includes(key) && !history.get(key)?.samples.length)
+        if (tracked.has(key) && !history.get(key)?.samples.length)
           history.set(key, {
             samples: [],
             at: started,
@@ -249,6 +250,22 @@ export function startDemo(
   document.addEventListener("visibilitychange", visibility);
   return {
     rule: market.rule,
+    trackCards(keys: readonly string[]) {
+      tracked = new Set(keys);
+      for (const key of history.keys())
+        if (!tracked.has(key)) history.delete(key);
+      cards = new Map([...cards].filter(([key]) => tracked.has(key)));
+      for (const key of tracked) {
+        const stamp = stamps.get(key);
+        if (stamp && !history.has(key))
+          history.set(key, {
+            samples: [],
+            at: stamp.at,
+            stale: stamp.epoch !== epoch,
+            uncertain: stamp.snapshot,
+          });
+      }
+    },
     crossing(prepare: boolean) {
       if (
         disconnected ||
@@ -309,7 +326,7 @@ export function startDemo(
           epoch,
           snapshot: true,
         });
-        if (featured.includes(key))
+        if (tracked.has(key))
           history.set(key, {
             samples: [],
             at: now() - (snapshot.ageMs ?? 0),

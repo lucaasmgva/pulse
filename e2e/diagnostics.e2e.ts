@@ -158,7 +158,10 @@ test("keyboard, focus, themes and responsive layout", async ({
     "Pair",
     "Price",
     "24h change",
-    ...Array.from({ length: 30 }, (_, i) => `DEMO${i + 1} / USDT`),
+    ...Array.from({ length: 30 }, (_, i) => [
+      `DEMO${i + 1} / USDT`,
+      `Favorite DEMO${i + 1} / USDT`,
+    ]).flat(),
     "Calm",
     "Burst",
     "Next seed",
@@ -180,7 +183,8 @@ test("keyboard, focus, themes and responsive layout", async ({
           exact: true,
         })
       : shortcuts.includes(name) ||
-          (name.includes(" / ") && !name.startsWith("Watchlist"))
+          name.startsWith("DEMO") ||
+          name.startsWith("Details ")
         ? page.getByRole("link", { name, exact: true })
         : name === "Search pairs"
           ? page.getByRole("searchbox")
@@ -219,6 +223,91 @@ test("keyboard, focus, themes and responsive layout", async ({
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).not.toHaveCSS("background-color", dark);
   expect(errors).toEqual([]);
+});
+
+test.describe("Catalog watchlist", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
+  test("saves outside highlights, pages, restores Burst and recovers focus", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByRole("table")).toBeVisible();
+    for (let n = 1; n <= 6; n++)
+      await button(page, `Favorite DEMO${n} / USDT`).tap();
+    await button(page, "Burst").tap();
+    await expect(page.getByRole("table")).toHaveAttribute(
+      "aria-rowcount",
+      "301",
+    );
+    await page.getByRole("searchbox").fill("DEMO300USDT");
+    await page
+      .getByRole("link", { name: "DEMO300 / USDT", exact: true })
+      .click();
+    const last = button(page, "Watchlist DEMO300 / USDT");
+    await last.press("Space");
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+    await page.goBack();
+    await expect(button(page, "Watchlist (7)")).toBeVisible();
+    await page.reload();
+    await button(page, "Watchlist (7)").tap();
+    await expect(page.getByRole("article")).toHaveCount(6);
+    for (const theme of ["Dark", "Light"]) {
+      await button(page, theme).press("Enter");
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        theme.toLowerCase(),
+      );
+      for (const width of [360, 768, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await button(page, "Next page").press("Enter");
+        await expect(text(page, "Currently unavailable")).toBeVisible();
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        await button(page, "Previous page").press("Enter");
+        await expect(page.getByRole("article")).toHaveCount(6);
+      }
+    }
+    await page.setViewportSize({ width: 360, height: 800 });
+    await button(page, "Next page").tap();
+    await expect(text(page, "Currently unavailable")).toBeVisible();
+    await expect(page.getByRole("article")).toHaveCount(0);
+    await button(page, "Burst").tap();
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("article")).toHaveCount(1);
+    await scan(page);
+    await last.press("Enter");
+    await expect(button(page, "Show all pairs")).toBeFocused();
+    await expect(page.getByRole("article")).toHaveCount(6);
+    await button(page, "Show all pairs").press("Enter");
+    await expect(button(page, "Watchlist (6)")).toBeVisible();
+  });
+  test("quota failure keeps a shared in-memory choice across routes", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const save = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === "pulse:demo:watchlist")
+          throw new DOMException("Full", "QuotaExceededError");
+        save.call(this, key, value);
+      };
+    });
+    await page.goto("/");
+    await button(page, "Favorite DEMO1 / USDT").tap();
+    await expect(page.getByText(/Saved pairs could not/)).toBeVisible();
+    await page.getByRole("link", { name: "DEMO1 / USDT", exact: true }).click();
+    const choice = button(page, "Watchlist DEMO1 / USDT");
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await choice.tap();
+    await page.goBack();
+    await expect(button(page, "Favorite DEMO1 / USDT")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
 });
 
 test.describe("Market shortcuts", () => {

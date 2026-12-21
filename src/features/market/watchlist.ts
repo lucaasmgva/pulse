@@ -1,20 +1,51 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
 import { z } from "../../lib/validation";
-import { featured } from "../feed/dashboard-data";
+import { pairFor } from "../coin/candles";
+import { marketSymbol } from "../feed/contracts";
+import type { Dashboard } from "../feed/dashboard-data";
 
-const saved = z.object({
-  symbols: z.array(z.string().max(32)).max(featured.length),
-});
+export const pageSize = 6;
+const editorial = [
+  "BTCUSDT",
+  "ETHUSDT",
+  "BNBUSDT",
+  "SOLUSDT",
+  "XRPUSDT",
+  "ADAUSDT",
+];
+export function highlights(eligible: ReadonlySet<string>) {
+  const picks = editorial.filter((key) => eligible.has(key));
+  if (picks.length < pageSize) {
+    for (const key of [...eligible].sort()) {
+      if (!picks.includes(key)) picks.push(key);
+      if (picks.length === pageSize) break;
+    }
+  }
+  return picks;
+}
+
+const saved = z.object({ symbols: z.array(z.unknown()) });
+const demoSymbol = marketSymbol.refine((key) => pairFor(key) !== null);
 export function createWatchlist(
   unavailable: () => void,
-  keys = featured,
-  source = "demo",
+  source: Dashboard["source"] = "demo",
 ) {
+  const schema = source === "demo" ? demoSymbol : marketSymbol;
   return createStore(
     persist<{ symbols: string[] }>(() => ({ symbols: [] }), {
       name: `pulse:${source}:watchlist`,
-      version: 1,
+      version: 2,
+      migrate(value, version) {
+        const legacy = saved.parse(value);
+        if (version !== 1 || legacy.symbols.length > pageSize)
+          throw Error("Invalid watchlist version or size");
+        return {
+          symbols: legacy.symbols.filter(
+            (key): key is string => typeof key === "string",
+          ),
+        };
+      },
       skipHydration: true,
       storage: createJSONStorage(() => ({
         getItem(key) {
@@ -43,13 +74,14 @@ export function createWatchlist(
       merge(value, base) {
         const result = saved.safeParse(value);
         if (value !== undefined && !result.success) unavailable();
-        return result.success
-          ? {
-              symbols: [
-                ...new Set(result.data.symbols.filter((s) => keys.includes(s))),
-              ],
-            }
-          : base;
+        if (!result.success) return base;
+        const symbols = new Set<string>();
+        for (const key of result.data.symbols) {
+          const item = schema.safeParse(key);
+          if (item.success) symbols.add(item.data);
+          else unavailable();
+        }
+        return { symbols: [...symbols] };
       },
       onRehydrateStorage: () => (_, error) => {
         if (error) unavailable();

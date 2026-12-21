@@ -1,5 +1,13 @@
 # Decisions
 
+## 13.1 Catalog watchlist
+
+Correction to milestone 4: the old store rejected more than six IDs and discarded anything outside the highlights during hydration. The first six server entries also changed with catalog order. Keep one Zustand 5.1.0 store per source above dashboard and detail. Use [persist](https://zustand.docs.pmnd.rs/reference/middlewares/persist) with manual post-mount hydration, version 2 and [Zod](https://zod.dev/basics) 4.6.7 validation. Migrate v1 in insertion order, keeping unique valid symbols independently of availability. A missing pair occupies its saved slot and can be removed. Storage failure leaves an in-memory selection and a warning. A syntactically valid but unknown live symbol cannot be distinguished from a delisting without a reliable catalog.
+
+Use BTC, ETH, BNB, SOL, XRP and ADA against USDT when trading, filling gaps in symbol order. These are editorial picks, not rankings or saved preferences. Demo keeps its seeded highlights. Prefer explicit pages to infinite scroll: one extra action keeps at most six mounted cards, with observed samples only for tracked keys. Leaving a page drops its local sample buffers. Keep TanStack Query 5.90.21 [cancellation](https://tanstack.com/query/v5/docs/framework/react/guides/query-cancellation), cache and the [11.4 budget](#114-price-age-and-history). A newly visited page may need fresh reads; this is not a global rate limit on user navigation. Revisit with measured paging friction and request volume before increasing the window.
+
+**In one sentence:** Save the ordered list independently of what is available and subscribe only the current cards to history.
+
 ## 12.1 Market navigation
 
 The previous home put diagnostics, simulation and alerts between the market cards and the screener. Appearance was last. Keep one market shell around the current route: the server still reads the theme and supplies route content, while the existing session supplies connection state. Do not mirror the feed in another store. Show source and transport separately from the age of individual prices. Only offer a source switch when permitted. Explain that switching opens the dashboard with a different watchlist and alerts. Keep the full navigation on source change to reapply the server policy.
