@@ -1,5 +1,13 @@
 # Decisions
 
+## 13.2 Market search
+
+The old substring filter followed by alphabetical sorting put BNSOLUSDT ahead of an exact SOLUSDT query. Ignore case, whitespace, slash, hyphen, underscore and dot without deleting other characters. Rank exact symbol, exact base, symbol prefix and substring, breaking ties by symbol code units. Empty queries keep natural pair order by default. Keep [deferred rendering](https://react.dev/reference/react/useDeferredValue) in React 19.3.1. Leave [TanStack Table sorting](https://tanstack.com/table/v8/docs/guide/sorting) empty for ranked results; explicit Pair, Price or 24h change takes priority. `sort=pair` now survives sharing, and legacy `dir=desc` alone still means descending pair order. **Use relevance** clears the column choice and returns focus to search. No tick changes the ranking snapshot.
+
+Prefer a local comparator over fuzzy search: predictable ties at the cost of sorting matched rows, without typo correction. Retain Table 8.21.3 and Virtual 3.13.12. When the focused row unmounts, return focus to the sticky Pair button without scrolling. [Local evidence](development-log.md#132-market-search) measures filtering, not browser latency. Revisit if larger catalogs regress keyboard navigation or interaction time.
+
+**In one sentence:** Search supplies the default order, not a replacement for a user's explicit choice.
+
 ## 13.1 Catalog watchlist
 
 Correction to milestone 4: the old store rejected more than six IDs and discarded anything outside the highlights during hydration. The first six server entries also changed with catalog order. Keep one Zustand 5.1.0 store per source above dashboard and detail. Use [persist](https://zustand.docs.pmnd.rs/reference/middlewares/persist) with manual post-mount hydration, version 2 and [Zod](https://zod.dev/basics) 4.6.7 validation. Migrate v1 in insertion order, keeping unique valid symbols independently of availability. A missing pair occupies its saved slot and can be removed. Storage failure leaves an in-memory selection and a warning. A syntactically valid but unknown live symbol cannot be distinguished from a delisting without a reliable catalog.
@@ -198,6 +206,8 @@ Native history <-> q, move, sort, dir (not prices, seed or demo profile)
 **Stable rankings.** After hydration use the active session catalog, not just the six watchlist keys or the changing ticker subset. Retain one arrival stamp per pair, not a chart per row. The 200 ms health sampler supplies local ages; snapshot freshness is uncertain, gaps mark old values stale and an isolated quiet pair is not a socket failure. Prices and signed 24h changes update independently of ranking. No volume comparison or cross-currency conversion; the demo is USDT only. Revisit price sorting before adding heterogeneous quotes.
 
 Use `/?q=demo2&sort=price&dir=desc` or `?move=up` (also `down`). The first search edit pushes history; subsequent edits replace it until blur. Invalid or duplicate settings revert to defaults. Reload and history navigation restore criteria against current data, not past prices. Movement membership and order are captured on activation, history restoration, sort, movement selection or **Refresh rankings**, not every tick. Search only narrows this set. A gainer may now show a loss. On a column button press Enter to sort or use arrows up/down, Page Up/Down and Home/End to scroll. Stable symbol keys, sticky controls and logical row indices avoid focusing recycled cells. Horizontal scrolling exposes all columns on narrow screens.
+
+**Correction (13.2):** Search now also ranks matches when no explicit column is selected. See [market search](#132-market-search).
 
 **In one sentence:** The catalog determines which pairs exist; the feed changes their values, not their position under the reader.
 

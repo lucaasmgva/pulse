@@ -1,5 +1,11 @@
 # Development log
 
+## 13.2 Market search
+
+2026-12-21, Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build, Playwright 1.66.0. Last accepted: 13.1 on `204a211` (CI #25 applies only to that commit). Local `src` and `e2e` SHA-256 `69b622374924715f3b523e7953ffaecf630a2a28a7a132766d050b68e086c8b4` using the method below. `pnpm exec playwright test --grep 'exact market precedes' --reporter=list --retries=0` against the previous build failed: the intercepted search fixture returned BNSOLUSDT before SOLUSDT. After [ranking changes](decisions.md#132-market-search), 12/12 focused checks passed. `pnpm e2e --reporter=list`: 141/141, two workers, Chromium, Firefox and WebKit. Calm and Burst (default seed 42), back from detail, explicit order on reload, empty and cleared search, virtual row focus recovery, keyboard at 360/768/1280 px in both themes and axe at 360 px. Frozen install, typecheck, 95/95 Vitest, Next and Storybook builds passed. Audit clean (exit 0).
+
+Local filter microbenchmark: `node --input-type=module` importing `filterPairs` directly from TypeScript. Synthetic DEMO1 through DEMO300 against USDT in numeric order, no seed or prices, `demo2`, movement `all`, 111 hits. Using `performance.now()`, discard 10 warm-up batches, sort 100 batch means of 100 calls each and take ranks 50 and 95. Baseline `204a211`: 0.00499 / 0.00865 ms per call; ranked: 0.01177 / 0.01940 ms. Single run per version, excluding table modeling, rendering and input latency. Virtualization unchanged. Remote checks and acceptance pending; next: 13.3.
+
 ## 13.1 Catalog watchlist
 
 2026-12-21, local tree on `9d42167` (12.1 accepted, CI #24 for that base only). SHA-256 `f832540377757e8273428c61216bf7ee81c040ea36400600b0f0dbf81d76c0ba` over sorted `src` and `e2e` paths, NUL and working bytes per file. Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build, Playwright 1.66.0. Frozen install, typecheck, `pnpm test` (93/93), Next and Storybook builds passed. `pnpm audit`: clean, exit 0.

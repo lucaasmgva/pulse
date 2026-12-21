@@ -511,6 +511,88 @@ test("late history, failure and interval recovery", async ({ page }) => {
   await button(page, "1m").click();
   await expect(summary).toContainText("120 candles");
 });
+for (const profile of ["Calm", "Burst"]) {
+  test(`search restores ${profile} results and keyboard navigation after detail`, async ({
+    page,
+  }) => {
+    await page.goto("/?q=demo2");
+    const input = page.getByRole("searchbox");
+    const table = page.getByRole("table");
+    if (profile === "Burst") await button(page, "Burst").press("Enter");
+    await expect(table).toHaveAttribute(
+      "aria-rowcount",
+      profile === "Burst" ? "112" : "12",
+    );
+    const link = table.getByRole("link", { name: "DEMO2 / USDT", exact: true });
+    await expect(link).toBeVisible();
+    await link.press("Enter");
+    await expect(
+      page.getByRole("region", { name: "Market detail" }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(input).toHaveValue("demo2");
+    await expect(button(page, profile)).toHaveAttribute("aria-pressed", "true");
+    await expect(link).toBeVisible();
+    await input.fill("missing");
+    await expect(page.getByText(/No matching markets/)).toBeVisible();
+    await input.clear();
+    await expect(table).toHaveAttribute(
+      "aria-rowcount",
+      profile === "Burst" ? "301" : "31",
+    );
+    await expect(input).toBeFocused();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+  });
+}
+test("keyboard restores relevance across themes and viewport sizes", async ({
+  page,
+}) => {
+  await page.goto("/?q=demo2");
+  await expect(page.getByRole("table")).toBeVisible();
+  for (const theme of ["Light", "Dark"]) {
+    await button(page, theme).press("Enter");
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme",
+      theme.toLowerCase(),
+    );
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await button(page, "Pair").press("Enter");
+      const reset = button(page, "Use relevance");
+      await expect(reset).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (width === 360) await scan(page);
+      await reset.press("Enter");
+      await expect(page.getByRole("searchbox")).toBeFocused();
+      await expect(page.getByText(/Best matches first/)).toBeVisible();
+    }
+  }
+});
+test("recycling a focused row returns focus to the sticky pair header", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await button(page, "Burst").click();
+  await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "301");
+  await button(page, "Favorite DEMO1 / USDT").focus();
+  await page
+    .getByRole("region", { name: "Scrollable markets" })
+    .evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+  await expect(button(page, "Pair")).toBeFocused();
+  await expect(button(page, "Favorite DEMO300 / USDT")).toBeVisible();
+  await page.getByRole("searchbox").fill("demo2");
+  await expect(
+    page
+      .getByRole("table")
+      .getByRole("link", { name: "DEMO2 / USDT", exact: true }),
+  ).toBeInViewport();
+});
 test("catalog, keyboard scrolling and stable order under burst", async ({
   page,
 }) => {

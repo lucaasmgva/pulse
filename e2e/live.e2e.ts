@@ -1,6 +1,26 @@
 import { expect, test } from "@playwright/test";
 
 test.use({ baseURL: "http://127.0.0.1:31726" });
+test("exact market precedes substring unless a column is explicitly selected", async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-live-case": "search" });
+  await page.goto("/?q=SOLUSDT");
+  const headers = page.getByRole("rowheader");
+  const exact = ["SOL / USDT", "BNSOL / USDT"];
+  await expect(headers).toHaveText(exact);
+  const input = page.getByRole("searchbox");
+  await input.fill(" sol / usdt ");
+  await expect(headers).toHaveText(exact);
+  await page.getByRole("button", { name: "Pair", exact: true }).click();
+  await expect(page).toHaveURL(/sort=pair/);
+  await expect(headers).toHaveText([...exact].reverse());
+  await page.reload();
+  await expect(headers).toHaveText([...exact].reverse());
+  await page.getByRole("button", { name: "Use relevance" }).click();
+  await expect(headers).toHaveText(exact);
+  await expect(page).not.toHaveURL(/sort=/);
+});
 const connections = new WeakMap<object, number>();
 test.beforeEach(async ({ page }) => {
   await page.route("https://data-api.binance.vision/**", (route) => {

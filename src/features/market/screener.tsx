@@ -12,6 +12,7 @@ import {
   type RefObject,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -30,6 +31,7 @@ import {
   type Session,
   type Sort,
   screenUrl,
+  searchTerm,
 } from "./screen";
 
 const price = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 12 });
@@ -63,8 +65,21 @@ export const MarketRow = memo(function MarketRow({
     session.freshness(pair.symbol),
   );
   const delta = change(open, close);
+  const element = useRef<HTMLTableRowElement>(null);
+  useLayoutEffect(() => {
+    const row = element.current;
+    return () => {
+      if (row?.contains(document.activeElement)) {
+        row
+          .closest("table")
+          ?.tHead?.querySelector("button")
+          ?.focus({ preventScroll: true });
+      }
+    };
+  }, []);
   return (
     <tr
+      ref={element}
       aria-rowindex={index + 2}
       style={{ height }}
       className="border-t border-border hover:bg-background"
@@ -161,7 +176,11 @@ const Results = memo(function Results({
   "use no memo";
   const viewport = useRef<HTMLElement>(null);
   const filtered = useMemo(() => filterPairs(data, q, move), [data, q, move]);
-  const sorting = useMemo(() => [{ id: sort, desc }], [sort, desc]);
+  const column = sort ?? (searchTerm(q) ? null : "pair");
+  const sorting = useMemo(
+    () => (column ? [{ id: column, desc }] : []),
+    [column, desc],
+  );
   const table = useReactTable({
     data: filtered,
     columns,
@@ -179,6 +198,7 @@ const Results = memo(function Results({
     <>
       <p className="text-sm">
         {rows.length} of {data.length} markets
+        {!column && " · Best matches first"}
       </p>
       <section
         className={`max-h-96 overflow-auto rounded-lg border border-border ${focus}`}
@@ -208,7 +228,7 @@ const Results = memo(function Results({
                       key === "pair" ? "w-1/5 text-left" : "w-1/6 text-right"
                     }
                     aria-sort={
-                      key !== sort
+                      key !== column
                         ? undefined
                         : desc
                           ? "descending"
@@ -241,7 +261,7 @@ const Results = memo(function Results({
                     >
                       {labels[key]}{" "}
                       <span aria-hidden="true">
-                        {sort === key ? (desc ? "↓" : "↑") : "↕"}
+                        {column === key ? (desc ? "↓" : "↑") : "↕"}
                       </span>
                     </button>
                   </th>
@@ -274,6 +294,7 @@ export const Screener = memo(function Screener({
   const [screen, setScreen] = useState(current);
   const [data, setData] = useState(() => capture(session));
   const q = useDeferredValue(screen.q);
+  const search = useRef<HTMLInputElement>(null);
   const typing = useRef(false);
   useEffect(() => {
     function restore() {
@@ -317,6 +338,7 @@ export const Screener = memo(function Screener({
         <label className="grid min-w-0 flex-auto gap-1 text-sm">
           Search pairs
           <input
+            ref={search}
             type="search"
             className={`${control} min-w-0`}
             maxLength={48}
@@ -351,6 +373,18 @@ export const Screener = memo(function Screener({
         >
           Refresh rankings
         </button>
+        {screen.sort && searchTerm(screen.q) && (
+          <button
+            type="button"
+            className={`${control} text-primary`}
+            onClick={() => {
+              search.current?.focus();
+              update({ ...screen, sort: null, desc: false });
+            }}
+          >
+            Use relevance
+          </button>
+        )}
       </div>
       <Results
         session={session}
@@ -361,7 +395,10 @@ export const Screener = memo(function Screener({
           update({
             ...screen,
             sort,
-            desc: screen.sort === sort ? !screen.desc : sort !== "pair",
+            desc:
+              (screen.sort ?? (searchTerm(screen.q) ? null : "pair")) === sort
+                ? !screen.desc
+                : sort !== "pair",
           })
         }
       />

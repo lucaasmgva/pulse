@@ -56,6 +56,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**13.2 - Market search.** Alphabetical order used to put BNSOLUSDT ahead of SOLUSDT even for an exact search. [Rank matches](docs/decisions.md#132-market-search) by exact pair, exact base, prefix, then substring. Choosing a column overrides relevance until you select **Use relevance**. This costs an extra sort but needs no fuzzy-search library. Revisit if larger catalogs slow interaction.
+
+**In one sentence:** The exact pair comes first unless you choose a column order.
+
 **13.1 - Catalog watchlist.** Use the star in Market screener or Watchlist on a card or detail to save any eligible pair. Open Watchlist to page through saved pairs, including unavailable ones. Show all pairs returns to the highlights; the full catalog is in the screener. Instead of fetching every saved chart, mount six at once. This adds page changes but keeps the [history budget](docs/decisions.md#131-catalog-watchlist). Revisit if measured navigation costs outweigh the savings.
 
 **In one sentence:** Six is the number of visible cards, not the number of pairs you can save.
