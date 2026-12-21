@@ -77,6 +77,16 @@ test.beforeEach(async ({ page }) => {
 test("live SSR, refresh, prices, candles and demo isolation", async ({
   page,
 }) => {
+  const violations: string[] = [];
+  page.on("pageerror", (error) => violations.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") violations.push(message.text());
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      console.error(`CSP: ${event.effectiveDirective} ${event.blockedURI}`);
+    });
+  });
   const refresh = page.waitForResponse((r) =>
     r.url().includes("/api/snapshot"),
   );
@@ -87,6 +97,10 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await expect(page.getByRole("article")).toContainText("101.00");
   await expect(page.getByRole("table")).toContainText("BTC / USDT");
   await expect(page.getByText("Binance live", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Watchlist BTC / USDT" }).click();
+  await expect(
+    page.getByRole("button", { name: "Watchlist (1)" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: /Details BTC/ }).click();
   await expect(page.getByTestId("summary")).toContainText("101.00");
   await expect(page.locator("figure path.recharts-line-curve")).toBeVisible();
@@ -96,11 +110,19 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await page.getByRole("button", { name: "Return to demo" }).click();
   await expect(page.getByText("Demo controls")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(6);
+  await expect(
+    page.getByRole("button", { name: "Watchlist (0)" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Watchlist DEMO14 / USDT" }).click();
   await page.getByRole("button", { name: "Try Binance" }).click();
   const btc = page.getByRole("article", { name: "BTC / USDT" });
   await expect(btc).toContainText("101.00");
+  await expect(
+    page.getByRole("button", { name: "Watchlist BTC / USDT" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("article")).toHaveCount(1);
   await expect(page.getByText("Demo controls")).toHaveCount(0);
+  expect(violations).toEqual([]);
 });
 test("card history is cached while filtering and refreshes without ticks", async ({
   page,
@@ -130,6 +152,136 @@ test("card history is cached while filtering and refreshes without ticks", async
   await expect(card).toContainText("Refresh unavailable");
   await expect(chart).toBeVisible();
   expect(requests).toBe(2);
+});
+test("snapshot age is not tick age; hidden minutes and a 429 do not cause replay", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let count = 0;
+  await page.route("**/api/v3/klines?**", (route) =>
+    ++count === 1 ? route.fallback() : route.fulfill({ status: 429 }),
+  );
+  const snapshot = page.waitForResponse((r) =>
+    r.url().includes("/api/snapshot"),
+  );
+  await page.goto("/?silent=1");
+  expect(await (await snapshot).json()).toMatchObject({
+    ageMs: 0,
+    source: "binance",
+  });
+  const card = page.getByRole("article");
+  await expect(card.getByRole("img")).toBeVisible();
+  await expect(card).toContainText("Unknown age");
+  const visible = (show: boolean) =>
+    page.evaluate((show) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: show ? "visible" : "hidden",
+      });
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: !show,
+      });
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    }, show);
+  await visible(false);
+  await page.clock.fastForward(181000);
+  expect(count).toBe(1);
+  await visible(true);
+  await page.clock.runFor(2000);
+  await expect(card).toContainText("Refresh unavailable");
+  await visible(false);
+  await visible(true);
+  await page.clock.fastForward(10000);
+  await expect(card.getByRole("img")).toBeVisible();
+  expect(count).toBe(2);
+});
+test("six visible pairs share one history request per key and resume in slots", async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-live-case": "six" });
+  await page.clock.install();
+  const symbols: string[] = [];
+  await page.route("**/api/v3/klines?**", (route) => {
+    symbols.push(
+      new URL(route.request().url()).searchParams.get("symbol") ?? "",
+    );
+    return route.fulfill({
+      json: [0, 60000].map((t) => [
+        t,
+        "97",
+        "100",
+        "96",
+        "99",
+        "1",
+        t + 59999,
+        "99",
+        1,
+        "1",
+        "99",
+        "0",
+      ]),
+    });
+  });
+  await page.goto("/?silent=1");
+  await expect(page.getByRole("article").getByRole("img")).toHaveCount(6);
+  expect(new Set(symbols).size).toBe(6);
+  expect(symbols).toHaveLength(6);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  });
+  await page.clock.runFor(500);
+  await page.clock.fastForward(125000);
+  expect(symbols).toHaveLength(6);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: false,
+    });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  });
+  await page.clock.runFor(1500);
+  await expect.poll(() => symbols.length).toBe(12);
+  expect(new Set(symbols.slice(6)).size).toBe(6);
+});
+test("filtering cancels pending card history and demo does not resume it", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = (url, init) => {
+      if (String(url).includes("/api/v3/klines?"))
+        init?.signal?.addEventListener("abort", () => {
+          document.documentElement.dataset.cancelled = "yes";
+        });
+      return original(url, init);
+    };
+  });
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let count = 0;
+  await page.route("**/api/v3/klines?**", async (route) => {
+    count++;
+    await pending;
+    await route.abort();
+  });
+  try {
+    await page.goto("/?silent=1");
+    await expect.poll(() => count).toBe(1);
+    await page.getByRole("button", { name: "Watchlist (0)" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-cancelled", "yes");
+  } finally {
+    release();
+  }
+  await page.getByRole("button", { name: "Return to demo" }).click();
+  await expect(page.getByRole("article")).toHaveCount(6);
+  expect(count).toBe(1);
 });
 test("history gaps fall back to session prices without mixing series", async ({
   page,

@@ -7,6 +7,8 @@ global.fetch = async (url, options) => {
   if (!target.includes("binance.vision")) return original(url, options);
   const path = new URL(target);
   const scenario = cases.getStore();
+  const assets =
+    scenario === "six" ? ["BTC", "ETH", "SOL", "ADA", "XRP", "BNB"] : ["BTC"];
   if (scenario === "network") throw Error("offline");
   if (scenario === "timeout")
     return new Promise((_, reject) =>
@@ -24,23 +26,21 @@ global.fetch = async (url, options) => {
       scenario === "missing"
         ? {}
         : {
-            symbols: [
-              {
-                symbol: "BTCUSDT",
-                baseAsset: "BTC",
-                quoteAsset: "USDT",
-                status: "TRADING",
-              },
-            ],
+            symbols: assets.map((baseAsset) => ({
+              symbol: `${baseAsset}USDT`,
+              baseAsset,
+              quoteAsset: "USDT",
+              status: "TRADING",
+            })),
           },
     );
   if (
     path.pathname.endsWith("/ticker/24hr") &&
     path.searchParams.get("type") === "MINI"
   )
-    return Response.json([
-      {
-        symbol: "BTCUSDT",
+    return Response.json(
+      assets.map((base) => ({
+        symbol: `${base}USDT`,
         lastPrice: scenario === "malformed" ? "NaN" : "99",
         openPrice: "98",
         highPrice: "102",
@@ -49,8 +49,8 @@ global.fetch = async (url, options) => {
         quoteVolume: "199",
         openTime: 1,
         closeTime: 86400001,
-      },
-    ]);
+      })),
+    );
   throw Error("Unexpected Binance request");
 };
 const http = require("node:http");

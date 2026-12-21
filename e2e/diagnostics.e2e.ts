@@ -188,7 +188,7 @@ test("keyboard, focus, themes and responsive layout", async ({
         name.toLowerCase(),
       );
       if (name === "System") continue;
-      for (const width of [360, 1280]) {
+      for (const width of [360, 768, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         expect(
           await page.evaluate(

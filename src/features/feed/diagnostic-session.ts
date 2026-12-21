@@ -17,7 +17,7 @@ export type Reading = {
     quote: string;
     symbol: string;
     samples: readonly number[];
-    ageSeconds: number;
+    ageSeconds: number | null;
     state: "stale" | "quiet" | "fresh" | "unknown";
   };
   connection: string;
@@ -147,7 +147,7 @@ export function startDemo(
       const selected = catalog?.get(symbol);
       if (!selected) continue;
       const pairAge = now() - row.at;
-      const ageSeconds = Math.floor(pairAge / 1000);
+      const ageSeconds = row.uncertain ? null : Math.floor(pairAge / 1000);
       const state = row.stale
         ? "stale"
         : row.uncertain
@@ -223,7 +223,12 @@ export function startDemo(
       for (const key of keys) {
         stamps.set(key, { at: started, epoch, snapshot: true });
         if (featured.includes(key) && !history.get(key)?.samples.length)
-          history.set(key, { samples: [], at: started, stale: false });
+          history.set(key, {
+            samples: [],
+            at: started,
+            stale: false,
+            uncertain: true,
+          });
       }
       sample();
     });
@@ -273,16 +278,18 @@ export function startDemo(
     freshness(key: string) {
       const stamp = stamps.get(key);
       if (!stamp) return "Unknown age";
+      if (stamp.snapshot)
+        return stamp.epoch === epoch
+          ? "Snapshot · Unknown age"
+          : "Snapshot · Stale · Unknown age";
       const elapsed = Math.max(0, sampledAt - stamp.at);
       const state =
         stamp.epoch !== epoch
           ? "Stale"
           : elapsed > 10000
             ? "No recent updates"
-            : stamp.snapshot
-              ? "Unknown"
-              : "Fresh";
-      return `${stamp.snapshot ? "Snapshot" : "Feed"} · ${state} · ${Math.floor(elapsed / 1000)}s`;
+            : "Fresh";
+      return `Feed · ${state} · Received ${Math.floor(elapsed / 1000)}s ago`;
     },
     view: market.view,
     hydrate(snapshot: Dashboard) {

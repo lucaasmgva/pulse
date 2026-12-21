@@ -45,7 +45,7 @@ export function createLiveFeed(options: Options) {
       throw new RangeError("Invalid cadence");
   const records = new Map<string, Stamp>();
   let priceSince: number | undefined, candleSince: number | undefined;
-  let lastPrice: number | undefined,
+  let lastPrice: Stamp | undefined,
     lastCandle: (Stamp & Pick<Candle, "openMs" | "closed">) | undefined;
   let lastPriceTraffic: number | undefined,
     lastCandleTraffic: number | undefined;
@@ -80,15 +80,14 @@ export function createLiveFeed(options: Options) {
     },
     onPrice(event, at, tracked) {
       if (tracked) options.onPrice?.(event.market.symbol, event.close);
-      lastPrice = at;
+      lastPrice = {
+        at,
+        generation: currentGeneration,
+        eventMs: event.eventMs,
+        valid: true,
+      };
       suspect = false;
-      if (tracked)
-        records.set(event.market.symbol, {
-          at,
-          generation: currentGeneration,
-          eventMs: event.eventMs,
-          valid: true,
-        });
+      if (tracked) records.set(event.market.symbol, lastPrice);
     },
     onCandle(event, at) {
       if (
@@ -119,6 +118,7 @@ export function createLiveFeed(options: Options) {
   const sync =
     options.snapshot && reconciliation(market, now, options.snapshot);
   function losePrices() {
+    if (lastPrice) lastPrice.valid = false;
     sync?.cancel();
     market.interrupt();
     for (const stamp of records.values()) stamp.valid = false;
@@ -134,7 +134,7 @@ export function createLiveFeed(options: Options) {
     suspect = false;
   }
   function check() {
-    const since = lastPrice ?? priceSince;
+    const since = lastPrice?.at ?? priceSince;
     if (since !== undefined && !suspect && now() - since > limits.priceGapMs) {
       suspect = true;
       losePrices();
@@ -258,7 +258,8 @@ export function createLiveFeed(options: Options) {
         priceSilent:
           activity !== undefined && now() - activity > limits.priceGapMs,
         coverageUncertain: suspect,
-        lastPriceMs: lastPrice,
+        lastPriceMs: lastPrice?.at,
+        feedFreshness: freshness(lastPrice, limits.priceMs),
         price: freshness(stamp, limits.priceMs),
         ageMs: stamp ? now() - stamp.at : undefined,
         priceGeneration: stamp?.generation,

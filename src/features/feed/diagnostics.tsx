@@ -8,7 +8,7 @@ import { notifications } from "../alerts/notifications";
 import { AlertPanel } from "../alerts/panel";
 import { alertPreferences } from "../alerts/preferences";
 import { type Candle, type Interval, pairFor } from "../coin/candles";
-import { Detail } from "../coin/detail";
+import { Detail, InitialDetail } from "../coin/detail";
 import { Board } from "../market/dashboard";
 import { Screener } from "../market/screener";
 import { append } from "../market/series";
@@ -120,7 +120,7 @@ function Demo({ snapshot }: { snapshot: Dashboard }) {
             generation={reading.epoch ?? 0}
           />
         ) : (
-          <p className="min-h-[44rem]">Connecting to the simulated feed…</p>
+          <InitialDetail snapshot={snapshot} symbol={pair.symbol} />
         )
       ) : (
         <Board snapshot={snapshot} session={active} reading={reading} />
@@ -325,7 +325,10 @@ function liveSession(
           ageSeconds: Math.floor(health.ageMs / 1000),
         });
     }
-    const silent = age === null ? now - start > 10000 : age > 5000;
+    const silent =
+      h.priceSilent ||
+      h.coverageUncertain ||
+      (age === null && now - start > 10000);
     report({
       ...initial,
       cards,
@@ -335,11 +338,11 @@ function liveSession(
       connection: h.status[0].toUpperCase() + h.status.slice(1),
       freshness: silent
         ? "No recent updates"
-        : age === null
-          ? "Unknown"
-          : age <= 3000
-            ? "Fresh"
-            : "No recent updates",
+        : h.feedFreshness === "fresh"
+          ? "Fresh"
+          : h.feedFreshness === "unknown"
+            ? "Unknown"
+            : "Last known price",
       reconnects: Math.max(0, h.generation - 1),
       age,
       last: age === null ? null : Date.now() - age,
@@ -363,7 +366,7 @@ function liveSession(
       const h = controller.health(key);
       return h.ageMs === undefined
         ? "Binance · Unknown age"
-        : `Binance · ${h.price === "stale" ? "No recent updates" : h.price} · ${Math.floor(h.ageMs / 1000)}s`;
+        : `Binance · ${h.price === "stale" ? "Last known price" : h.price === "fresh" ? "Recent update" : "Freshness unknown"} · Received ${Math.floor(h.ageMs / 1000)}s ago`;
     },
     observe(symbol: string, interval: Interval, receive: (c: Candle) => void) {
       candle = receive;
@@ -429,7 +432,7 @@ function Live({ snapshot }: { snapshot: Dashboard }) {
         <Board snapshot={snapshot} reading={reading} session={session} />
       )}
       {pair && !session && (
-        <p className="min-h-[44rem]">Loading market detail…</p>
+        <InitialDetail snapshot={snapshot} symbol={pair.symbol} />
       )}
       {pair && session && (
         <Detail

@@ -28,11 +28,13 @@ function labels(live: boolean) {
 }
 function Current({
   pair,
+  slot,
   session,
   card,
   connection,
 }: {
   pair: Pair;
+  slot: number;
   session: Session;
   card: Reading["card"];
   connection: string;
@@ -41,9 +43,27 @@ function Current({
   const common = labels(!!session.live);
   const close = useStore(session.view, (s) => select(s)?.close);
   const open = useStore(session.view, (s) => select(s)?.open);
-  const history = useQuery({
+  const [foreground, setForeground] = useState(false);
+  useEffect(() => {
+    if (!session.live) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function schedule() {
+      clearTimeout(timer);
+      if (document.hidden) setForeground(false);
+      else timer = setTimeout(() => setForeground(true), slot * 200);
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [session.live, slot]);
+  const history = useQuery<number[]>({
     queryKey: ["binance", pair.symbol, "1m", limit],
-    enabled: !!session.live && !!close && !!open,
+    enabled: (query) =>
+      !!session.live && foreground && !!close && !!open && !query.state.error,
+    refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const rows = await liveHistory(pair, "1m", signal, limit);
       if (
@@ -162,6 +182,7 @@ export function Board({
                 {session ? (
                   <Current
                     pair={pair}
+                    slot={keys.indexOf(symbol)}
                     session={session}
                     card={reading.cards?.get(symbol)}
                     connection={reading.connection}
@@ -179,10 +200,7 @@ export function Board({
                       open: Number(price.open),
                       samples,
                       history: live ? { unavailable: false } : undefined,
-                      ageSeconds:
-                        snapshot.ageMs === null
-                          ? null
-                          : Math.floor(snapshot.ageMs / 1000),
+                      ageSeconds: null,
                     }}
                   />
                 ) : (

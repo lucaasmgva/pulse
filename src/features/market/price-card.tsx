@@ -174,7 +174,7 @@ export function PriceCard({
             {status[state]}
           </p>
         )}
-        <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
+        <div className="flex flex-col flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm text-muted-foreground @lg:flex-row">
           <span>Transport: {connection}</span>
           {data && (
             <span
@@ -185,7 +185,7 @@ export function PriceCard({
               {status[state]} ·{" "}
               {data.ageSeconds === null
                 ? "Unknown age"
-                : `${data.ageSeconds}s ago`}
+                : `Received ${data.ageSeconds}s ago`}
             </span>
           )}
         </div>

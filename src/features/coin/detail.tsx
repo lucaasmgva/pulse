@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { z } from "../../lib/validation";
+import { type Dashboard, decodeSnapshot } from "../feed/dashboard-data";
 import type { Session } from "../market/screen";
 import { formatPrice } from "../market/series";
 import {
@@ -129,7 +130,8 @@ function Series({
       symbol,
       interval,
       seed,
-      generation,
+      // The deferred first dial reports generation 1 after the initial render.
+      session.live ? Math.max(1, generation) : generation,
       cursor,
     ],
     queryFn: ({ signal }): Promise<Candle[]> =>
@@ -284,6 +286,46 @@ function Series({
   );
 }
 
+function quote(close: string, live: boolean) {
+  return `${live ? formatPrice(Number(close)) : price.format(Number(close))} USDT`;
+}
+
+export function InitialDetail({
+  snapshot,
+  symbol,
+}: {
+  snapshot: Dashboard;
+  symbol: string;
+}) {
+  const live = snapshot.source === "binance";
+  const row = decodeSnapshot(snapshot).find(
+    (item) => item.market.symbol === symbol,
+  );
+  return (
+    <section
+      aria-label="Market snapshot"
+      className="min-h-[44rem] min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
+    >
+      <div>
+        <p className="text-sm text-muted-foreground">
+          {live ? "Binance" : "Demo"} · Last market price
+        </p>
+        <p className="text-3xl font-semibold">
+          {row ? quote(row.close, live) : "Unavailable"}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {row ? "Snapshot · Unknown age" : "Waiting for price data"}
+        </p>
+      </div>
+      <p>Loading market detail…</p>
+      <div
+        aria-hidden="true"
+        className="h-72 rounded-lg bg-muted-foreground/10"
+      />
+    </section>
+  );
+}
+
 export function Detail(props: Selection) {
   const { session, symbol } = props;
   const [client] = useState(() => new QueryClient());
@@ -316,7 +358,7 @@ export function Detail(props: Selection) {
   return (
     <section
       aria-label="Market detail"
-      className="min-h-96 min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
+      className="min-h-[44rem] min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -324,9 +366,7 @@ export function Detail(props: Selection) {
             {session.live ? "Binance" : "Demo"} · Last market price
           </p>
           <p className="text-3xl font-semibold">
-            {close
-              ? `${session.live ? formatPrice(Number(close)) : price.format(Number(close))} USDT`
-              : "Unavailable"}
+            {close ? quote(close, !!session.live) : "Unavailable"}
           </p>
           <p className="text-sm text-muted-foreground">
             {covered ? age : "Switch to Burst for this pair’s price stream."}

@@ -273,6 +273,37 @@ function live(comparable = true) {
     health: () => feed.health("ABTC"),
   };
 }
+it("distinguishes a recent receipt from event expiry and broken continuity", () => {
+  const { feed, tick, health, s } = live();
+  expect(health().feedFreshness).toBe("unknown");
+  tick("99", "ABTC", 700);
+  vi.advanceTimersByTime(100);
+  expect(health()).toMatchObject({
+    feedFreshness: "fresh",
+    price: "fresh",
+    ageMs: 100,
+  });
+  vi.advanceTimersByTime(1);
+  expect(health()).toMatchObject({
+    feedFreshness: "stale",
+    price: "stale",
+    ageMs: 101,
+    priceSilent: false,
+  });
+  tick("101", "ABTC", 1200);
+  expect(feed.view.select("ABTC")(feed.view.getState())?.close).toBe("99");
+  tick("99", "BBTC");
+  expect(health()).toMatchObject({ feedFreshness: "fresh", price: "stale" });
+  tick("99");
+  s.onerror?.(new Event("error"));
+  expect(health()).toMatchObject({
+    feedFreshness: "unknown",
+    price: "stale",
+    ageMs: 0,
+  });
+  expect(feed.alerts()[0].state).toBe("pending");
+  feed.dispose();
+});
 it("does not treat an open socket or unknown source age as a fresh price", () => {
   const { feed, health, tick } = live(false);
   expect(health()).toMatchObject({
