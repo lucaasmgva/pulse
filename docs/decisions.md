@@ -12,6 +12,10 @@ Reviewed the Next [component composition](https://nextjs.org/docs/app/getting-st
 
 **Correction (CI #22):** A visible overview alone did not establish that the brand link had changed the fragment. Use Playwright 1.66.0 [URL assertions](https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-url) alongside visibility, then check the pressed state, document theme, [browser cookie](https://playwright.dev/docs/api/class-browsercontext#browser-context-cookies) and server response on reload. This ties the test to the public fragment, but distinguishes navigation from selection and persistence failures. Review these signals if WebKit fails again rather than increasing timeouts or changing cookie handling without a reproduction.
 
+**Correction (CI #23):** Selection passed but the context cookie was missing. The earlier Cookie Store fallback handled exceptions, not silent rejection. Use one host-only [document cookie](https://html.spec.whatwg.org/multipage/dom.html#dom-document-cookie) on explicit selection with path `/`, SameSite=Lax, a one-year maximum age and Secure on HTTPS. Read back the exact pair; a mismatch or exception leaves the visual preference active with a warning. The synchronous cost is limited to deliberate theme changes. Avoid competing writes through the [asynchronous API](https://cookiestore.spec.whatwg.org/). Readback alone cannot prove delivery. Keep both cookie assertions mandatory using [Playwright soft assertions](https://playwright.dev/docs/test-assertions#soft-assertions) so the reload can also check the server-rendered root. Revisit if these signals diverge. The simulated failure does not identify the Ubuntu cause.
+
+**In one sentence:** Verify the preference separately from the visual change and confirm it survives a server render.
+
 **In one sentence:** Prioritize prices and search without creating another session or hiding the controls needed to recover from a failure.
 
 ## 11.4 Price age and history
@@ -98,7 +102,7 @@ The README mixed current setup with old failures, later corrections and experime
 
 **In one sentence:** Observability is local-only until an external service is authorized.
 
-**Pending items.** Binance terms and redistribution rights ambiguous (documented above). Live mode not activated in the public demo. Field performance metrics (INP, real-user CLS) require traffic and consent. No Sentry, no analytics, no background monitoring. Correction: WebKit theme persistence now works via `document.cookie` fallback when Cookie Store API is unavailable.
+**Pending items.** Binance terms and redistribution rights ambiguous (documented above). Live mode not activated in the public demo. Field performance metrics (INP, real-user CLS) require traffic and consent. No Sentry, no analytics, no background monitoring. Correction: the earlier WebKit `document.cookie` fallback was replaced by [verified theme writes](#121-market-navigation) after CI #23.
 
 **Correction (2026-12-21):** The milestone 10 owner confirmation supersedes the pending status for live redistribution. See the [baseline](development-log.md#111-baseline).
 

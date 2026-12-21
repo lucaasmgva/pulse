@@ -259,15 +259,22 @@ test.describe("Market shortcuts", () => {
     await dark.tap();
     await expect(dark).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect
+    const stored = await page.evaluate(() =>
+      document.cookie.split(/;\s*/).includes("pulse-theme=dark"),
+    );
+    // Report both cookie views and the server result even if one view fails.
+    const checkCookie = expect.configure({ soft: true });
+    checkCookie(stored, "Dark cookie visible in the document").toBe(true);
+    await checkCookie
       .poll(
         async () =>
           (await page.context().cookies()).find((c) => c.name === "pulse-theme")
             ?.value,
+        { message: "Dark cookie visible in the browser context" },
       )
       .toBe("dark");
     const response = await page.reload();
-    expect(await response?.text()).toContain('data-theme="dark"');
+    expect(await response?.text()).toMatch(/<html\b[^>]*\bdata-theme="dark"/);
     await expect(dark).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("link", { name: "Details DEMO14 / USDT" }).tap();
     await expect(page.getByTestId("summary")).toBeVisible();
@@ -275,6 +282,36 @@ test.describe("Market shortcuts", () => {
     await jump("Pulse markets").tap();
     await expect(page.getByRole("table")).toBeVisible();
   });
+});
+
+test("theme survives a silent Cookie Store write and warns if cookies are blocked", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "cookieStore", {
+      value: { set: async () => undefined },
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("table")).toBeVisible();
+  const warning = page.getByText(/could not save this choice/);
+  await button(page, "Light").click();
+  await expect(button(page, "Light")).toHaveAttribute("aria-pressed", "true");
+  await expect(warning).toHaveCount(0);
+  const response = await page.reload();
+  expect(await response?.text()).toMatch(/<html\b[^>]*\bdata-theme="light"/);
+  await expect(page.getByRole("table")).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "cookie", {
+      get: () => "pulse-theme=light",
+      set: () => undefined,
+    });
+  });
+  await button(page, "Dark").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(warning).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Light")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("detail shares the active feed, streams closes and preserves keyboard access", async ({

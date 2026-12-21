@@ -51,7 +51,7 @@ coin/[symbol]/page.tsx                            │   └ Board / Screener / D
 /api/klines  → demo candle history                │   ├ same market store + alert evaluator
                                                   │   └ Board / Screener / Health / AlertPanel / Detail
 Theme: cookie → server HTML → CSS color-scheme    │
-       ThemePicker → cookieStore || document.cookie│ PULSE_E2E=1 → Intercepted (test-only loopback)
+       ThemePicker → write and verify cookie      │ PULSE_E2E=1 → Intercepted (test-only loopback)
 ```
 
 ## Decisions
@@ -59,6 +59,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 **12.1 - Market navigation.** Pulse links to the overview. The screener follows the cards, with shortcuts to alerts, feed health and the demo simulator when available. Instead of a drawer, visible links wrap on small screens. This costs space above the first card but avoids hiding connection warnings. [Review the layout](docs/decisions.md#121-market-navigation) when watchlists and search change.
 
 **Correction (CI #22):** The overview can be visible before its URL changes. Check the destination before testing theme persistence rather than extending the cookie timeout. [Revisit if WebKit fails again](docs/development-log.md#121-structure-and-hierarchy); local timing does not establish the CI cause.
+
+**Correction (CI #23):** Navigation and selection passed, but the cookie check still failed. A simulated silent write lost the preference without warning. Use one synchronous write and read per explicit choice instead of relying on exceptions. Warn when the choice is temporary. [Revisit](docs/decisions.md#121-market-navigation) if browser and server results disagree.
+
+**In one sentence:** Applying a theme and saving it for the next page are different outcomes.
 
 **In one sentence:** Keep market tasks first and diagnostics one link away, without restarting the feed.
 
