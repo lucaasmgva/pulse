@@ -56,6 +56,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**12.3 - Screener and alert forms.** Prices can change while the ranking stays fixed. Show its UTC capture time beside the controls rather than sorting on every tick. Mobile users scroll one table instead of losing columns. Revisit the [layout and alert feedback](docs/decisions.md#123-screener-and-alert-forms) if device testing reveals hidden actions.
+
+**In one sentence:** Refresh rankings updates the comparison, not the feed.
+
 **12.2 - Cards and charts.** Actions below each card moved with its content. Put the watchlist star beside the pair link instead of making the entire card clickable. Long labels can add height, but neither control covers the other. Revisit if [zoom or keyboard checks](docs/decisions.md#122-cards-and-charts) show clipping or lost focus.
 
 **In one sentence:** The header holds the actions; the footer explains how recent this pair’s price is.

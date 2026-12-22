@@ -19,6 +19,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useStore } from "zustand";
+import { Button } from "@/components/ui/button";
 import { AlertShortcut } from "../alerts/shortcut";
 import { Favorite } from "./favorite";
 import {
@@ -43,7 +44,15 @@ const percent = new Intl.NumberFormat("en-US", {
 });
 const focus =
   "focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2";
-const control = `${focus} rounded-lg border border-muted-foreground bg-card px-3 min-h-11`;
+const control = `${focus} min-h-12 min-w-0 rounded-lg border border-muted-foreground bg-background px-3 text-base font-normal`;
+const clock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  hourCycle: "h23",
+  timeStyle: "medium",
+});
+function ranking(session: Session) {
+  return { data: capture(session), fixedAt: new Date() };
+}
 const columns: ColumnDef<Entry>[] = [
   { id: "pair", accessorFn: (r) => r.pair.symbol, sortingFn: "alphanumeric" },
   { accessorKey: "price", sortingFn: "basic", sortUndefined: "last" },
@@ -107,7 +116,7 @@ export const MarketRow = memo(function MarketRow({
       <td className="text-center">
         {pair.status === "TRADING" && <AlertShortcut symbol={pair.symbol} />}
       </td>
-      <td className="px-3 text-right">
+      <td className="px-3 text-right font-medium tabular-nums">
         {close
           ? `${price.format(Number(close))} ${pair.quoteAsset}`
           : "Unavailable"}
@@ -200,12 +209,19 @@ const Results = memo(function Results({
   }, [rows]);
   return (
     <>
-      <p className="text-sm">
-        {rows.length} of {data.length} markets
-        {!column && " · Best matches first"}
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+        <p className="font-medium">
+          {rows.length} of {data.length} markets
+          {column
+            ? ` · ${labels[column]} ${desc ? "descending" : "ascending"}`
+            : " · Best matches first"}
+        </p>
+        <p className="font-medium text-primary @min-[66rem]:hidden">
+          <span aria-hidden="true">↔ </span>Scroll for more columns
+        </p>
+      </div>
       <section
-        className={`max-h-96 overflow-auto rounded-lg border border-border ${focus}`}
+        className={`max-h-96 overflow-auto overscroll-x-contain scroll-pt-12 rounded-lg border border-border ${focus}`}
         ref={viewport}
         aria-label="Scrollable markets"
         tabIndex={-1}
@@ -215,7 +231,7 @@ const Results = memo(function Results({
             session.live ? "Binance spot markets" : "Demo spot markets"
           }
           aria-rowcount={rows.length + 1}
-          className="w-full min-w-[62rem] table-fixed whitespace-nowrap text-sm"
+          className="w-full min-w-[66rem] table-fixed whitespace-nowrap text-sm tabular-nums"
         >
           <thead className="sticky top-0 z-10 bg-background">
             <tr aria-rowindex={1}>
@@ -234,7 +250,11 @@ const Results = memo(function Results({
                       key={key}
                       scope="col"
                       className={
-                        key === "pair" ? "w-1/5 text-left" : "w-1/6 text-right"
+                        key === "pair"
+                          ? "w-48 text-left"
+                          : key === "price"
+                            ? "w-56 text-right"
+                            : "w-40 text-right"
                       }
                       aria-sort={
                         key !== column
@@ -265,7 +285,7 @@ const Results = memo(function Results({
                             el.scrollTop = top;
                           }
                         }}
-                        className={`${focus} min-h-12 px-3`}
+                        className={`${focus} min-h-12 px-3 font-semibold hover:underline ${column === key ? "text-primary underline underline-offset-4" : ""}`}
                         onClick={() => onSort(key)}
                       >
                         {labels[key]}{" "}
@@ -283,12 +303,15 @@ const Results = memo(function Results({
           </thead>
           <VirtualBody rows={rows} session={session} viewport={viewport} />
         </table>
-        {!rows.length && (
-          <p className="p-4">
-            No matching markets. Try another search or movement.
-          </p>
-        )}
       </section>
+      {!rows.length && (
+        <p
+          role="status"
+          className="rounded-lg bg-background p-4 text-sm text-muted-foreground"
+        >
+          No matching markets. Try another search or movement.
+        </p>
+      )}
     </>
   );
 });
@@ -301,7 +324,7 @@ export const Screener = memo(function Screener({
   session: Session;
 }) {
   const [screen, setScreen] = useState(current);
-  const [data, setData] = useState(() => capture(session));
+  const [{ data, fixedAt }, setRanking] = useState(() => ranking(session));
   const q = useDeferredValue(screen.q);
   const search = useRef<HTMLInputElement>(null);
   const typing = useRef(false);
@@ -312,7 +335,7 @@ export const Screener = memo(function Screener({
       const url = screenUrl(location.href, next);
       if (url !== location.href) history.replaceState(null, "", url);
       setScreen(next);
-      setData(capture(session));
+      setRanking(ranking(session));
     }
     restore();
     window.addEventListener("popstate", restore);
@@ -324,12 +347,12 @@ export const Screener = memo(function Screener({
     else if (url !== location.href) history.pushState(null, "", url);
     typing.current = search;
     setScreen(next);
-    if (!search) setData(capture(session));
+    if (!search) setRanking(ranking(session));
   }
   return (
     <section
       aria-labelledby="screener"
-      className="min-w-0 space-y-4 rounded-xl bg-card p-4 sm:p-6"
+      className="@container min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6"
     >
       <h2
         id="screener"
@@ -338,18 +361,15 @@ export const Screener = memo(function Screener({
       >
         Market screener · {session.live ? "Binance" : "Demo"}
       </h2>
-      <p id="scroll-help" className="text-sm text-muted-foreground">
-        Prices update continuously. Movement and order stay fixed until you
-        change them or refresh rankings. Scroll for more columns. On a column
-        button, use ↑ / ↓, Page Up / Down, Home or End to scroll.
-      </p>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-0 flex-auto gap-1 text-sm">
+      <div className="grid min-w-0 items-end gap-3 @md:grid-cols-2 @3xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+        <label className="grid min-w-0 gap-1 text-sm font-medium">
           Search pairs
           <input
             ref={search}
             type="search"
-            className={`${control} min-w-0`}
+            className={control}
+            autoCapitalize="none"
+            spellCheck={false}
             maxLength={48}
             placeholder={session.live ? "BTC / USDT" : "DEMO14 / USDT"}
             value={screen.q}
@@ -359,7 +379,7 @@ export const Screener = memo(function Screener({
             onChange={(e) => update({ ...screen, q: e.target.value }, true)}
           />
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="grid min-w-0 gap-1 text-sm font-medium">
           Movement
           <select
             className={control}
@@ -375,25 +395,41 @@ export const Screener = memo(function Screener({
             <option value="down">Losers</option>
           </select>
         </label>
-        <button
+        <Button
           type="button"
-          className={`${control} text-primary`}
-          onClick={() => setData(capture(session))}
+          className="border-primary bg-primary text-primary-foreground"
+          aria-describedby="ranking-time"
+          onClick={() => setRanking(ranking(session))}
         >
           Refresh rankings
-        </button>
+        </Button>
         {screen.sort && searchTerm(screen.q) && (
-          <button
+          <Button
             type="button"
-            className={`${control} text-primary`}
+            className="text-primary"
             onClick={() => {
               search.current?.focus();
               update({ ...screen, sort: null, desc: false });
             }}
           >
             Use relevance
-          </button>
+          </Button>
         )}
+      </div>
+      <div className="space-y-1 text-sm text-muted-foreground">
+        <p id="ranking-time">
+          <strong className="font-semibold text-foreground">
+            Rankings fixed at{" "}
+            <time dateTime={fixedAt.toISOString()}>
+              {clock.format(fixedAt)} UTC
+            </time>
+          </strong>{" "}
+          · Prices update independently. Refresh to update movement and ranking
+          values.
+        </p>
+        <p id="scroll-help">
+          On a column button, use ↑ / ↓, Page Up / Down, Home or End to scroll.
+        </p>
       </div>
       <Results
         session={session}

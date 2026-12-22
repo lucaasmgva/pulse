@@ -621,6 +621,54 @@ test("recycling a focused row returns focus to the sticky pair header", async ({
       .getByRole("link", { name: "DEMO2 / USDT", exact: true }),
   ).toBeInViewport();
 });
+test("ranking time follows captures, not typing or ticks; keyboard scroll stays in the table", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await button(page, "Burst").click();
+  const table = page.getByRole("table");
+  await expect(table).toHaveAttribute("aria-rowcount", "301");
+  const clock = page.locator("#ranking-time time");
+  await expect(clock).toHaveText(/^\d\d:\d\d:\d\d UTC$/);
+  const stamp = await clock.getAttribute("datetime");
+  if (!stamp) throw Error("Missing ranking time");
+  const view = page.getByRole("region", { name: "Scrollable markets" });
+  const hint = page.getByText(/Scroll for more columns/);
+  await expect(hint).toBeVisible();
+  expect(await view.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    true,
+  );
+  const input = page.getByRole("searchbox");
+  await input.fill("demo2");
+  await expect(table).toHaveAttribute("aria-rowcount", "112");
+  const header = button(page, "Pair");
+  await header.focus();
+  for (const key of [
+    "ArrowDown",
+    "PageDown",
+    "ArrowUp",
+    "PageUp",
+    "End",
+    "Home",
+  ]) {
+    const previous = await view.evaluate((el) => el.scrollTop);
+    await header.press(key);
+    const top = await view.evaluate((el) => el.scrollTop);
+    if (["ArrowDown", "PageDown", "End"].includes(key))
+      expect(top).toBeGreaterThan(previous);
+    else expect(top).toBeLessThan(previous);
+    await expect(header).toBeFocused();
+  }
+  await expect(clock).toHaveAttribute("datetime", stamp);
+  await button(page, "Refresh rankings").click();
+  await expect(clock).not.toHaveAttribute("datetime", stamp);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(hint).toBeHidden();
+  await expect(table.locator('tr[aria-rowindex="2"]')).toContainText(
+    "DEMO2 / USDT",
+  );
+});
 test("catalog, keyboard scrolling and stable order under burst", async ({
   page,
 }) => {
@@ -648,9 +696,12 @@ test("catalog, keyboard scrolling and stable order under burst", async ({
   const first = table.locator('tr[aria-rowindex="2"]');
   await expect(first).toContainText(/\d+ USDT/);
   const id = await first.locator("th").innerText();
+  const clock = page.locator("#ranking-time time");
+  const fixedAt = await clock.getAttribute("datetime");
   const count = page.getByText(/Accepted items:/);
   const before = await count.innerText();
   await expect(count).not.toHaveText(before, { timeout: 6000 });
+  expect(await clock.getAttribute("datetime")).toBe(fixedAt);
   await expect(first.locator("th")).toHaveText(id);
   await expect(price).toBeFocused();
   await button(page, "Disconnect").click();

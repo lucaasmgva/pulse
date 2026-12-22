@@ -21,7 +21,7 @@ const when = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 const field =
-  "min-h-12 min-w-0 rounded-lg border border-muted-foreground bg-background px-3 focus-visible:outline-2 focus-visible:outline-ring";
+  "min-h-12 min-w-0 w-full scroll-my-4 rounded-lg border border-muted-foreground bg-background px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 aria-invalid:border-loss";
 const states = {
   pending: "Pending · waiting for a fresh price",
   armed: "Armed · watching for a crossing",
@@ -65,7 +65,7 @@ export function AlertPanel(props: Props) {
   );
   const [direction, setDirection] = useState<Alert["direction"]>("above");
   const [threshold, setThreshold] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"threshold" | "save" | "">("");
   const [permission, setPermission] = useState("off");
   // The draft survives demo restarts; the prepared crossing belongs to one session.
   const [simulation, setSimulation] = useState<{
@@ -138,7 +138,7 @@ export function AlertPanel(props: Props) {
     }
   }
   return (
-    <Card>
+    <Card className="min-w-0 p-4 sm:p-6">
       <section
         aria-labelledby="alerts-title"
         className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
@@ -207,16 +207,17 @@ export function AlertPanel(props: Props) {
         <form
           id="alert-settings"
           aria-label="Alert settings"
-          onChange={() => setDirty(true)}
-          className="grid min-w-0 gap-3 md:grid-cols-3"
+          onChange={() => {
+            setDirty(true);
+            if (error === "save") setError("");
+          }}
+          className="grid min-w-0 gap-4 border-y border-border py-4 md:grid-cols-3 [&_label]:font-medium"
           onSubmit={(event) => {
             event.preventDefault();
             if (!pair) return;
             const value = positiveDecimal.safeParse(threshold.trim());
             if (!value.success) {
-              setError(
-                "Enter a positive decimal using a period, for example 100.25.",
-              );
+              setError("threshold");
               input.current?.focus();
               return;
             }
@@ -230,9 +231,7 @@ export function AlertPanel(props: Props) {
               });
               reset();
             } catch {
-              setError(
-                "Cannot save this alert. Check market coverage and the alert limit.",
-              );
+              setError("save");
             }
           }}
         >
@@ -243,6 +242,8 @@ export function AlertPanel(props: Props) {
                 className={field}
                 maxLength={48}
                 value={query}
+                autoCapitalize="none"
+                spellCheck={false}
                 aria-controls="alert-symbol"
                 aria-describedby="alert-options"
                 onChange={(event) => {
@@ -274,6 +275,7 @@ export function AlertPanel(props: Props) {
             Alert pair
             <select
               id="alert-symbol"
+              aria-describedby="alert-options"
               required
               className={field}
               value={pair?.symbol ?? ""}
@@ -313,8 +315,10 @@ export function AlertPanel(props: Props) {
               maxLength={48}
               required
               value={threshold}
-              aria-invalid={!!error}
-              aria-describedby={error ? "alert-error" : undefined}
+              aria-invalid={error === "threshold"}
+              aria-describedby={
+                error === "threshold" ? "alert-error" : undefined
+              }
               onChange={(e) => {
                 setThreshold(e.target.value);
                 setError("");
@@ -325,14 +329,22 @@ export function AlertPanel(props: Props) {
             <p
               id="alert-error"
               role="alert"
-              className="text-loss md:col-span-3"
+              className="rounded-lg border border-loss p-3 text-sm font-medium text-loss md:col-span-3"
             >
-              {error}
+              {error === "threshold"
+                ? "Enter a positive decimal using a period, for example 100.25."
+                : "Cannot save this alert. Check market coverage and the alert limit."}
             </p>
           )}
-          <div className="flex flex-wrap gap-3 md:col-span-3">
+          {!edit && alerts.length >= alertLimit && (
+            <p className="text-sm text-caution md:col-span-3">
+              Alert limit reached. Remove an alert to create another.
+            </p>
+          )}
+          <div className="grid gap-3 sm:flex sm:flex-wrap md:col-span-3">
             <Button
               type="submit"
+              className="border-primary bg-primary text-primary-foreground"
               disabled={!pair || (!edit && alerts.length >= alertLimit)}
             >
               {edit ? "Save changes" : "Create alert"}
@@ -359,7 +371,13 @@ export function AlertPanel(props: Props) {
           {announcement && <p key={sequence}>{announcement}</p>}
         </div>
         {!alerts.length ? (
-          <p className="text-sm text-muted-foreground">No alerts yet.</p>
+          <div className="rounded-lg bg-background p-4 text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">No alerts yet.</p>
+            <p>
+              Choose a pair and set a threshold, or use Set alert in the
+              screener.
+            </p>
+          </div>
         ) : (
           <ul className="divide-y divide-border">
             {alerts.map((a) => {
@@ -367,7 +385,7 @@ export function AlertPanel(props: Props) {
               return (
                 <li
                   key={a.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-4"
+                  className="flex flex-wrap items-center justify-between gap-3 py-4 tabular-nums"
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="font-semibold">
@@ -391,7 +409,11 @@ export function AlertPanel(props: Props) {
                       </p>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <fieldset className="flex min-w-0 flex-wrap gap-2">
+                    <legend className="sr-only">
+                      Actions for {a.symbol} at or {a.direction} {a.threshold}{" "}
+                      {a.quoteAsset}
+                    </legend>
                     <Button
                       type="button"
                       disabled={!available || !!edit}
@@ -422,6 +444,7 @@ export function AlertPanel(props: Props) {
                     )}
                     <Button
                       type="button"
+                      className="text-loss"
                       onClick={() => {
                         rule("remove", a.id);
                         if (edit === a.id) reset();
@@ -430,7 +453,7 @@ export function AlertPanel(props: Props) {
                     >
                       Remove
                     </Button>
-                  </div>
+                  </fieldset>
                 </li>
               );
             })}

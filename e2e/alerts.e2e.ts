@@ -92,6 +92,12 @@ test.describe("Contextual alerts", () => {
     await expect(button("Create alert")).toBeDisabled();
     await filter.press("Tab");
     await expect(pair).toBeFocused();
+    await pair.press("Shift+Tab");
+    await expect(filter).toBeFocused();
+    await filter.press("Escape");
+    await expect(filter).toHaveValue("demo3");
+    await filter.press("Tab");
+    await expect(pair).toBeFocused();
     await pair.selectOption("DEMO30USDT");
     await expect(pair).toHaveValue("DEMO30USDT");
     await filter.fill(" demo300 / usdt ");
@@ -193,7 +199,13 @@ test("demo crosses once away from the watchlist across routes and intervals", as
   await page.getByLabel("Threshold (USDT)").fill("0");
   await button("Save changes").click();
   await expect(panel.getByRole("alert")).toContainText("positive decimal");
+  const invalid = page.getByLabel("Threshold (USDT)");
+  await expect(invalid).toBeFocused();
+  await expect(invalid).toHaveAttribute("aria-invalid", "true");
+  await expect(invalid).toHaveAccessibleDescription(/positive decimal/);
   await page.getByLabel("Threshold (USDT)").fill("90.50");
+  await expect(invalid).toHaveAttribute("aria-invalid", "false");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
   await page
     .getByRole("combobox", { name: "Condition", exact: true })
     .selectOption("below");

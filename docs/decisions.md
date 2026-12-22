@@ -1,5 +1,13 @@
 # Decisions
 
+## 12.3 Screener and alert forms
+
+The sticky header and right-aligned prices already worked, but the ranking had no visible capture time. Store a client timestamp with each existing snapshot. Show UTC, not exchange time or individual price age. Typing and ticks leave the snapshot alone; refresh, movement, sort and navigation restoration capture again. Keep [TanStack Table sorting](https://tanstack.com/table/v8/docs/guide/sorting) (8.21.3) and the logical row indices. Use [Tailwind container queries](https://tailwindcss.com/docs/responsive-design) (4.3.5) rather than a second mobile table. Stable numeric columns cost 64 extra CSS pixels of horizontal scrolling at small widths. Show a hint and keep empty feedback outside that scroll area.
+
+Use the shared button and [native groups](https://www.w3.org/WAI/tutorials/forms/grouping/) for each rule. A save failure does not mean the threshold is invalid. Stacking actions costs vertical space but leaves room for the error and the controls. Revisit if [device checks](development-log.md#123-screener-and-alert-forms) show obscured inputs or if longer quotes overlap adjacent values. Emulation is not device verification.
+
+**In one sentence:** A ranking is a snapshot, a price has its own age, and an alert watches accepted events independently of both.
+
 ## 12.2 Cards and charts
 
 Variable captions used to push both actions below the card. Keep the existing keyboard order: the watchlist button comes first, followed by the pair as a [Next link](https://nextjs.org/docs/app/api-reference/components/link) with prefetch disabled. A whole-card link would compete with the button. The replay benchmark has no navigation target, so it renders a plain heading. Its workload is unchanged, but the rendered component changed; do not compare timings across revisions without a new baseline.

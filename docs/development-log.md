@@ -1,5 +1,13 @@
 # Development log
 
+## 12.3 Screener and alert forms
+
+Milestone 12, Windows, 2026-12-22 per local measurement clock. Last accepted: 12.2 on `d8eb757`. Local SHA-256 `53c29ec7c686b3f9d65b41c65864d249e115a36d26e87f2574e19e714c0c6c3b` over sorted tracked and untracked `src` and `e2e` paths, each followed by NUL and working bytes. Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production builds, Playwright 1.66.0. [Design decisions](decisions.md#123-screener-and-alert-forms). Remote CI and deployment unverified for this tree. Next after acceptance: 14.1.
+
+Local scripts and captures outside Git: `node check.cjs before` and `node check.cjs after`, Chromium demo Burst seed 42, reduced motion. One search, refresh, sort, relevance, invalid threshold, create, edit, cancel and remove flow per width (360/390/768/1280/1440 × 840) and theme (light/dark/system with dark OS). 15/15 each, two captures per combination per build, 60 total. Page width stayed within the viewport; table content at 360 grew from 992 to 1056 px. Final axe samples covered the screener and invalid form at 360 and 1280 in light and dark. The 390 dark run used 120 ms latency and 1 MB/s throughput. At 360, checked reduced height, landscape and 200% CSS zoom at 720 px. Dynamic prices and times vary.
+
+`node resume.cjs`: one 360 × 800 Chromium run, 15 targets at least 44 × 44 CSS px, decimal input hint present, query, ranking time and draft retained after simulated freeze/resume, submit passed. Reduced viewport height is a keyboard proxy, not a native keyboard test. No physical device, native zoom or manual screen reader verification. Frozen install, typecheck, Vitest 96/96, Next and Storybook builds passed. Replaced a nonsemantic action group flagged by Biome with a fieldset. Final `pnpm e2e --reporter=list`: 159/159 across Chromium, Firefox and WebKit, two workers, exit 0. Audit clean, exit 0.
+
 ## 12.2 Cards and charts
 
 2026-12-21, Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production builds. Last accepted: 13.3 on `4e155f5`. Local SHA-256 `dff76235d51e4f14f0dc61e9c4bbfe20464cdeec6c2f0d1b8588197ccb5f771c` over sorted tracked and untracked paths under `src`, `e2e`, `.storybook` plus `bench/cards.tsx`, each followed by NUL and working bytes. See [layout decisions](decisions.md#122-cards-and-charts). CI and deployment unverified for this tree. Next after acceptance: 12.3.
