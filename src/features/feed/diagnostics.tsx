@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { notifications } from "../alerts/notifications";
 import { AlertPanel } from "../alerts/panel";
 import { alertPreferences } from "../alerts/preferences";
+import { AlertShortcuts } from "../alerts/shortcut";
 import { type Candle, type Interval, pairFor } from "../coin/candles";
 import { Detail, InitialDetail } from "../coin/detail";
 import { Board } from "../market/dashboard";
@@ -174,6 +175,7 @@ function Demo({ snapshot, shell }: SessionProps) {
                       <Button
                         type="button"
                         key={key}
+                        disabled={!active}
                         aria-pressed={profile === key}
                         onClick={() => {
                           if (key !== profile) {
@@ -241,7 +243,6 @@ function Demo({ snapshot, shell }: SessionProps) {
             </div>
             {active && (
               <AlertPanel
-                key={`alerts-${active.profile}-${active.seed}`}
                 preferences={preferences}
                 mode="demo"
                 catalog={active.catalog}
@@ -622,11 +623,13 @@ export function Diagnostics({
   if (snapshot)
     return (
       <WatchlistProvider key={snapshot.source} source={snapshot.source}>
-        {snapshot.source === "demo" ? (
-          <Demo snapshot={snapshot} shell={shell} />
-        ) : (
-          <Live snapshot={snapshot} shell={shell} />
-        )}
+        <AlertShortcuts>
+          {snapshot.source === "demo" ? (
+            <Demo snapshot={snapshot} shell={shell} />
+          ) : (
+            <Live snapshot={snapshot} shell={shell} />
+          )}
+        </AlertShortcuts>
       </WatchlistProvider>
     );
   return (

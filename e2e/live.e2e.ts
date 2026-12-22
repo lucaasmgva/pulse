@@ -22,6 +22,28 @@ test("exact market precedes substring unless a column is explicitly selected", a
   await expect(page).not.toHaveURL(/sort=/);
 });
 const connections = new WeakMap<object, number>();
+test("live alert filter distinguishes the exact pair from a substring without reconnecting", async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-live-case": "search" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Set alert for BNSOLUSDT" }).click();
+  const pair = page.getByLabel("Alert pair");
+  await expect(pair).toHaveValue("BNSOLUSDT");
+  await page.getByLabel("Filter markets").fill("sol / usdt");
+  await expect(pair).toHaveValue("SOLUSDT");
+  await expect(pair.getByRole("option")).toHaveText([
+    "SOL / USDT",
+    "BNSOL / USDT",
+  ]);
+  await page.getByLabel("Threshold (USDT)").fill("101.50");
+  await page.getByRole("button", { name: "Create alert", exact: true }).click();
+  await expect(
+    page.getByText("SOLUSDT ≥ 101.50 USDT", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/Pending ·/)).toBeVisible();
+  expect(connections.get(page)).toBe(1);
+});
 test.beforeEach(async ({ page }) => {
   await page.route("https://data-api.binance.vision/**", (route) => {
     const url = new URL(route.request().url());

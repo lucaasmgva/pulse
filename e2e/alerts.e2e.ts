@@ -26,6 +26,131 @@ test.beforeEach(async ({ page }) => {
     Object.assign(window, { notificationCalls: calls });
   });
 });
+test.describe("Contextual alerts", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
+  test("starts from both surfaces without silently replacing an edit", async ({
+    page,
+  }) => {
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const pair = page.getByLabel("Alert pair");
+    const threshold = page.getByLabel("Threshold (USDT)");
+    await page.goto("/");
+    await button("Set alert for DEMO2USDT").tap();
+    await expect(pair).toHaveValue("DEMO2USDT");
+    await expect(threshold).toBeFocused();
+    await threshold.fill("12.50");
+    await button("Create alert").press("Enter");
+    await expect(page.getByText("DEMO2USDT ≥ 12.50 USDT")).toBeVisible();
+    await button("Edit").click();
+    await threshold.fill("13.25");
+    await page.getByRole("link", { name: "Details DEMO14 / USDT" }).click();
+    const detail = page.getByRole("region", { name: "Market detail" });
+    const start = detail.getByRole("button", {
+      name: "Set alert for DEMO14USDT",
+    });
+    const dialogs: string[] = [];
+    page.once("dialog", async (dialog) => {
+      dialogs.push(dialog.message());
+      await dialog.dismiss();
+    });
+    await start.press("Enter");
+    expect(dialogs).toEqual(["Discard your unsaved alert changes?"]);
+    await expect(pair).toHaveValue("DEMO2USDT");
+    await expect(threshold).toHaveValue("13.25");
+    await button("Cancel edit").click();
+    await expect(page.getByText("DEMO2USDT ≥ 12.50 USDT")).toBeVisible();
+    await button("Edit").click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await start.tap();
+    await expect(pair).toHaveValue("DEMO14USDT");
+    await expect(threshold).toHaveValue("");
+    await threshold.fill("25");
+    await button("Create alert").tap();
+    await expect(page.getByText("DEMO14USDT ≥ 25 USDT")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("DEMO2USDT ≥ 12.50 USDT")).toBeVisible();
+    await expect(page.getByText("DEMO14USDT ≥ 25 USDT")).toBeVisible();
+  });
+  test("filters Burst pairs, rejects free text and keeps native keyboard selection", async ({
+    page,
+  }) => {
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await page.goto("/");
+    await button("Burst").tap();
+    const pair = page.getByLabel("Alert pair");
+    await expect(pair.getByRole("option")).toHaveCount(300);
+    const filter = page.getByLabel("Filter markets");
+    await filter.fill("unknown!");
+    await expect(
+      page.getByText(/No matching markets. Change the filter/),
+    ).toBeVisible();
+    await expect(button("Create alert")).toBeDisabled();
+    await filter.fill("demo3");
+    await expect(pair).toHaveValue("");
+    await expect(button("Create alert")).toBeDisabled();
+    await filter.press("Tab");
+    await expect(pair).toBeFocused();
+    await pair.selectOption("DEMO30USDT");
+    await expect(pair).toHaveValue("DEMO30USDT");
+    await filter.fill(" demo300 / usdt ");
+    await expect(pair).toHaveValue("DEMO300USDT");
+    for (const theme of ["Light", "Dark"]) {
+      await button(theme).press("Enter");
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        theme.toLowerCase(),
+      );
+      for (const width of [360, 768, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await filter.focus();
+        await filter.press("Tab");
+        await expect(pair).toBeFocused();
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        if (width === 360)
+          expect(
+            (
+              await new AxeBuilder({ page })
+                .include('[aria-labelledby="alerts-title"]')
+                .analyze()
+            ).violations,
+          ).toEqual([]);
+      }
+    }
+    await page.getByLabel("Threshold (USDT)").fill("30");
+    await button("Create alert").click();
+    await expect(page.getByText("DEMO300USDT ≥ 30 USDT")).toBeVisible();
+  });
+});
+test("Calm seed 42 crosses once and returns to 99 on the overview", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await expect(button("Calm")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Seed 42", { exact: true })).toBeVisible();
+  await button("Prepare 99").click();
+  await button("Create alert").click();
+  await button("Run crossing").click();
+  await expect(page.getByText(/3\/3 items accepted/)).toBeVisible();
+  await expect(page.getByText(/Triggered ·/)).toHaveCount(1);
+  await expect(
+    page.getByText("Demo alert: DEMO1USDT crossed 100 at 101 USDT"),
+  ).toBeVisible();
+  await expect(page.getByRole("row", { name: /DEMO1 \/ USDT/ })).toContainText(
+    "99 USDT",
+  );
+  await expect(button("Run crossing")).toBeDisabled();
+  expect(
+    await page.evaluate(() => Reflect.get(window, "notificationCalls")),
+  ).toEqual([]);
+});
 test("demo crosses once away from the watchlist across routes and intervals", async ({
   page,
 }) => {
@@ -84,6 +209,33 @@ test("demo crosses once away from the watchlist across routes and intervals", as
   expect(
     await page.evaluate(() => Reflect.get(window, "notificationCalls")),
   ).toEqual([]);
+});
+test("profile changes preserve the draft but invalidate scenario readiness", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await button("Prepare 99").click();
+  await button("Create alert").click();
+  await expect(button("Run crossing")).toBeEnabled();
+  await button("Burst").click();
+  const pair = page.getByLabel("Alert pair");
+  await expect(pair.getByRole("option")).toHaveCount(300);
+  await expect(button("Run crossing")).toBeDisabled();
+  await button("Edit").click();
+  await pair.selectOption("DEMO300USDT");
+  const threshold = page.getByLabel("Threshold (USDT)");
+  await threshold.fill("35.75");
+  await button("Calm").click();
+  await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "31");
+  await expect(button("Save changes")).toBeDisabled();
+  await expect(pair).toHaveValue("");
+  await button("Burst").click();
+  await expect(pair).toHaveValue("DEMO300USDT");
+  await expect(threshold).toHaveValue("35.75");
+  await button("Save changes").click();
+  await expect(page.getByText("DEMO300USDT ≥ 35.75 USDT")).toBeVisible();
 });
 test("Burst-only alert survives profile change and is not promoted by a snapshot", async ({
   page,

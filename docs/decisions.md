@@ -1,5 +1,15 @@
 # Decisions
 
+## 13.3 Contextual alerts
+
+The screener and detail used to leave pair selection to a long list. Share a single [imperative handle](https://react.dev/reference/react/useImperativeHandle) scoped to the current source. It selects a covered trading pair and focuses the threshold in the existing form. It does not create a rule, set a reference, request permission or subscribe to another feed. Keep the native quote unit, positive decimal validation and existing inclusive evaluator. Demo never sends a system notification.
+
+Reuse [market search](#132-market-search) with a controlled [native select](https://react.dev/reference/react-dom/components/select) instead of a custom combobox. Partial or absent matches clear the selected ID until the user chooses an option. A full normalized symbol can select its exact match. Native controls cost another tab stop but keep platform keyboard and touch behavior. Revisit if assistive technology testing finds barriers or larger catalogs make filtering slow.
+
+React 19.3.1: [keep the editor mounted](https://react.dev/learn/preserving-and-resetting-state) across demo profile and seed changes. A missing pair blocks submission without erasing the draft. Only the current session's prepared scenario can run. Ask before replacing user edits; test both responses with [Playwright dialogs](https://playwright.dev/docs/dialogs). Drafts are local to the current page session, not persisted across reloads or source changes. See [local evidence](development-log.md#133-contextual-alerts).
+
+**In one sentence:** Preserve the draft across market navigation, but never carry a prepared crossing into a new feed session.
+
 ## 13.2 Market search
 
 The old substring filter followed by alphabetical sorting put BNSOLUSDT ahead of an exact SOLUSDT query. Ignore case, whitespace, slash, hyphen, underscore and dot without deleting other characters. Rank exact symbol, exact base, symbol prefix and substring, breaking ties by symbol code units. Empty queries keep natural pair order by default. Keep [deferred rendering](https://react.dev/reference/react/useDeferredValue) in React 19.3.1. Leave [TanStack Table sorting](https://tanstack.com/table/v8/docs/guide/sorting) empty for ranked results; explicit Pair, Price or 24h change takes priority. `sort=pair` now survives sharing, and legacy `dir=desc` alone still means descending pair order. **Use relevance** clears the column choice and returns focus to search. No tick changes the ranking snapshot.

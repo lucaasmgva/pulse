@@ -56,6 +56,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**13.3 - Contextual alerts.** Instead of scrolling through a long list or maintaining a custom combobox, use **Set alert** in the screener or detail, or filter markets in **Price alerts**. A partial match needs an explicit selection. The same panel protects unsaved edits and uses the existing miniTicker evaluator. Native selection adds a step; revisit if [keyboard or touch testing](docs/decisions.md#133-contextual-alerts) reveals a barrier.
+
+**In one sentence:** The shortcut selects a market, never a price or a trigger.
+
 **13.2 - Market search.** Alphabetical order used to put BNSOLUSDT ahead of SOLUSDT even for an exact search. [Rank matches](docs/decisions.md#132-market-search) by exact pair, exact base, prefix, then substring. Choosing a column overrides relevance until you select **Use relevance**. This costs an extra sort but needs no fuzzy-search library. Revisit if larger catalogs slow interaction.
 
 **In one sentence:** The exact pair comes first unless you choose a column order.

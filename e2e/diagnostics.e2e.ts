@@ -161,6 +161,7 @@ test("keyboard, focus, themes and responsive layout", async ({
     ...Array.from({ length: 30 }, (_, i) => [
       `DEMO${i + 1} / USDT`,
       `Favorite DEMO${i + 1} / USDT`,
+      `Set alert for DEMO${i + 1}USDT`,
     ]).flat(),
     "Calm",
     "Burst",
@@ -169,19 +170,28 @@ test("keyboard, focus, themes and responsive layout", async ({
     "Simulate silence",
     "Send invalid data",
     "Prepare 99",
+    "Filter markets",
     "Alert pair",
     "Condition",
     "Threshold (USDT)",
     "Create alert",
   ]) {
     await page.keyboard.press("Tab");
-    const control = ["Alert pair", "Condition", "Threshold (USDT)"].includes(
-      name,
-    )
-      ? page.getByRole(name === "Threshold (USDT)" ? "textbox" : "combobox", {
-          name,
-          exact: true,
-        })
+    const control = [
+      "Alert pair",
+      "Condition",
+      "Threshold (USDT)",
+      "Filter markets",
+    ].includes(name)
+      ? page.getByRole(
+          name === "Threshold (USDT)" || name === "Filter markets"
+            ? "textbox"
+            : "combobox",
+          {
+            name,
+            exact: true,
+          },
+        )
       : shortcuts.includes(name) ||
           name.startsWith("DEMO") ||
           name.startsWith("Details ")
@@ -518,7 +528,12 @@ for (const profile of ["Calm", "Burst"]) {
     await page.goto("/?q=demo2");
     const input = page.getByRole("searchbox");
     const table = page.getByRole("table");
-    if (profile === "Burst") await button(page, "Burst").press("Enter");
+    if (profile === "Burst") {
+      const burst = button(page, "Burst");
+      await expect(burst).toBeEnabled();
+      await burst.press("Enter");
+      await expect(burst).toHaveAttribute("aria-pressed", "true");
+    }
     await expect(table).toHaveAttribute(
       "aria-rowcount",
       profile === "Burst" ? "112" : "12",
@@ -576,7 +591,9 @@ test("recycling a focused row returns focus to the sticky pair header", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "31");
   await button(page, "Burst").click();
+  await expect(button(page, "Burst")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("table")).toHaveAttribute("aria-rowcount", "301");
   await button(page, "Favorite DEMO1 / USDT").focus();
   await page

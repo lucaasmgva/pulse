@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { type Catalog, type Message, normalize } from "../feed/contracts";
 import {
+  alertLimit,
   type Book,
   configure,
   createBook,
@@ -96,6 +97,20 @@ it("compares fractional thresholds beyond Number precision", () => {
   expect(observe(book, price("1.000000000000000002")).triggers).toHaveLength(1);
 });
 
+it("accepts 50 rules and rejects the next creation without blocking edits", () => {
+  expect(alertLimit).toBe(50);
+  let book = createBook(origin);
+  for (let i = 0; i < alertLimit; i++)
+    book = configure(book, catalog, "create", { ...rule, id: `rule-${i}` });
+  expect(() => configure(book, catalog, "create", rule)).toThrow();
+  expect(
+    configure(book, catalog, "edit", {
+      ...rule,
+      id: "rule-0",
+      threshold: "101",
+    }).alerts,
+  ).toHaveLength(50);
+});
 it("rejects invalid rules, duplicate IDs and excess entries", () => {
   for (const patch of [
     { id: " " },

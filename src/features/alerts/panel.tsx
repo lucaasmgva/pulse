@@ -1,11 +1,19 @@
-import { useRef, useState } from "react";
+import {
+  useContext,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { positiveDecimal } from "../feed/contracts";
 import type { startDemo } from "../feed/diagnostic-session";
+import { filterPairs, searchTerm } from "../market/screen";
 import { type Alert, alertLimit } from "./engine";
 import type { AlertPreferences } from "./preferences";
+import { AlertTarget } from "./shortcut";
 
 const when = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
@@ -41,14 +49,53 @@ export function AlertPanel(props: Props) {
     preferences.view,
   );
   const [edit, setEdit] = useState<string | null>(null);
-  const [symbol, setSymbol] = useState(catalog[0].symbol);
+  const eligible = useMemo(
+    () =>
+      catalog
+        .filter((p) => p.status === "TRADING")
+        .map((pair) => ({ pair, price: undefined, change: undefined })),
+    [catalog],
+  );
+  const [symbol, setSymbol] = useState(eligible[0]?.pair.symbol ?? "");
+  const [query, setQuery] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const options = useMemo(
+    () => filterPairs(eligible, query, "all"),
+    [eligible, query],
+  );
   const [direction, setDirection] = useState<Alert["direction"]>("above");
   const [threshold, setThreshold] = useState("");
   const [error, setError] = useState("");
   const [permission, setPermission] = useState("off");
-  const [scenario, setScenario] = useState("");
+  // The draft survives demo restarts; the prepared crossing belongs to one session.
+  const [simulation, setSimulation] = useState<{
+    catalog: Session["catalog"];
+    message: string;
+    ready: boolean;
+  } | null>(null);
+  const scenario = simulation?.catalog === catalog ? simulation : null;
   const input = useRef<HTMLInputElement>(null);
-  const pair = catalog.find((p) => p.symbol === symbol);
+  const pair = options.find(({ pair }) => pair.symbol === symbol)?.pair;
+  const targetRef = useContext(AlertTarget);
+  function canReplace() {
+    return (
+      (!edit && !dirty) || window.confirm("Discard your unsaved alert changes?")
+    );
+  }
+  useImperativeHandle(targetRef, () => (next: string) => {
+    if (!eligible.some(({ pair }) => pair.symbol === next)) return;
+    if (!edit && next === symbol && pair) {
+      input.current?.focus();
+      return;
+    }
+    if (!canReplace()) {
+      input.current?.focus();
+      return;
+    }
+    setSymbol(next);
+    setDirection("above");
+    reset();
+  });
   const target = alerts.find(
     (a) =>
       a.symbol === "DEMO1USDT" &&
@@ -57,6 +104,8 @@ export function AlertPanel(props: Props) {
       (a.state === "armed" || a.state === "pending"),
   );
   function reset() {
+    setDirty(false);
+    setQuery("");
     setEdit(null);
     setThreshold("");
     setError("");
@@ -64,19 +113,28 @@ export function AlertPanel(props: Props) {
   }
   function simulate(prepare: boolean) {
     if (props.mode !== "demo") return;
+    if (prepare && !canReplace()) return;
     try {
       const accepted = props.crossing(prepare);
       if (prepare && !edit) {
+        setDirty(false);
+        setQuery("");
         setSymbol("DEMO1USDT");
         setDirection("above");
         setThreshold("100");
         setError("");
       }
-      setScenario(
-        `${prepare ? "Reference set to 99" : "99 → 101 → 99"} USDT · ${accepted}/${prepare ? 1 : 3} items accepted. DEMO1 stays at 99 until a profile or seed change.`,
-      );
+      setSimulation({
+        catalog,
+        ready: accepted === (prepare ? 1 : 3),
+        message: `${prepare ? "Reference set to 99" : "99 → 101 → 99"} USDT · ${accepted}/${prepare ? 1 : 3} items accepted. DEMO1 stays at 99 until a profile or seed change.`,
+      });
     } catch {
-      setScenario("Unable to run. Resume the feed and prepare again.");
+      setSimulation({
+        catalog,
+        ready: false,
+        message: "Unable to run. Resume the feed and prepare again.",
+      });
     }
   }
   return (
@@ -127,13 +185,13 @@ export function AlertPanel(props: Props) {
               </Button>
               <Button
                 type="button"
-                disabled={props.paused || !target || !scenario || !!edit}
+                disabled={props.paused || !target || !scenario?.ready || !!edit}
                 onClick={() => simulate(false)}
               >
                 Run crossing
               </Button>
             </div>
-            {scenario && <p className="text-sm">{scenario}</p>}
+            {scenario && <p className="text-sm">{scenario.message}</p>}
           </div>
         ) : (
           <div>
@@ -147,10 +205,13 @@ export function AlertPanel(props: Props) {
           </div>
         )}
         <form
+          id="alert-settings"
           aria-label="Alert settings"
+          onChange={() => setDirty(true)}
           className="grid min-w-0 gap-3 md:grid-cols-3"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!pair) return;
             const value = positiveDecimal.safeParse(threshold.trim());
             if (!value.success) {
               setError(
@@ -175,14 +236,55 @@ export function AlertPanel(props: Props) {
             }
           }}
         >
+          <div className="grid min-w-0 gap-1 md:col-span-3">
+            <label className="grid min-w-0 gap-1 text-sm">
+              Filter markets
+              <input
+                className={field}
+                maxLength={48}
+                value={query}
+                aria-controls="alert-symbol"
+                aria-describedby="alert-options"
+                onChange={(event) => {
+                  const text = event.target.value;
+                  const term = searchTerm(text);
+                  setQuery(text);
+                  setSymbol(
+                    eligible.find(
+                      ({ pair }) => pair.symbol.toUpperCase() === term,
+                    )?.pair.symbol ?? "",
+                  );
+                  setError("");
+                }}
+              />
+            </label>
+            <p
+              id="alert-options"
+              role="status"
+              className="text-sm text-muted-foreground"
+            >
+              {symbol && !pair
+                ? `${symbol} is not available in this profile. Change profile or select another pair.`
+                : options.length
+                  ? `${options.length} available. Select a pair or enter its full symbol.`
+                  : "No matching markets. Change the filter."}
+            </p>
+          </div>
           <label className="grid min-w-0 gap-1 text-sm">
             Alert pair
             <select
+              id="alert-symbol"
+              required
               className={field}
-              value={symbol}
+              value={pair?.symbol ?? ""}
               onChange={(e) => setSymbol(e.target.value)}
             >
-              {catalog.map((p) => (
+              {!pair && (
+                <option value="" disabled>
+                  Choose a pair
+                </option>
+              )}
+              {options.map(({ pair: p }) => (
                 <option key={p.symbol} value={p.symbol}>
                   {p.baseAsset} / {p.quoteAsset}
                 </option>
@@ -203,7 +305,7 @@ export function AlertPanel(props: Props) {
             </select>
           </label>
           <label className="grid min-w-0 gap-1 text-sm">
-            Threshold ({pair?.quoteAsset})
+            Threshold{pair ? ` (${pair.quoteAsset})` : ""}
             <input
               className={field}
               ref={input}
@@ -231,13 +333,20 @@ export function AlertPanel(props: Props) {
           <div className="flex flex-wrap gap-3 md:col-span-3">
             <Button
               type="submit"
-              disabled={!edit && alerts.length >= alertLimit}
+              disabled={!pair || (!edit && alerts.length >= alertLimit)}
             >
               {edit ? "Save changes" : "Create alert"}
             </Button>
-            {edit && (
-              <Button type="button" onClick={reset}>
-                Cancel edit
+            {(edit || dirty || threshold) && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setDirection("above");
+                  setSymbol(eligible[0]?.pair.symbol ?? "");
+                  reset();
+                }}
+              >
+                {edit ? "Cancel edit" : "Cancel alert"}
               </Button>
             )}
           </div>
@@ -268,7 +377,8 @@ export function AlertPanel(props: Props) {
                     <p className="text-sm">{states[a.state]}</p>
                     {!available && (
                       <p className="text-caution">
-                        Outside current coverage. Switch to Burst.
+                        Outside current coverage.
+                        {mode === "demo" && " Switch to Burst."}
                       </p>
                     )}
                     {a.state === "triggered" && (
@@ -284,8 +394,10 @@ export function AlertPanel(props: Props) {
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
-                      disabled={!available}
+                      disabled={!available || !!edit}
                       onClick={() => {
+                        if (!canReplace()) return;
+                        setQuery("");
                         setEdit(a.id);
                         setSymbol(a.symbol);
                         setThreshold(a.threshold);

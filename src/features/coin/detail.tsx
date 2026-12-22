@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { z } from "../../lib/validation";
+import { AlertShortcut } from "../alerts/shortcut";
 import { type Dashboard, decodeSnapshot } from "../feed/dashboard-data";
 import { Favorite, WatchlistWarning } from "../market/favorite";
 import type { Session } from "../market/screen";
@@ -380,6 +381,7 @@ export function Detail(props: Selection) {
               label={`${pair.baseAsset} / ${pair.quoteAsset}`}
             />
           )}
+          {covered?.status === "TRADING" && <AlertShortcut symbol={symbol} />}
           <WatchlistWarning />
         </div>
         <fieldset className="flex gap-2">
