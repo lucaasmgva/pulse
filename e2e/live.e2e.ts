@@ -418,11 +418,14 @@ test("history gaps fall back to session prices without mixing series", async ({
 test("connected without valid ticks preserves the snapshot and offers recovery", async ({
   page,
 }) => {
+  await page.clock.install();
   await page.goto("/?silent=1");
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry Binance" })).toBeVisible(
-    { timeout: 14000 },
-  );
+  const retry = page.getByRole("button", { name: "Retry Binance" });
+  await expect(retry).toBeHidden();
+  // Cross the five-second silence threshold without fabricating a tick.
+  await page.clock.fastForward(5100);
+  await expect(retry).toBeVisible();
   await expect(page.getByRole("article")).toContainText("99.00");
   await expect(page.getByText("Binance live", { exact: true })).toHaveCount(0);
 });

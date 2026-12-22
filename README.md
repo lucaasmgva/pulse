@@ -64,6 +64,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 **In one sentence:** Check which request finished before judging its answer.
 
+**Correction (CI #30):** The suite reached 240 seconds with ten tests left and no individual failure. Advance the browser clock through feed silence and check focus and outline together. Keep real server deadlines and paint sampling windows instead of shortening the checks. Revisit [runner timing](docs/development-log.md#123-screener-and-alert-forms) if the limit recurs.
+
+**In one sentence:** Simulate the passage of time, not the recovery result.
+
 **12.2 - Cards and charts.** Actions below each card moved with its content. Put the watchlist star beside the pair link instead of making the entire card clickable. Long labels can add height, but neither control covers the other. Revisit if [zoom or keyboard checks](docs/decisions.md#122-cards-and-charts) show clipping or lost focus.
 
 **In one sentence:** The header holds the actions; the footer explains how recent this pair’s price is.

@@ -212,8 +212,17 @@ test("keyboard, focus, themes and responsive layout", async ({
           : name === "Movement"
             ? page.getByRole("combobox", { name: "Movement" })
             : button(page, name);
-    await expect(control).toBeFocused();
-    await expect(control).toHaveCSS("outline-style", "solid");
+    // Keep strict role/name resolution and sample both properties on the same node.
+    await expect
+      .poll(
+        () =>
+          control.evaluate((element) => ({
+            focused: document.activeElement === element && document.hasFocus(),
+            outline: getComputedStyle(element).outlineStyle,
+          })),
+        { message: `Keyboard focus on ${name}` },
+      )
+      .toEqual({ focused: true, outline: "solid" });
     if (name === "Light" || name === "Dark" || name === "System") {
       await page.keyboard.press(name === "Dark" ? "Space" : "Enter");
       await expect(control).toHaveAttribute("aria-pressed", "true");

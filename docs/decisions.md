@@ -12,6 +12,10 @@ Use the shared button and [native groups](https://www.w3.org/WAI/tutorials/forms
 
 **In one sentence:** Select the request by URL and test the response by value.
 
+**Correction (CI #30):** The global deadline expired without an individual assertion failure. Use the [Playwright clock](https://playwright.dev/docs/clock) (1.66.0) after verifying the connected state and hidden retry action. Advancing past five seconds exercises the real silence check but not continuous scheduling. Keep Burst on real timers: replaying every timer gave mixed results on WebKit. Check active focus and computed outline together after each Tab, retaining strict role/name resolution. Do not shorten the paint sample or mock the server abort. [Local timings](development-log.md#123-screener-and-alert-forms) cannot predict the runner; collect per-test CI durations if the budget remains tight.
+
+**In one sentence:** A faster silence test still has to show the transition from connected to recovery offered.
+
 ## 12.2 Cards and charts
 
 Variable captions used to push both actions below the card. Keep the existing keyboard order: the watchlist button comes first, followed by the pair as a [Next link](https://nextjs.org/docs/app/api-reference/components/link) with prefetch disabled. A whole-card link would compete with the button. The replay benchmark has no navigation target, so it renders a plain heading. Its workload is unchanged, but the rendered component changed; do not compare timings across revisions without a new baseline.
