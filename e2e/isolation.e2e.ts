@@ -189,13 +189,33 @@ test("unapproved production stays demo from SSR through navigation", async ({
     await expect(page.getByRole("button", { name: "Try Binance" })).toHaveCount(
       0,
     );
+    const waitForHistory = (symbol: string) =>
+      page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          url.origin === origin &&
+          url.pathname === "/api/klines" &&
+          url.searchParams.get("symbol") === symbol
+        );
+      });
+    const previous = waitForHistory("DEMO14USDT");
     await page.getByRole("link", { name: "Details DEMO14 / USDT" }).click();
+    const first = await previous;
+    expect(first.status()).toBe(200);
+    expect(await first.json()).toMatchObject({
+      source: "demo",
+      symbol: "DEMO14USDT",
+    });
     await expect(page.getByTestId("summary")).toContainText("120 candles");
     await expect(page.getByText(/Simulated candles/)).toBeVisible();
     const detail = `${origin}/coin/DEMO26USDT`;
-    const history = page.waitForResponse((r) =>
-      r.url().startsWith(`${origin}/api/klines?`),
-    );
+    const history = waitForHistory("DEMO26USDT");
+    // Force a previous-market response while the next market's listener is armed.
+    const replay = await page.evaluate(async (url) => {
+      const response = await fetch(url, { cache: "no-store" });
+      return response.json();
+    }, first.url());
+    expect(replay).toMatchObject({ source: "demo", symbol: "DEMO14USDT" });
     expect((await page.goto(detail))?.status()).toBe(200);
     const candles = await history;
     expect(candles.status()).toBe(200);

@@ -8,6 +8,10 @@ Use the shared button and [native groups](https://www.w3.org/WAI/tutorials/forms
 
 **In one sentence:** A ranking is a snapshot, a price has its own age, and an alert watches accepted events independently of both.
 
+**Correction (CI #29):** A path-only listener could accept DEMO14 while waiting for DEMO26. Match origin, path and symbol in the URL, then assert status, source and symbol independently. Filtering by response content could hide an incorrect payload. One extra local request forces the competing response without sleeps. The [replay and timing sample](development-log.md#123-screener-and-alert-forms) do not establish the runner’s event order or timeout cause. Collect runner timings if the suite reaches its limit again.
+
+**In one sentence:** Select the request by URL and test the response by value.
+
 ## 12.2 Cards and charts
 
 Variable captions used to push both actions below the card. Keep the existing keyboard order: the watchlist button comes first, followed by the pair as a [Next link](https://nextjs.org/docs/app/api-reference/components/link) with prefetch disabled. A whole-card link would compete with the button. The replay benchmark has no navigation target, so it renders a plain heading. Its workload is unchanged, but the rendered component changed; do not compare timings across revisions without a new baseline.

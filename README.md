@@ -60,6 +60,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 **In one sentence:** Refresh rankings updates the comparison, not the feed.
 
+**Correction (CI #29):** The isolation test accepted a previous market’s candle response. Match the requested symbol before checking the payload instead of accepting the first response. The [local replay](docs/decisions.md#123-screener-and-alert-forms) adds one demo request. Revisit the time budget if CI still times out.
+
+**In one sentence:** Check which request finished before judging its answer.
+
 **12.2 - Cards and charts.** Actions below each card moved with its content. Put the watchlist star beside the pair link instead of making the entire card clickable. Long labels can add height, but neither control covers the other. Revisit if [zoom or keyboard checks](docs/decisions.md#122-cards-and-charts) show clipping or lost focus.
 
 **In one sentence:** The header holds the actions; the footer explains how recent this pair’s price is.
