@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  cardHistory,
   experiment,
   fixture,
   origin,
@@ -10,7 +11,8 @@ import {
 class Visible extends EventTarget {
   hidden = false;
 }
-async function replay(policy: Policy, scenario: Scenario) {
+async function replay(policy: Policy, scenario: Scenario, cards = false) {
+  const series = cards ? cardHistory() : undefined;
   let t = 0,
     queued: (() => void) | undefined;
   const now = () => t;
@@ -35,6 +37,7 @@ async function replay(policy: Policy, scenario: Scenario) {
     },
     new Visible(),
     true,
+    series,
   );
   const s = "DEMO1USDT";
   const tick = {
@@ -83,6 +86,21 @@ async function replay(policy: Policy, scenario: Scenario) {
   expect(e.stats.replaced).toBe(
     policy === "item" ? 0 : policy === "message" ? 2 : 4,
   );
+  if (series) {
+    const key = "DEMO14USDT";
+    const prices = Array.from({ length: 62 }, (_, i) => 99 + (i % 3));
+    send(prices.map((price) => ({ ...tick, s: key, c: String(price) })));
+    e.ingest({
+      ...origin,
+      generation: origin.generation + 1,
+      receivedMs: t,
+      channel: { type: "stream" },
+      text: "{",
+    });
+    drain();
+    expect(e.errors.at(-1)).toEqual([e.stats.messages, "obsolete"]);
+    expect(series.history.get(key)).toEqual(prices.slice(-60));
+  }
   const delivered = await fixture(scenario, 4000).run(
     {
       now,
@@ -97,8 +115,10 @@ async function replay(policy: Policy, scenario: Scenario) {
   drain();
   expect(e.market.counts().pending).toBe(0);
   expect(e.history).toHaveLength(1);
-  expect(e.stats.accepted).toBe(delivered + 6);
-  expect(e.stats.rejected).toBe(2);
+  expect(delivered).toBe({ calm: 20, proxy: 400, burst: 2000 }[scenario]);
+  expect(e.stats.accepted).toBe(delivered + 6 + (series ? 62 : 0));
+  expect(e.stats.rejected).toBe(series ? 3 : 2);
+  expect(queued).toBeUndefined();
   expect(e.samples.length + e.stats.noops + e.stats.replaced).toBe(
     e.stats.accepted,
   );
@@ -106,6 +126,8 @@ async function replay(policy: Policy, scenario: Scenario) {
     events: e.events,
     errors: e.errors,
     history: e.history,
+    series: series?.history,
+    counts: e.market.counts(),
     hits: e.hits,
     alerts: e.market.alerts(),
     state: e.market.view.getState(),
@@ -120,5 +142,14 @@ it.each(["calm", "proxy", "burst"] as const)(
     const reference = await replay("message", scenario);
     for (const policy of ["item", "frame"] as const)
       expect(await replay(policy, scenario)).toEqual(reference);
+  },
+);
+
+it.each(["calm", "proxy", "burst"] as const)(
+  "preserves %s card history and rejects obsolete input before parsing",
+  async (scenario) => {
+    const reference = await replay("message", scenario, true);
+    for (const policy of ["item", "frame"] as const)
+      expect(await replay(policy, scenario, true)).toEqual(reference);
   },
 );

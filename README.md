@@ -56,6 +56,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**14.1 - Correctness before performance.** Matching final prices can hide a missed crossing or a lost sample. Compare ordered traces and the actual card history collector instead of timing first. Six deterministic checks add fixture work, not browser performance evidence. Repeat the [baseline](docs/decisions.md#141-correctness-before-performance) when the feed or harness changes.
+
+**In one sentence:** Publish less often only if the same events still produce the same decisions and history.
+
 **12.3 - Screener and alert forms.** Prices can change while the ranking stays fixed. Show its UTC capture time beside the controls rather than sorting on every tick. Mobile users scroll one table instead of losing columns. Revisit the [layout and alert feedback](docs/decisions.md#123-screener-and-alert-forms) if device testing reveals hidden actions.
 
 **In one sentence:** Refresh rankings updates the comparison, not the feed.

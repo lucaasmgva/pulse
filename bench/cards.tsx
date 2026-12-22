@@ -5,8 +5,13 @@ import { createRoot } from "react-dom/client";
 import { useStore } from "zustand";
 import { featured } from "../src/features/feed/dashboard-data";
 import { PriceCard } from "../src/features/market/price-card";
-import { append } from "../src/features/market/series";
-import { experiment, fixture, type Policy, type Scenario } from "./experiment";
+import {
+  cardHistory,
+  experiment,
+  fixture,
+  type Policy,
+  type Scenario,
+} from "./experiment";
 
 export { calibration } from "./browser";
 
@@ -96,6 +101,7 @@ export async function run(
 ) {
   const policy =
     variant === "broad" || variant === "granular" ? "message" : variant;
+  const cards = cardHistory();
   const metrics: Metrics = {
     renders: featured.map(() => 0),
     commits: 0,
@@ -103,7 +109,7 @@ export async function run(
     calls: 0,
     selection: 0,
     interaction: [],
-    history: new Map(),
+    history: cards.history,
   };
   const engine = experiment(
     scenario,
@@ -115,15 +121,7 @@ export async function run(
     },
     document,
     false,
-    {
-      sample(key, value) {
-        if (featured.includes(key))
-          metrics.history.set(
-            key,
-            append(metrics.history.get(key) ?? [], value),
-          );
-      },
-    },
+    cards,
   );
   const host = document.createElement("div");
   document.body.append(host);

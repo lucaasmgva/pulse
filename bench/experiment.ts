@@ -1,6 +1,19 @@
 import { type Message, readCatalog } from "../src/features/feed/contracts";
+import { featured } from "../src/features/feed/dashboard-data";
 import { createReplay, profiles } from "../src/features/feed/demo";
 import { createMarket } from "../src/features/feed/market";
+import { append } from "../src/features/market/series";
+
+export function cardHistory() {
+  const history = new Map<string, readonly number[]>();
+  return {
+    history,
+    sample(key: string, value: number) {
+      if (featured.includes(key))
+        history.set(key, append(history.get(key) ?? [], value));
+    },
+  };
+}
 
 export const plans = {
   ...profiles,

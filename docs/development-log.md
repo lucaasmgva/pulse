@@ -1,5 +1,31 @@
 # Development log
 
+## 14.1 Correctness before performance
+
+Milestone 14, local input tree based on `0d26754` (last accepted: 12.3). Session `29471982-858b-48b2-8c0e-b09f5fdb1cd8`, 2026-12-22 by the runner clock. SHA-256 `adea78601c1498cf0b5e7d303bfae20d0e8e7c2ca4b7a3295ccf3cd9b3c9f4b3`: sort nonempty paths from `git ls-files -co --exclude-standard -z -- src e2e bench package.json pnpm-lock.yaml tsconfig.json next.config.ts playwright.config.ts .node-version postcss.config.mjs`, excluding `.jsonl`; hash each UTF-8 path, NUL and working bytes. Nine historical JSONL files unchanged. [Decision and limits](decisions.md#141-correctness-before-performance). No remote validation of this tree. Next after acceptance: 14.2.
+
+Windows 11 10.0.26300, i7-1355U, 12 logical processors, about 16 GiB RAM, display reporting 60 Hz (not a browser calibration). Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build. Playwright 1.66.0 headless: Chromium 160.0.8195.19, Firefox 162.0, WebKit 27.2. Default 1280 × 720 with test-specific overrides. Demo and intercepted live fixtures only.
+
+| Contract                                           | Local evidence (passed)                                                                                                                                                                                                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publication equivalence                            | `bench/experiment.test.ts`: engine and card series, each Calm / proxy / Burst, `message` then `item` then `frame`. Same ordered inputs, rejected indices/reasons, hits, candle history, alerts, counts and view after drain. No pending work.            |
+| Delayed snapshot, obsolete generation, silent pair | `src/features/feed/reconcile.test.ts`, `contracts.test.ts`, `market.test.ts`; delayed aggregate case in `e2e/diagnostics.e2e.ts`. A later snapshot cannot replace a newer tick or arm an alert.                                                          |
+| Cancellation, 429 and interval changes             | `e2e/live.e2e.ts` cancels card reads and checks snapshot throttling. `e2e/diagnostics.e2e.ts` holds 1m history, switches to 5m, handles 429, retries and returns to 1m. `src/features/feed/transport.test.ts` serializes changes while ACKs are pending. |
+| Return and reconnection                            | `e2e/diagnostics.e2e.ts` returns from detail with Burst and seed 43, recovers intercepted transport. `src/features/alerts/engine.test.ts` requires a new baseline. `e2e/isolation.e2e.ts` guards both transports and SSR.                                |
+| Accessibility                                      | `e2e/diagnostics.e2e.ts` exercises keyboard and themes at 360, 768 and 1280 px, focus and axe scans. Not manual screen reader or physical device evidence.                                                                                               |
+
+Run `pnpm exec vitest run bench/experiment.test.ts bench/progress.test.mjs --testTimeout=5000 --reporter=verbose`: 7/7 including checkpoint validation (4/4 before extension). For independent evidence, use a fresh UUID directory outside Git. Run `pnpm exec vitest run bench/experiment.test.ts --testTimeout=5000 -t "preserves calm semantics" --reporter=json --outputFile=semantics-calm.json` with an absolute output path there. Substitute `calm`, `proxy`, `burst` in order for `semantics`, then `card`; one passing comparison per file, six files saved. Resume only missing cases with matching inputs and environment; preserve failures and use a new ID for reruns. One comparison includes three policies. Seed 42, 4 s simulated, 16 ms frame buckets, 20 / 400 / 2,000 generated items plus explicit probes. No warmup or timing claim for deterministic checks.
+
+Frozen install, typecheck, Vitest 99/99, Next and Storybook builds passed. `pnpm e2e --reporter=json --retries=0` with `PLAYWRIGHT_JSON_OUTPUT_FILE` outside Git: 159/159, 53 per engine, two workers, 182.0 s, exit 0. Audit clean, exit 0.
+
+### Runner preflight and handoff
+
+No package benchmark alias. Reviewed `node bench/run.mjs`, `node bench/run.mjs --cards` and `node bench/screener.mjs` without running performance trials. Engine uses the product market and replay; cards use `PriceCard` and the product series helper but a separate Save button. The screener runner patches a copy; all four insertion strings matched once. No benchmark import found in `src`. Static compatibility is not a browser trial.
+
+Before timing, freeze tree, session ID, browser/display calibration, 1280 × 800 headed Chromium, production webpack build, profiler setting, seed 42 and idle workload. Test whether publication work falls without latency or semantic regression. Keep five rotated rounds, separate 5 s warmup and 30 s samples for proxy/Burst; record counts, processing, selection, rendering and latency per condition. Screener uses alternating full/virtual order, 2.3 s settling and a 4.2 s interaction window; separate favorites from original actions. Never pool different builds or sessions. Keep instrumentation outside the shipped app.
+
+Use session/runner/round/profile/variant as the trial key. Preserve flushed JSONL outside disposable build directories before rebuilding. Only the card runner currently supports `--resume=experiment-XXXXXX`; validate tree, build, calibration and prior rows first. Engine and screener have no native resume: require tested bounded batches and missing-key selection before long runs. Do not append a fresh session to a partial one. No performance results in this checkpoint.
+
 ## 12.3 Screener and alert forms
 
 **Correction after [CI #30](https://github.com/lucaasmgva/pulse/actions/runs/51135447489) on `449a20b`:** The suite and teardown reported the 240 s limit. 149 passed, ten did not run, no individual failure reported. The log does not isolate a slow test or prove an independent teardown problem. [Clock and focus changes](decisions.md#123-screener-and-alert-forms) leave the application, paint windows, workers and deadlines unchanged.

@@ -1,5 +1,13 @@
 # Decisions
 
+## 14.1 Correctness before performance
+
+The original replay already compared ordered accepted batches, rejections, triggers, alerts, candle history and published state. It did not exercise the observed price series in the card runner. Share its collector between the runner and tests, not a second implementation or a new application store. Keep the engine-only path: passing a sample callback changes which selectors the experiment subscribes to. The extra three cases check the last 60 of 62 same-packet observations, a mismatched generation with malformed JSON, fixed delivery totals and an empty frame queue after draining. See the [coverage matrix](development-log.md#141-correctness-before-performance).
+
+Keep `message` in production. Matching only final prices would miss intermediate crossings. Equality is checked on public behavior, not private memory: ordered accepted events, alert state, logical counts, history and the final published view. Replay forces freshness and has no network; separate transport and reconciliation tests cover discontinuity. The card action is synthetic, not a watchlist measurement. Recheck after any change to sampling, publication, fixtures or selectors. A mismatch blocks timing. Reference: [Vitest test API](https://vitest.dev/api/test) and [reporters](https://vitest.dev/guide/reporters), tested with 5.1.2.
+
+**In one sentence:** Compare every accepted decision and retained sample, not just the last price.
+
 ## 12.3 Screener and alert forms
 
 The sticky header and right-aligned prices already worked, but the ranking had no visible capture time. Store a client timestamp with each existing snapshot. Show UTC, not exchange time or individual price age. Typing and ticks leave the snapshot alone; refresh, movement, sort and navigation restoration capture again. Keep [TanStack Table sorting](https://tanstack.com/table/v8/docs/guide/sorting) (8.21.3) and the logical row indices. Use [Tailwind container queries](https://tailwindcss.com/docs/responsive-design) (4.3.5) rather than a second mobile table. Stable numeric columns cost 64 extra CSS pixels of horizontal scrolling at small widths. Show a hint and keep empty feedback outside that scroll area.
