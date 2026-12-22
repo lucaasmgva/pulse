@@ -4,7 +4,6 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { liveHistory, spans } from "../coin/candles";
@@ -32,13 +31,13 @@ function Current({
   slot,
   session,
   card,
-  connection,
+  onRemove,
 }: {
   pair: Pair;
   slot: number;
   session: Session;
   card: Reading["card"];
-  connection: string;
+  onRemove?: () => void;
 }) {
   const select = session.view.select(pair.symbol);
   const common = labels(!!session.live);
@@ -82,7 +81,9 @@ function Current({
     refetchInterval: (query) => (query.state.error ? false : spans["1m"]),
   });
   if (!close || !open)
-    return <PriceCard {...common} connection={connection} state="empty" />;
+    return (
+      <PriceCard {...common} pair={pair} onRemove={onRemove} state="empty" />
+    );
   return (
     <PriceCard
       {...common}
@@ -95,11 +96,10 @@ function Current({
             ? "Simulated feed"
             : "Simulated snapshot"
       }
-      connection={connection}
+      pair={pair}
+      onRemove={onRemove}
       state={card?.state ?? "unknown"}
       data={{
-        base: pair.baseAsset,
-        quote: pair.quoteAsset,
         open: Number(open),
         close: Number(close),
         samples: card?.samples ?? samples,
@@ -245,57 +245,39 @@ export function Board({
                 </div>
               );
             const price = initial.find((row) => row.market.symbol === symbol);
-            return (
-              <div className="min-w-0" key={symbol}>
-                {session ? (
-                  <Current
-                    pair={pair}
-                    slot={slot}
-                    session={session}
-                    card={reading.cards?.get(symbol)}
-                    connection={reading.connection}
-                  />
-                ) : price ? (
-                  <PriceCard
-                    {...common}
-                    source={live ? "Binance snapshot" : "Simulated snapshot"}
-                    connection="Connecting"
-                    state="unknown"
-                    data={{
-                      base: pair.baseAsset,
-                      quote: pair.quoteAsset,
-                      close: Number(price.close),
-                      open: Number(price.open),
-                      samples,
-                      history: live ? { unavailable: false } : undefined,
-                      ageSeconds: null,
-                    }}
-                  />
-                ) : (
-                  <PriceCard
-                    {...common}
-                    connection="Connecting"
-                    state="empty"
-                  />
-                )}
-                <Favorite
-                  symbol={symbol}
-                  label={`${pair.baseAsset} / ${pair.quoteAsset}`}
-                  onRemove={only ? removed : undefined}
-                />
-                <Link
-                  tabIndex={0}
-                  prefetch={false}
-                  href={`/coin/${symbol}`}
-                  className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-primary underline focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  Details
-                  <span className="sr-only">
-                    {" "}
-                    {pair.baseAsset} / {pair.quoteAsset}
-                  </span>
-                </Link>
-              </div>
+            const actions = { pair, onRemove: only ? removed : undefined };
+            return session ? (
+              <Current
+                key={symbol}
+                {...actions}
+                slot={slot}
+                session={session}
+                card={reading.cards?.get(symbol)}
+              />
+            ) : price ? (
+              <PriceCard
+                key={symbol}
+                {...actions}
+                {...common}
+                favoriteDisabled
+                source={live ? "Binance snapshot" : "Simulated snapshot"}
+                state="unknown"
+                data={{
+                  close: Number(price.close),
+                  open: Number(price.open),
+                  samples,
+                  history: live ? { unavailable: false } : undefined,
+                  ageSeconds: null,
+                }}
+              />
+            ) : (
+              <PriceCard
+                key={symbol}
+                {...actions}
+                {...common}
+                favoriteDisabled
+                state="empty"
+              />
             );
           })}
         </div>

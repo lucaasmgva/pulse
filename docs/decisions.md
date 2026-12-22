@@ -1,5 +1,15 @@
 # Decisions
 
+## 12.2 Cards and charts
+
+Variable captions used to push both actions below the card. Keep the existing keyboard order: the watchlist button comes first, followed by the pair as a [Next link](https://nextjs.org/docs/app/api-reference/components/link) with prefetch disabled. A whole-card link would compete with the button. The replay benchmark has no navigation target, so it renders a plain heading. Its workload is unchanged, but the rendered component changed; do not compare timings across revisions without a new baseline.
+
+Use [container queries](https://tailwindcss.com/docs/responsive-design) and minimum space rather than a fixed card height. Long names and values may take another line. Transport belongs in the shared header; the footer distinguishes snapshots from feed observations and shows age or uncertainty. Keep candle history and session samples labeled separately. Static placeholders avoid continuous motion. Keep SVG on the overview and the asynchronous detail chart with an [automatic axis width](https://recharts.github.io/en-US/api/YAxis/). A wider scale leaves less room for the line, so retain the text summary and latest values.
+
+Local versions: Next 16.5.2, Tailwind 4.3.5, Recharts 3.8.0. Revisit if [local checks](development-log.md#122-cards-and-charts) show clipped labels, lost focus or chart code arriving before navigation.
+
+**In one sentence:** Keep actions in a predictable place while letting the data and its caveats wrap.
+
 ## 13.3 Contextual alerts
 
 The screener and detail used to leave pair selection to a long list. Share a single [imperative handle](https://react.dev/reference/react/useImperativeHandle) scoped to the current source. It selects a covered trading pair and focuses the threshold in the existing form. It does not create a rule, set a reference, request permission or subscribe to another feed. Keep the native quote unit, positive decimal validation and existing inclusive evaluator. Demo never sends a system notification.

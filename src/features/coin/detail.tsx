@@ -193,7 +193,10 @@ function Series({
   );
   const stale = paused || age === null || age >= 4;
   return (
-    <section aria-label="Candle history" className="min-h-48 space-y-4">
+    <section
+      aria-label="Candle history"
+      className="min-h-48 min-w-0 space-y-4 tabular-nums wrap-anywhere"
+    >
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
@@ -240,15 +243,9 @@ function Series({
         {stale ? "No recent updates" : "Streaming"} ·{" "}
         {age === null ? "Unknown age" : `${age}s since observation`}
       </p>
-      {(Plot === "loading" || (visible && !first && history.isFetching)) && (
-        <div
-          aria-hidden="true"
-          className="h-72 rounded-lg bg-muted-foreground/10 motion-safe:animate-pulse"
-        />
-      )}
       {first && latest ? (
         <>
-          <p data-testid="summary">
+          <p data-testid="summary" className="font-medium">
             {windowRows.length} candles · {time.format(first.openMs)} –{" "}
             {time.format(latest.openMs)} UTC ·{" "}
             {latest.closed === null
@@ -268,10 +265,18 @@ function Series({
                 : "Flat"}{" "}
             from first close
           </p>
-          {Plot === "failed" && (
-            <p>Chart unavailable. Candle values are still available below.</p>
-          )}
-          {visible && <Plot rows={windowRows} live={!!session.live} />}
+          {Plot !== null &&
+            (visible ? (
+              <Plot rows={windowRows} live={!!session.live} />
+            ) : (
+              <div className="grid min-h-80 place-items-center rounded-lg bg-background p-4 text-center text-muted-foreground">
+                {Plot === "failed" && (
+                  <p>
+                    Chart unavailable. Candle values are still available below.
+                  </p>
+                )}
+              </div>
+            ))}
           <details>
             <summary className="cursor-pointer py-3 text-primary">
               Latest candle values
@@ -283,7 +288,11 @@ function Series({
           </details>
         </>
       ) : (
-        <p>No candles available.</p>
+        <p className="grid min-h-80 place-items-center rounded-lg bg-background p-4 text-muted-foreground">
+          {history.isFetching
+            ? "Waiting for candles…"
+            : "No candles available."}
+        </p>
       )}
     </section>
   );

@@ -28,8 +28,8 @@ export default function Plot({
     return points;
   });
   return (
-    <figure className="min-w-0 text-sm text-muted-foreground">
-      <div aria-hidden="true" className="h-72 w-full">
+    <figure className="min-w-0 space-y-2 text-sm text-muted-foreground">
+      <div aria-hidden="true" className="h-72 w-full rounded-lg bg-background">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={data}
@@ -45,7 +45,11 @@ export default function Plot({
               stroke="currentColor"
               minTickGap={28}
             />
-            <YAxis domain={["auto", "auto"]} width={54} stroke="currentColor" />
+            <YAxis
+              domain={["auto", "auto"]}
+              width="auto"
+              stroke="currentColor"
+            />
             <Line
               type="linear"
               dataKey="price"

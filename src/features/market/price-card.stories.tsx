@@ -1,26 +1,40 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { WatchlistProvider } from "./favorite";
 import { PriceCard, type PriceCardProps } from "./price-card";
 
-const meta = { title: "Market/PriceCard", component: PriceCard } satisfies Meta<
-  typeof PriceCard
->;
+const meta = {
+  title: "Market/PriceCard",
+  component: PriceCard,
+  parameters: { nextjs: { appDirectory: true } },
+} satisfies Meta<typeof PriceCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 const demo = {
   mode: "Demo",
   source: "Story fixture",
-  connection: "Connected",
+  pair: { symbol: "DEMOUSDT", baseAsset: "DEMO", quoteAsset: "USDT" },
 } as const;
 const quote = {
-  base: "DEMO",
-  quote: "USDT",
   open: 100,
   close: 104,
   ageSeconds: 1,
   samples: [99, 101, 100, 103, 101, 105, 104],
 };
-function story(args: PriceCardProps): Story {
-  return { args };
+function story({
+  connection = "Connected",
+  ...args
+}: PriceCardProps & { connection?: string }): Story {
+  return {
+    args,
+    decorators: [
+      (Story) => (
+        <WatchlistProvider source={args.mode === "Demo" ? "demo" : "binance"}>
+          <p className="mb-4">Transport: {connection}</p>
+          <Story />
+        </WatchlistProvider>
+      ),
+    ],
+  };
 }
 export const Rising = story({ ...demo, state: "fresh", data: quote });
 export const Falling = story({
@@ -35,10 +49,10 @@ export const Flat = story({
 });
 export const FirstObservation = story({
   ...demo,
+  pair: { ...demo.pair, symbol: "DEMOBTC", quoteAsset: "BTC" },
   state: "fresh",
   data: {
     ...quote,
-    quote: "BTC",
     open: 0.00000011,
     close: 0.00000012,
     samples: [0.00000012],
@@ -67,6 +81,7 @@ export const Reconnecting = story({
   data: { ...quote, ageSeconds: 23 },
 });
 export const LiveUnavailable = story({
+  pair: { symbol: "BTCUSDT", baseAsset: "BTC", quoteAsset: "USDT" },
   mode: "Live",
   source: "Offline preview",
   state: "empty",
@@ -76,4 +91,38 @@ export const UnverifiedAge = story({
   ...demo,
   state: "unknown",
   data: { ...quote, samples: [] },
+});
+export const LongPair = story({
+  ...demo,
+  pair: {
+    symbol: "LONGDEMONSTRATIONPAIRUSDT",
+    baseAsset: "LONGDEMONSTRATIONPAIR",
+    quoteAsset: "USDT",
+  },
+  state: "fresh",
+  data: {
+    ...quote,
+    open: 9876543210123,
+    close: 9876543210123.75,
+    samples: [9876543210123, 9876543210123.75],
+  },
+});
+export const HistoryFallback = story({
+  ...demo,
+  mode: "Live",
+  source: "Offline fixture",
+  state: "quiet",
+  data: { ...quote, ageSeconds: 43, history: { unavailable: true } },
+});
+export const RefreshFailed = story({
+  ...demo,
+  mode: "Live",
+  source: "Offline fixture",
+  state: "stale",
+  connection: "Reconnecting",
+  data: {
+    ...quote,
+    ageSeconds: 58,
+    history: { points: quote.samples, unavailable: true },
+  },
 });

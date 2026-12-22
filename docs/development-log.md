@@ -1,5 +1,15 @@
 # Development log
 
+## 12.2 Cards and charts
+
+2026-12-21, Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production builds. Last accepted: 13.3 on `4e155f5`. Local SHA-256 `dff76235d51e4f14f0dc61e9c4bbfe20464cdeec6c2f0d1b8588197ccb5f771c` over sorted tracked and untracked paths under `src`, `e2e`, `.storybook` plus `bench/cards.tsx`, each followed by NUL and working bytes. See [layout decisions](decisions.md#122-cards-and-charts). CI and deployment unverified for this tree. Next after acceptance: 12.3.
+
+Local evidence outside Git: `node capture.cjs before` and `node capture.cjs after`, Chromium via Playwright 1.66.0, Calm seed 42, reduced motion, light/dark/system (dark OS), 360/768/1280 × 800. One overview and DEMO14 detail per combination per build, 18 images each. Samples vary with the feed. Cards containing both actions went from 0/6 to 6/6; neither page exceeded the viewport. In all nine final sessions the `recharts-line-curve` marker appeared in script responses only after navigation, not a byte-level bundle audit.
+
+`node stories.cjs`: the price line initially measured 38 px of content in 36 px. Increased line spacing. All 14 Storybook 11.0.6 stories × light/dark passed overflow, favorite toggle and axe contrast checks in Chromium at 720 × 900 with 200% CSS zoom. Four extra captures cover long and fractional values. This is not native browser zoom or a manual screen reader test.
+
+WebKit focus failed in the first targeted run (8/9); restoring the original explicit link tab index yielded 9/9. First full run: 155/156, WebKit timed out waiting for Watchlist (1) after reload. An early click was possible, not proven. Disable the star on pre-session cards and check its pressed state before and after reload. `pnpm exec playwright test --grep 'server quote is available' --project=webkit --repeat-each=5 --reporter=list --retries=0`: 5/5. An inconclusive output capture was not counted. Final `pnpm e2e --reporter=list`: 156/156, Chromium, Firefox and WebKit, exit 0. Frozen install, typecheck (including the adapted replay consumer), Vitest 96/96 and both builds passed. Audit clean, exit 0. No new benchmark timings or production checks.
+
 ## 13.3 Contextual alerts
 
 2026-12-21, Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build, Playwright 1.66.0. Last accepted: 13.2 on `4b2b042` (CI #26 for the base only). Local SHA-256 `835ae7ab371de0623b517ef62f8972853b37cb3bd7315c2d6edaa49690d3e693` over sorted `src` and `e2e` paths, each followed by NUL and working bytes. Frozen install, typecheck, `pnpm test` (96/96), Next and Storybook builds passed. Audit clean, exit 0.

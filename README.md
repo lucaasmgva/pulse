@@ -1,6 +1,6 @@
 # Pulse
 
-Personal crypto market dashboard, milestone 10 (V4.3.1). **[Pulse](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable market table. Open **Details** for 1m and 5m candles. The last recorded production check at `45492ee` showed Binance history on all six cards. Use Return to demo for simulated data (30 Calm or 300 Burst markets). For local live mode set `PULSE_MODE=live` and run `pnpm start -H 127.0.0.1` after building. Alerts can only cover observed events while the page runs. Check source availability, terms and redistribution rights before publishing real data.
+Personal crypto market dashboard, milestone 10 (V4.3.1). **[Pulse](https://pulse-lyart-ten.vercel.app/)** — explore six featured cards, browser-local alerts and watchlist, feed diagnostics and a searchable market table. Select a card’s pair name for 1m and 5m candles. The last recorded production check at `45492ee` showed Binance history on all six cards. Use Return to demo for simulated data (30 Calm or 300 Burst markets). For local live mode set `PULSE_MODE=live` and run `pnpm start -H 127.0.0.1` after building. Alerts can only cover observed events while the page runs. Check source availability, terms and redistribution rights before publishing real data.
 
 Informational only, not investment advice
 
@@ -55,6 +55,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 ```
 
 ## Decisions
+
+**12.2 - Cards and charts.** Actions below each card moved with its content. Put the watchlist star beside the pair link instead of making the entire card clickable. Long labels can add height, but neither control covers the other. Revisit if [zoom or keyboard checks](docs/decisions.md#122-cards-and-charts) show clipping or lost focus.
+
+**In one sentence:** The header holds the actions; the footer explains how recent this pair’s price is.
 
 **13.3 - Contextual alerts.** Instead of scrolling through a long list or maintaining a custom combobox, use **Set alert** in the screener or detail, or filter markets in **Price alerts**. A partial match needs an explicit selection. The same panel protects unsaved edits and uses the existing miniTicker evaluator. Native selection adds a step; revisit if [keyboard or touch testing](docs/decisions.md#133-contextual-alerts) reveals a barrier.
 

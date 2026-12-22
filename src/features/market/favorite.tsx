@@ -54,11 +54,15 @@ export function Favorite({
   symbol,
   label,
   compact,
+  iconOnly = compact,
+  disabled,
   onRemove,
 }: {
   symbol: string;
   label: string;
   compact?: boolean;
+  iconOnly?: boolean;
+  disabled?: boolean;
   onRemove?: () => void;
 }) {
   const store = useWatchlist();
@@ -67,6 +71,7 @@ export function Favorite({
     <button
       type="button"
       aria-pressed={saved}
+      disabled={disabled}
       aria-label={`${compact ? "Favorite" : "Watchlist"} ${label}`}
       title={saved ? "Remove from watchlist" : "Add to watchlist"}
       onClick={() => {
@@ -80,7 +85,7 @@ export function Favorite({
       className="min-h-11 min-w-11 rounded-lg px-3 font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       <span aria-hidden="true">{saved ? "★" : "☆"}</span>
-      {!compact && " Watchlist"}
+      {!iconOnly && " Watchlist"}
     </button>
   );
 }

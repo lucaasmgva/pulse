@@ -58,6 +58,17 @@ test("price card uses observed samples, preserves the last price and respects re
   await page.goto("/");
   const card = page.getByRole("article", { name: "DEMO14 / USDT" });
   await expect(card).toContainText("Demo · Simulated feed");
+  const favorite = card.getByRole("button", {
+    name: "Watchlist DEMO14 / USDT",
+  });
+  const link = card.getByRole("link", { name: "Details DEMO14 / USDT" });
+  await expect(link).toHaveText("DEMO14 / USDT");
+  await expect(link).toHaveAttribute("href", "/coin/DEMO14USDT");
+  await expect(card.locator("a button, button a")).toHaveCount(0);
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "false");
   await expect(card).toContainText("Rolling 24h");
   await expect(card.getByRole("img")).toBeVisible({ timeout: 8000 });
   await expect(card).toContainText("60 samples");
@@ -742,8 +753,11 @@ test("server quote is available before hydration and watchlist survives reload",
   await expect(
     page.getByRole("article", { name: "DEMO22 / USDT" }),
   ).toContainText("USDT");
-  await button(page, "Watchlist DEMO14 / USDT").click();
+  const favorite = button(page, "Watchlist DEMO14 / USDT");
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
   await page.reload();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
   await button(page, "Watchlist (1)").click();
   await expect(page.getByRole("article")).toHaveCount(1);
   await button(page, "Watchlist DEMO14 / USDT").click();

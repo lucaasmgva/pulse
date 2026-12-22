@@ -5,14 +5,22 @@ export default {
   parameters: { layout: "fullscreen" },
   globalTypes: {
     theme: {
-      toolbar: { title: "Theme", items: ["dark", "light"], dynamicTitle: true },
+      toolbar: {
+        title: "Theme",
+        items: ["dark", "light", "system"],
+        dynamicTitle: true,
+      },
     },
   },
   initialGlobals: { theme: "dark" },
   decorators: [
     (Story, context) => {
       document.documentElement.dataset.theme =
-        context.globals.theme === "light" ? "light" : "dark";
+        context.globals.theme === "system"
+          ? "system"
+          : context.globals.theme === "light"
+            ? "light"
+            : "dark";
       return (
         <div className="min-h-dvh bg-background p-4 text-foreground">
           <div className="mx-auto max-w-2xl">

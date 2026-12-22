@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { Card } from "@/components/ui/card";
+import { Favorite } from "./favorite";
 import { change, formatPrice, geometry, limit } from "./series";
 
 type Quote = {
-  base: string;
-  quote: string;
   close: number;
   open: number;
   samples: readonly number[];
@@ -16,7 +16,9 @@ type Quote = {
 export type PriceCardProps = {
   mode: "Demo" | "Live";
   source: string;
-  connection: string;
+  pair: { symbol?: string; baseAsset: string; quoteAsset: string };
+  onRemove?: () => void;
+  favoriteDisabled?: boolean;
 } & (
   | { state: "loading" | "empty" | "error"; data?: never }
   | { state: "fresh" | "quiet" | "stale" | "unknown"; data: Quote }
@@ -41,7 +43,7 @@ function Sparkline({
   samples,
   quote,
   history,
-}: Pick<Quote, "samples" | "quote" | "history">) {
+}: Pick<Quote, "samples" | "history"> & { quote: string }) {
   const points = history?.points;
   const loading = history && !points && !history.unavailable;
   const graph = loading ? null : geometry(points ?? samples);
@@ -53,7 +55,7 @@ function Sparkline({
           aria-label={`${graph.trend} across ${graph.count} ${points ? "one-minute Binance candles" : "observations"}. Low ${formatPrice(graph.low)}, high ${formatPrice(graph.high)} ${quote}.`}
           viewBox="0 0 320 80"
           preserveAspectRatio="none"
-          className="h-20 w-full text-primary"
+          className="h-20 w-full rounded-lg bg-background text-primary"
         >
           <polyline
             points={graph.points}
@@ -67,15 +69,15 @@ function Sparkline({
         </svg>
       ) : loading ? (
         <div
-          className="h-20 rounded-lg bg-muted-foreground/15 motion-safe:animate-pulse"
+          className="h-20 rounded-lg bg-muted-foreground/15"
           aria-hidden="true"
         />
       ) : (
-        <div className="grid h-20 place-items-center rounded-lg bg-background px-3 text-center text-sm text-muted-foreground">
+        <div className="grid min-h-20 place-items-center rounded-lg bg-background px-3 text-center text-sm text-muted-foreground">
           {history ? "Waiting for session prices" : "Not enough observations"}
         </div>
       )}
-      <figcaption className="mt-2 text-sm text-muted-foreground">
+      <figcaption className="mt-2 min-h-10 text-sm text-muted-foreground">
         {loading
           ? "Loading Binance candles…"
           : points
@@ -88,12 +90,14 @@ function Sparkline({
 
 export function PriceCard({
   mode,
-  connection,
+  pair,
+  onRemove,
+  favoriteDisabled,
   source,
   state,
   data,
 }: PriceCardProps) {
-  const id = useId();
+  const label = `${pair.baseAsset} / ${pair.quoteAsset}`;
   const node = useRef<HTMLSpanElement>(null);
   const previous = useRef<number | undefined>(undefined);
   const lastGlow = useRef(-Infinity);
@@ -117,23 +121,39 @@ export function PriceCard({
   }, [close, state]);
   const move = data && change(data.open, data.close);
   return (
-    <article aria-labelledby={id} className="@container">
-      <Card className="space-y-5 p-5 @lg:p-6">
-        <header className="flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id={id}
-            className="text-xl font-semibold tracking-tight wrap-anywhere"
-          >
-            {data ? `${data.base} / ${data.quote}` : "Market price"}
-          </h2>
-          <span className="text-sm text-muted-foreground">
-            {mode} · {source}
-          </span>
-        </header>
+    <article
+      aria-label={label}
+      className="@container h-full min-w-0 tabular-nums wrap-anywhere"
+    >
+      <Card className="flex h-full flex-col gap-4 p-4 @sm:p-5">
+        {pair.symbol ? (
+          <header className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
+            <Favorite
+              symbol={pair.symbol}
+              label={label}
+              onRemove={onRemove}
+              iconOnly
+              disabled={favoriteDisabled}
+            />
+            <h3 className="text-lg font-semibold tracking-tight @sm:text-xl">
+              <Link
+                tabIndex={0}
+                prefetch={false}
+                href={`/coin/${pair.symbol}`}
+                aria-label={`Details ${label}`}
+                className="flex min-h-11 items-center rounded-lg text-primary underline decoration-1 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {label}
+              </Link>
+            </h3>
+          </header>
+        ) : (
+          <h3 className="text-lg font-semibold">{label}</h3>
+        )}
         {data ? (
-          <div className="grid items-center gap-5 @lg:grid-cols-2">
+          <div className="grid min-h-52 flex-auto items-center gap-4 @lg:min-h-32 @lg:grid-cols-2">
             <div className="min-w-0">
-              <p className="text-3xl font-semibold tracking-tight tabular-nums wrap-anywhere @lg:text-4xl">
+              <p className="text-3xl leading-snug font-semibold tracking-tight tabular-nums wrap-anywhere @lg:text-4xl @lg:leading-snug">
                 <span
                   ref={node}
                   onAnimationEnd={(e) =>
@@ -144,7 +164,7 @@ export function PriceCard({
                   {formatPrice(data.close)}
                 </span>{" "}
                 <span className="text-base text-muted-foreground">
-                  {data.quote}
+                  {pair.quoteAsset}
                 </span>
               </p>
               <p className="mt-2 text-sm text-muted-foreground">
@@ -161,21 +181,25 @@ export function PriceCard({
             </div>
             <Sparkline
               samples={data.samples}
-              quote={data.quote}
+              quote={pair.quoteAsset}
               history={data.history}
             />
           </div>
         ) : (
-          <p
-            className={
-              state === "error" ? "text-loss" : "text-muted-foreground"
-            }
-          >
-            {status[state]}
-          </p>
+          <div className="grid min-h-52 flex-1 place-items-center rounded-lg bg-background p-4 text-center @lg:min-h-32">
+            <p
+              className={
+                state === "error" ? "text-loss" : "text-muted-foreground"
+              }
+            >
+              {status[state]}
+            </p>
+          </div>
         )}
-        <div className="flex flex-col flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm text-muted-foreground @lg:flex-row">
-          <span>Transport: {connection}</span>
+        <footer className="flex min-h-14 flex-col flex-wrap justify-between gap-1 border-t border-border pt-3 text-sm text-muted-foreground @lg:flex-row">
+          <span>
+            {mode} · {source}
+          </span>
           {data && (
             <span
               className={
@@ -188,7 +212,7 @@ export function PriceCard({
                 : `Received ${data.ageSeconds}s ago`}
             </span>
           )}
-        </div>
+        </footer>
       </Card>
     </article>
   );

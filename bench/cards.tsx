@@ -55,24 +55,19 @@ function Row({
   const value =
     chosen && "close" in chosen ? chosen : chosen ? select(chosen) : undefined;
   metrics.renders[index]++;
+  const pair = {
+    baseAsset: key.slice(0, -4),
+    quoteAsset: value?.quoteAsset ?? "USDT",
+  };
   if (!value)
-    return (
-      <PriceCard
-        mode="Demo"
-        source="Replay"
-        connection="Connected"
-        state="empty"
-      />
-    );
+    return <PriceCard mode="Demo" source="Replay" pair={pair} state="empty" />;
   return (
     <PriceCard
       mode="Demo"
       source="Replay"
-      connection="Connected"
+      pair={pair}
       state="fresh"
       data={{
-        base: key.slice(0, -4),
-        quote: value.quoteAsset,
         open: Number(value.open),
         close: Number(value.close),
         samples: metrics.history.get(key) ?? [],
