@@ -56,6 +56,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**14.2 - Publication, subscriptions and table size.** Keep `message`: `frame` missed the 20% processing target on the priority proxy. Granular subscriptions reduced renders but did not consistently improve synthetic interactions. In Burst, virtualization reduced table descendants from 3,315 to 150. Revisit with a changed workload or rendering path. See the [protocol, raw trials and results](docs/bench-14-2.md).
+
+In one sentence: Publish once per packet, subscribe narrowly and limit mounted rows without assuming less work always feels faster.
+
 **14.1 - Correctness before performance.** Matching final prices can hide a missed crossing or a lost sample. Compare ordered traces and the actual card history collector instead of timing first. Six deterministic checks add fixture work, not browser performance evidence. Repeat the [baseline](docs/decisions.md#141-correctness-before-performance) when the feed or harness changes.
 
 **In one sentence:** Publish less often only if the same events still produce the same decisions and history.

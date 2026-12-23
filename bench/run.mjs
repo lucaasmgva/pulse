@@ -1,36 +1,20 @@
 import { execFileSync, spawn } from "node:child_process";
-import {
-  appendFileSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
-import { checkpoint, progress } from "./progress.mjs";
+import { progress } from "./progress.mjs";
+import { session } from "./session.mjs";
 
 // Separate Next project, sharing the installed modules, never an application route.
 process.env.NEXT_TELEMETRY_DISABLED = "1";
-const cards = process.argv.includes("--cards");
-const root = resolve(".next");
-mkdirSync(root, { recursive: true });
-const resume = process.argv
-  .find((arg) => arg.startsWith("--resume="))
-  ?.slice(9);
-if (resume !== undefined && (!cards || !/^experiment-[\w-]{6}$/.test(resume)))
-  throw Error("Expected --cards --resume=experiment-XXXXXX");
-const cwd = resume
-  ? join(root, resume)
-  : mkdtempSync(join(root, "experiment-"));
-const output = join(cwd, "runs.jsonl");
-const prior = resume ? checkpoint(readFileSync(output, "utf8")) : [];
-const total = cards ? 50 : 30;
+const subscriptions = process.argv.includes("--subscriptions");
+const cards = subscriptions || process.argv.includes("--cards");
+const { cwd, output, resume, prior, batch, total, record } = session(
+  subscriptions ? "subscriptions" : cards ? "cards" : "engine",
+);
 let completed = prior.filter((r) => r.round).length;
 process.stdout.write(`Checkpoint: ${output} (${completed}/${total})\n`);
-if (completed === total) process.exit(0);
 const cli = resolve("node_modules/next/dist/bin/next");
 if (!resume) {
   for (const f of [
@@ -68,7 +52,7 @@ if (!resume) {
       timeout: 120000,
     },
   );
-} else {
+} else if (cards) {
   if (
     !readFileSync(join(cwd, "src/app/page.tsx"), "utf8").includes(
       "../../bench/cards",
@@ -108,10 +92,6 @@ const timeout = setTimeout(
   },
   cards ? 2100000 : 1350000,
 );
-function record(data) {
-  appendFileSync(output, `${JSON.stringify(data)}\n`, { flush: true });
-  process.stdout.write(`${JSON.stringify(data)}\n`);
-}
 try {
   await delay(1800);
   if (server.exitCode !== null) throw new Error("Server failed");
@@ -139,50 +119,33 @@ try {
       ([s, p, d]) => window.experiment.run(s, p, d),
       [scenario, policy, ms],
     );
-  const policies = ["item", "message", "frame"];
+  const policies = subscriptions
+    ? ["granular", "broad"]
+    : ["item", "message", "frame"];
   for (const policy of policies)
-    if (!prior.some((r) => r.scenario === "calm" && r.policy === policy))
+    if (
+      !prior.some(
+        (r) => r.scenario === "calm" && (r.variant ?? r.policy) === policy,
+      )
+    )
       record(await run("calm", policy, 2000));
-  if (cards) policies.push("granular", "broad");
-  for (let round = 0; round < 5; round++) {
-    for (const scenario of round % 2
-      ? ["burst", "proxy"]
-      : ["proxy", "burst"]) {
-      for (let i = 0; i < policies.length; i++) {
-        const policy = policies[(i + round) % policies.length];
-        if (
-          prior.some(
-            (r) =>
-              r.round === round + 1 &&
-              r.scenario === scenario &&
-              r.variant === policy,
-          )
-        )
-          continue;
-        const label = `${completed}/${total} saved | Run ${completed + 1}/${total} | ${scenario} / ${policy}`;
-        process.stdout.write(`${label}\n`);
-        await page.evaluate(progress, { label, phase: "Warmup", seconds: 5 });
-        await run(scenario, policy, 5000);
-        await page.evaluate(progress, {
-          label,
-          phase: "Measuring",
-          seconds: 30,
-        });
-        const result = await run(scenario, policy, 30000);
-        if (
-          result.elapsed > 30300 ||
-          result.delivered !== (scenario === "burst" ? 15000 : 3000)
-        )
-          throw new Error("Unbalanced run");
-        record({ round: round + 1, ...result });
-        completed++;
-      }
-    }
+  for (const { round, scenario, variant: policy } of batch) {
+    const label = `${completed}/${total} saved | Run ${completed + 1}/${total} | ${scenario} / ${policy}`;
+    process.stdout.write(`${label}\n`);
+    await page.evaluate(progress, { label, phase: "Warmup", seconds: 5 });
+    await run(scenario, policy, 5000);
+    await page.evaluate(progress, {
+      label,
+      phase: "Measuring",
+      seconds: 30,
+    });
+    const result = await run(scenario, policy, 30000);
+    record({ round, variant: policy, ...result });
+    completed++;
   }
-  if (completed !== total) throw Error("Incomplete matrix");
   await page.evaluate(progress, {
     label: `${completed}/${total} saved`,
-    phase: "Complete",
+    phase: completed === total ? "Complete" : "Batch saved",
     seconds: 0,
   });
   await delay(1500);

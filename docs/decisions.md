@@ -1,5 +1,11 @@
 # Decisions
 
+## 14.2 Publication, subscriptions and table size
+
+Keep `message`, granular subscriptions and the virtual table. The priority proxy did not benefit consistently from deferred publication, broad subscriptions increased React work, and a full table missed the opportunity to remove 95.5% of Burst descendants. Virtualization also costs complexity and did not lower median synthetic interaction p95 in the original Calm series. Recheck after feed, scheduler or table changes. [Evidence and limitations](bench-14-2.md).
+
+Use Node 26 synchronous append with flush for each completed observation and Playwright initialization before application scripts to pin the table variant. React 19 profiling adds overhead; compare variants within one build, not absolute timings across builds. No new production code or dependencies.
+
 ## 14.1 Correctness before performance
 
 The original replay already compared ordered accepted batches, rejections, triggers, alerts, candle history and published state. It did not exercise the observed price series in the card runner. Share its collector between the runner and tests, not a second implementation or a new application store. Keep the engine-only path: passing a sample callback changes which selectors the experiment subscribes to. The extra three cases check the last 60 of 62 same-packet observations, a mismatched generation with malformed JSON, fixed delivery totals and an empty frame queue after draining. See the [coverage matrix](development-log.md#141-correctness-before-performance).

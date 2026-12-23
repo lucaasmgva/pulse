@@ -1,5 +1,11 @@
 # Development log
 
+## 14.2 Publication, subscriptions and table size
+
+Base `2ed9e6e`. Added ordered, resumable batches, separate subscription and favorites series, and a report generator. [Protocol, fingerprint, interruption, five raw files and 120 trials](bench-14-2.md). Batch sizes: engine and cards 6 each, subscriptions 4, each screener series 4 then 16. The nine tracked historical JSONL blobs matched HEAD. No application or dependency changes. API documentation was checked after implementation, not before it. Resume assumes the same machine, dependencies and intact build output; BUILD_ID is not a checksum of the bundles. Keep full terminal output alongside the data: the runner records successful observations, not exceptions.
+
+Local exit 0: frozen install, audit (clean), focused replay and checkpoint tests 12/12, typecheck, Vitest 104/104, Next production and Storybook builds. First `pnpm e2e` exited 1 at the global timeout (125 passed, 34 not run). Isolated `pnpm exec playwright test --reporter=json` exited 0 in 221.991 s, 159 passed across Chromium, Firefox and WebKit, none skipped or flaky. No timeout, worker, coverage or retry changes. Remote CI and deployment unverified for this tree. Next after acceptance: 14.3.
+
 ## 14.1 Correctness before performance
 
 Milestone 14, local input tree based on `0d26754` (last accepted: 12.3). Session `29471982-858b-48b2-8c0e-b09f5fdb1cd8`, 2026-12-22 by the runner clock. SHA-256 `adea78601c1498cf0b5e7d303bfae20d0e8e7c2ca4b7a3295ccf3cd9b3c9f4b3`: sort nonempty paths from `git ls-files -co --exclude-standard -z -- src e2e bench package.json pnpm-lock.yaml tsconfig.json next.config.ts playwright.config.ts .node-version postcss.config.mjs`, excluding `.jsonl`; hash each UTF-8 path, NUL and working bytes. Nine historical JSONL files unchanged. [Decision and limits](decisions.md#141-correctness-before-performance). No remote validation of this tree. Next after acceptance: 14.2.
