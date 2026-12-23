@@ -1,5 +1,6 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
+import { preferenceStorage } from "../../lib/preference-storage";
 import { z } from "../../lib/validation";
 import { pairFor } from "../coin/candles";
 import { marketSymbol } from "../feed/contracts";
@@ -30,6 +31,7 @@ const demoSymbol = marketSymbol.refine((key) => pairFor(key) !== null);
 export function createWatchlist(
   unavailable: () => void,
   source: Dashboard["source"] = "demo",
+  conflict = unavailable,
 ) {
   const schema = source === "demo" ? demoSymbol : marketSymbol;
   return createStore(
@@ -47,30 +49,9 @@ export function createWatchlist(
         };
       },
       skipHydration: true,
-      storage: createJSONStorage(() => ({
-        getItem(key) {
-          try {
-            return localStorage.getItem(key);
-          } catch {
-            unavailable();
-            return null;
-          }
-        },
-        setItem(key, value) {
-          try {
-            localStorage.setItem(key, value);
-          } catch {
-            unavailable();
-          }
-        },
-        removeItem(key) {
-          try {
-            localStorage.removeItem(key);
-          } catch {
-            unavailable();
-          }
-        },
-      })),
+      storage: createJSONStorage(() =>
+        preferenceStorage(unavailable, conflict),
+      ),
       merge(value, base) {
         const result = saved.safeParse(value);
         if (value !== undefined && !result.success) unavailable();

@@ -28,6 +28,34 @@ it("isolates SSR stores and hydrates only validated unique keys", async () => {
   expect(second.getState().symbols).toEqual([]);
   expect(warn).toHaveBeenCalledOnce();
 });
+it("keeps stale favorites local until reload even if storage changes back", async () => {
+  let raw: string | null = null;
+  vi.stubGlobal("localStorage", {
+    getItem: () => raw,
+    setItem: (_key: string, value: string) => {
+      raw = value;
+    },
+    removeItem: () => {
+      raw = null;
+    },
+  });
+  const conflict = vi.fn();
+  const a = createWatchlist(vi.fn());
+  const b = createWatchlist(vi.fn(), "demo", conflict);
+  await a.persist.rehydrate();
+  await b.persist.rehydrate();
+  a.setState({ symbols: [featured[0]] });
+  const saved = raw;
+  b.setState({ symbols: [featured[1]] });
+  expect(b.getState().symbols).toEqual([featured[1]]);
+  expect(raw).toBe(saved);
+  b.persist.clearStorage();
+  expect(raw).toBe(saved);
+  a.persist.clearStorage();
+  b.setState({ symbols: [featured[2]] });
+  expect(raw).toBeNull();
+  expect(conflict).toHaveBeenCalledOnce();
+});
 it("prioritizes editorial pairs and fills gaps in stable symbol order", () => {
   const keys = [
     "ZZZUSDT",

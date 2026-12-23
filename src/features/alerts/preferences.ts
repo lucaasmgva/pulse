@@ -1,5 +1,6 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
+import { preferenceStorage } from "../../lib/preference-storage";
 import type { Catalog } from "../feed/contracts";
 import { type Alert, type Book, restoreAlerts } from "./engine";
 
@@ -8,6 +9,7 @@ export function alertPreferences(mode: Alert["mode"], catalog: Catalog) {
   const view = createStore(() => ({
     alerts: empty,
     warning: false,
+    conflict: false,
     announcement: "",
     sequence: 0,
   }));
@@ -17,32 +19,9 @@ export function alertPreferences(mode: Alert["mode"], catalog: Catalog) {
       name: `pulse:${mode}:alerts`,
       version: 1,
       skipHydration: true,
-      storage: createJSONStorage(() => ({
-        getItem(key) {
-          try {
-            const text = localStorage.getItem(key);
-            if (text && text.length > 64000) throw Error("Too large");
-            return text;
-          } catch {
-            warn();
-            return null;
-          }
-        },
-        setItem(key, value) {
-          try {
-            localStorage.setItem(key, value);
-          } catch {
-            warn();
-          }
-        },
-        removeItem(key) {
-          try {
-            localStorage.removeItem(key);
-          } catch {
-            warn();
-          }
-        },
-      })),
+      storage: createJSONStorage(() =>
+        preferenceStorage(warn, () => view.setState({ conflict: true }), 64000),
+      ),
       migrate() {
         throw Error("Unknown alert version");
       },

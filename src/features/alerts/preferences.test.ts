@@ -102,6 +102,35 @@ it("persists a crossing before publication, restores without reannouncing and re
   expect(data.get("pulse:demo:alerts")).not.toContain("one");
   market.dispose();
 });
+it("preserves a newer rule when a stale tab triggers its local copy", async () => {
+  const data = storage();
+  const a = alertPreferences("demo", catalog);
+  const b = alertPreferences("demo", catalog);
+  await a.restore();
+  const first = a.bind();
+  first.changed(restoreAlerts([config], "demo", catalog), true);
+  await b.restore();
+  const second = b.bind();
+  first.changed(
+    restoreAlerts([{ ...config, threshold: "105" }], "demo", catalog),
+    true,
+  );
+  const saved = data.get("pulse:demo:alerts");
+  const hit = restoreAlerts([{ ...config, trigger }], "demo", catalog);
+  second.changed(hit, true);
+  expect(b.view.getState()).toMatchObject({
+    conflict: true,
+    sequence: 1,
+    alerts: [{ state: "triggered" }],
+  });
+  expect(data.get("pulse:demo:alerts")).toBe(saved);
+  const fresh = alertPreferences("demo", catalog);
+  await fresh.restore();
+  expect(fresh.bind().initial[0]).toMatchObject({
+    threshold: "105",
+    state: "pending",
+  });
+});
 it("isolates modes and retains preferences in memory when storage fails", async () => {
   const data = storage();
   data.set("pulse:demo:alerts", "{");

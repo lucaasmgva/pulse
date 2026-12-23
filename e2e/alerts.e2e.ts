@@ -141,9 +141,52 @@ test("Calm seed 42 crosses once and returns to 99 on the overview", async ({
     page.getByRole("button", { name, exact: true });
   await expect(button("Calm")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Seed 42", { exact: true })).toBeVisible();
-  await button("Prepare 99").click();
-  await button("Create alert").click();
-  await button("Run crossing").click();
+  await button("Prepare 99").press("Enter");
+  await button("Create alert").press("Enter");
+  const notice = page
+    .getByRole("region", { name: "Price alerts" })
+    .locator('[aria-live="polite"]');
+  await expect(notice).toBeEmpty();
+  await expect(notice).toHaveAttribute("aria-atomic", "true");
+  const probe = await page.evaluateHandle(() => {
+    const updates: string[] = [];
+    const live =
+      '[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"], output';
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const target =
+          record.target instanceof Element
+            ? record.target
+            : record.target.parentElement;
+        const text = target?.closest(live)?.textContent?.trim();
+        if (text) updates.push(text);
+      }
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    return { updates, observer };
+  });
+  const counter = page.getByText(/^Accepted items:/);
+  const before = await counter.innerText();
+  await expect(counter).not.toHaveText(before);
+  expect(await probe.evaluate(({ updates }) => updates)).toEqual([]);
+  await button("Run crossing").press("Enter");
+  await expect(button("Prepare 99")).toBeFocused();
+  const message = "Demo alert: DEMO1USDT crossed 100 at 101 USDT.";
+  await expect(notice).toContainText(message);
+  expect(await notice.ariaSnapshot()).toContain(message);
+  const after = await counter.innerText();
+  await expect(counter).not.toHaveText(after);
+  expect(
+    await probe.evaluate(({ updates, observer }) => {
+      observer.disconnect();
+      return updates;
+    }),
+  ).toEqual([message]);
+  await probe.dispose();
   await expect(page.getByText(/3\/3 items accepted/)).toBeVisible();
   await expect(page.getByText(/Triggered ·/)).toHaveCount(1);
   await expect(

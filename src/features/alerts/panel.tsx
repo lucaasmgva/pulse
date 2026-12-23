@@ -45,7 +45,7 @@ type Props = Shared &
 
 export function AlertPanel(props: Props) {
   const { catalog, preferences, rule, mode } = props;
-  const { alerts, warning, announcement, sequence } = useStore(
+  const { alerts, warning, conflict, announcement, sequence } = useStore(
     preferences.view,
   );
   const [edit, setEdit] = useState<string | null>(null);
@@ -75,6 +75,7 @@ export function AlertPanel(props: Props) {
   } | null>(null);
   const scenario = simulation?.catalog === catalog ? simulation : null;
   const input = useRef<HTMLInputElement>(null);
+  const prepareButton = useRef<HTMLButtonElement>(null);
   const pair = options.find(({ pair }) => pair.symbol === symbol)?.pair;
   const targetRef = useContext(AlertTarget);
   function canReplace() {
@@ -161,12 +162,16 @@ export function AlertPanel(props: Props) {
           while this page runs count. Gaps may miss crossings. No guaranteed
           background monitoring.
         </p>
-        {warning && (
-          <p className="text-caution">
-            Saved alerts could not be read or written. Changes may last only for
-            this session.
-          </p>
-        )}
+        <p
+          role="status"
+          aria-atomic="true"
+          className="text-caution empty:sr-only"
+        >
+          {conflict
+            ? "Alerts changed in another tab. Local rules remain active but changes are not saved. Reload to see saved alerts, then reapply your changes."
+            : warning &&
+              "Saved alerts could not be read or written. Changes may last only for this session."}
+        </p>
         {props.mode === "demo" ? (
           <div className="space-y-3 rounded-lg border border-border p-4">
             <h3 className="font-semibold">Cross and return · DEMO1 / USDT</h3>
@@ -179,6 +184,7 @@ export function AlertPanel(props: Props) {
               <Button
                 type="button"
                 disabled={props.paused || !!edit}
+                ref={prepareButton}
                 onClick={() => simulate(true)}
               >
                 Prepare 99
@@ -186,7 +192,12 @@ export function AlertPanel(props: Props) {
               <Button
                 type="button"
                 disabled={props.paused || !target || !scenario?.ready || !!edit}
-                onClick={() => simulate(false)}
+                onClick={(event) => {
+                  // Running the crossing disables this control. Keep focus in the group.
+                  if (document.activeElement === event.currentTarget)
+                    prepareButton.current?.focus();
+                  simulate(false);
+                }}
               >
                 Run crossing
               </Button>

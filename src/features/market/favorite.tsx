@@ -12,7 +12,8 @@ import { createWatchlist } from "./watchlist";
 const Preferences = createContext<ReturnType<typeof createWatchlist> | null>(
   null,
 );
-const Warning = createContext(false);
+type StorageIssue = "conflict" | "unavailable" | null;
+const Warning = createContext<StorageIssue>(null);
 
 export function WatchlistProvider({
   source,
@@ -21,9 +22,13 @@ export function WatchlistProvider({
   source: Dashboard["source"];
   children: ReactNode;
 }) {
-  const [warning, setWarning] = useState(false);
+  const [warning, setWarning] = useState<StorageIssue>(null);
   const [store] = useState(() =>
-    createWatchlist(() => setWarning(true), source),
+    createWatchlist(
+      () => setWarning("unavailable"),
+      source,
+      () => setWarning("conflict"),
+    ),
   );
   useEffect(() => {
     void store.persist.rehydrate();
@@ -36,12 +41,15 @@ export function WatchlistProvider({
 }
 
 export function WatchlistWarning() {
-  return useContext(Warning) ? (
-    <p role="status">
-      Saved pairs could not be restored or saved. Your selection still works on
-      this page.
+  const issue = useContext(Warning);
+  return (
+    <p role="status" aria-atomic="true" className="empty:sr-only">
+      {issue &&
+        (issue === "conflict"
+          ? "Watchlist changed in another tab. Your changes are only in this tab. Reload to see saved pairs, then reapply your changes."
+          : "Saved pairs could not be restored or saved. Your selection still works on this page.")}
     </p>
-  ) : null;
+  );
 }
 
 export function useWatchlist() {
