@@ -8,13 +8,17 @@ global.fetch = async (url, options) => {
   const path = new URL(target);
   const scenario = cases.getStore();
   const assets =
-    scenario === "search"
-      ? ["BNSOL", "SOL"]
-      : scenario === "seven"
-        ? ["DOT", "ETH", "SOL", "ADA", "XRP", "BNB", "BTC"]
-        : scenario === "six"
-          ? ["BTC", "ETH", "SOL", "ADA", "XRP", "BNB"]
-          : ["BTC"];
+    scenario === "bench-calm" || scenario === "bench-burst"
+      ? Array.from({ length: scenario === "bench-burst" ? 300 : 30 }, (_, i) =>
+          i ? `LAB${i}` : "BTC",
+        )
+      : scenario === "search"
+        ? ["BNSOL", "SOL"]
+        : scenario === "seven"
+          ? ["DOT", "ETH", "SOL", "ADA", "XRP", "BNB", "BTC"]
+          : scenario === "six"
+            ? ["BTC", "ETH", "SOL", "ADA", "XRP", "BNB"]
+            : ["BTC"];
   if (scenario === "network") throw Error("offline");
   if (scenario === "timeout")
     return new Promise((_, reject) =>
