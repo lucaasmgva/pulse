@@ -1,5 +1,13 @@
 # Decisions
 
+## 15.1 Product documentation
+
+The introduction still called Pulse milestone 10 and put an old production observation next to current setup instructions. A longer chronological README would make it harder to distinguish the deployed build from a measured one. Instead, keep one demo overview and a worked crossing in the README. Link the other five views, dated observations and original trial tables. The [migration inventory](development-log.md#151-documentation-and-demo-captures) tracks the move, including the old CI corrections in [navigation](#121-market-navigation) and [screener tests](#123-screener-and-alert-forms).
+
+Static images cost storage and need refreshing, but avoid a recording dependency and let readers inspect a specific state. Revisit video only if stills cannot explain a time-dependent interaction. The workflow badge follows main, not the served application. See [workflow badges](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge), [GitHub diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams) and [Playwright screenshots](https://playwright.dev/docs/screenshots) (local Playwright 1.66.0).
+
+**In one sentence:** Show what a user can do first, then let readers trace each claim to the build that supports it.
+
 ## 14.4 Stability and accessibility
 
 **Correction:** Withdraw the initial no-growth conclusion. Matched post-GC samples increased at every schedule position in the [replacement session](development-log.md#144-stability-and-accessibility). Do not dismiss this as normal caching or label it an application leak without attribution. Compare a preheated control with and without CDP reconnects and inspect retaining paths before changing cleanup or cache policy. Playwright 1.66.0 attached to Chromium did not reliably expose native visibility changes, so the benchmark disconnects the driver during the switch and verifies trusted events. That improves coverage but adds instrumentation overhead.

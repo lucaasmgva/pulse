@@ -1,5 +1,22 @@
 # Development log
 
+## 15.1 Documentation and demo captures
+
+Migration inventory against `9372b47`, continuing the [11.1 inventory](#documentation-inventory-and-outstanding-review) without extracting the old log again:
+
+| Original README lines | Destination and treatment                                                                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1–5, 137              | Replace milestone branding with the product and keep the disclaimer. Separate the [dated public result](#111-baseline) from local modes and deployment requirements.                                                                                    |
+| 7–33                  | Keep the quick start in the README; move setup, browser prerequisites, CI and audit details to [testing](testing.md). Keep source restrictions with [live data](live-data.md).                                                                          |
+| 35–55                 | Replace the misaligned text diagram with Mermaid and explain the server, browser and test boundaries in [architecture](architecture.md).                                                                                                                |
+| 57–135                | Keep a short Decisions section; use the existing [decision records](decisions.md) and this log for rationale, CI corrections and historical evidence. Link directly to [E1–E3](bench-14-2.md) and [E4](bench-14-3.md) rather than copying trial tables. |
+
+**Local evidence, 2026-12-23 UTC.** Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build `ChbiKv69GW5Nmxd_b7yZ4`, app `9372b47`. Six [demo captures](testing.md#capture-recipe) using Playwright 1.66.0 and Chromium 160.0.8195.19, Calm seed 42. The first overview lacked chart samples; the final capture waits for all six histories. The screener crop includes the table rather than just the heading. No new benchmark run or hosted smoke.
+
+Frozen install, audit (clean, exit 0), typecheck, lint, Vitest 109/109, Next and Storybook builds passed. `pnpm e2e --max-failures=1 --reporter=json` with temporary output passed 162/162 in 191.8 s without flakes or skips. [CI #37](https://github.com/lucaasmgva/pulse/actions/runs/51435669105) passed for the base only. The 85-test milestone review and the 87-test [baseline](#111-baseline) are earlier samples, not competing counts for this revision.
+
+**Resume:** M15.1, local documentation and screenshots on `9372b47`; last accepted M14.4. No remote checks for the new files. M15.2 awaits acceptance.
+
 ## 14.4 Stability and accessibility
 
 **30-minute stability session.** Base `8d3f9ea`, production build, Chromium 160, headed, 1280 × 800, demo Calm seed 42, local loopback. Warmup: 5 min (10 samples discarded). Observation: 25 min, 46 samples with alternating forced-GC and natural collection, 24-action rotating schedule (burst, detail, home, calm, disconnect, hide in varied order). Start/end heap census via `HeapProfiler.takeHeapSnapshot`.
@@ -277,6 +294,8 @@ Original `README.md`: 42 headings and 21 inline links, including nine benchmark 
 - 15.2: evaluate source licensing. No tracked license file identified; no license selection inferred or file to add without an explicit choice.
 
 ## Execution: milestone 10
+
+**Historical scope:** References below to deployed demo mode, failures and earlier test totals describe their respective runs. See the [later HTTP 200 observation and CI revision](#111-baseline) and [current local documentation evidence](#151-documentation-and-demo-captures). The cause of the earlier HTTP 500 remains unknown.
 
 **Local evidence:** Uncommitted tree `20853d98672cba4313ba576db0099be02069edbf11a8d3818aca9cf9da32c4a2` (SHA-256 excluding README as below), based on `d08ff6b`, Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production. Frozen install, lint, typecheck, 87 Vitest tests, Next and Storybook builds, 69 Playwright tests across Chromium, Firefox and WebKit, and audit passed. One localhost Chromium live load: six HTTP 200 history responses, 60 SVG points per pair including NEO and QTUM, one WebSocket, no horizontal overflow at 360px. One desktop demo run of `node bench/lighthouse.mjs` (Calm, seed 42): home 100/100/100, detail 99/100/100; CLS 0.0013 and 0.0615 respectively, up from zero on detail. Script transfers 305945 and 404145 bytes, TTI 549 and 740 ms (manual comparison from report, no budget audit field). Not field metrics. Remote CI unverified for this change.
 
