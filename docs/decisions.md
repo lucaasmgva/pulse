@@ -1,5 +1,11 @@
 # Decisions
 
+## 14.4 Stability and accessibility
+
+No application code changed. A 30-minute continuous session with rotating scenarios (profile switches, detail/home navigation, disconnect/reconnect, hide/resume) showed no monotonic growth in heap, DOM nodes or event listeners. Two tabs sharing the same browser context confirmed that localStorage is shared but Zustand stores are independent per mount. Concurrent writes follow last-write-wins semantics; no cross-tab coordination is introduced because the risk (one lost star or alert edit) does not justify the complexity. Manual screen reader verification is documented as a roteiro and registered as pending.
+
+In one sentence: Accept the existing per-tab isolation and document the concurrent-write risk instead of adding cross-tab coordination.
+
 ## 14.3 Automatic detail entry
 
 Keep automatic detail loading for now, not because it met every target. The home route avoids the chart chunk but both sources download chunks containing the simulator and live transport. This is cross-mode delivery, not evidence of cross-mode traffic. Deferring until another click changes the task; a fair future comparison must hold navigation, data and cache state constant. There is no evidence here for changing chart libraries. Review on the next route, source or bundler change. [Observed costs and proposed limits](bench-14-3.md).

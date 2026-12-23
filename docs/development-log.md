@@ -1,5 +1,30 @@
 # Development log
 
+## 14.4 Stability and accessibility
+
+**30-minute stability session.** Base `8d3f9ea`, production build, Chromium 160, headed, 1280 × 800, demo Calm seed 42, local loopback. Warmup: 5 min (10 samples discarded). Observation: 25 min, 46 samples with alternating forced-GC and natural collection, 24-action rotating schedule (burst, detail, home, calm, disconnect, hide in varied order). Start/end heap census via `HeapProfiler.takeHeapSnapshot`.
+
+Heap (usedSize after GC): 8.9–30.0 MB, no monotonic growth. DOM nodes: 732–3,743, varying by route (detail ~733, home with burst ~3,375). Listeners: 390–2,574, proportional to mounted components. No persistent growth in nodes or listeners across the session. 11 non-fatal errors: all `waitForURL("/")` timeouts during home navigation under load — the page loaded but the `load` event was delayed. The session continued through each error. Census comparison showed no leaked object categories above the 30-count / 8 KB threshold.
+
+**Two-tab isolation.** Three tests in a shared Chromium context: (1) Watchlist star in tab A is visible in tab B after page load because both tabs share localStorage; (2) Alert preferences written in one tab are readable in the other; (3) Concurrent writes: tab B's star overwrites tab A's — last write wins. Zustand persist uses `skipHydration: true` with manual mount-time hydration. No `storage` event listener, no cross-tab sync. Risk: one edit lost if two tabs write simultaneously. Documented limitation; no cross-tab coordination introduced.
+
+**E2E.** 159/159 across Chromium, Firefox and WebKit, including axe scans, keyboard navigation, reduced motion, 360/768/1280 px, theme persistence and CSP. No new E2E tests added.
+
+**Screen reader roteiro (pending).** The following manual verification is not covered by axe or automated tests. Use Narrator (Windows) or VoiceOver (macOS) with the production build at `localhost:3000`:
+
+1. **Dashboard.** Navigate to `/`. Verify heading "Market overview" is announced. Tab through the six cards; each card heading should read "SYMBOL / USDT" as a link. The watchlist star button should announce "Watchlist SYMBOL / USDT" with pressed state.
+2. **Detail.** Activate the first card link. Verify "Last market price" or the price value is announced. The chart figure caption should describe candle count and interval. Tab to interval buttons (1m, 5m) and verify labels.
+3. **Screener.** Return to home. Tab to the searchbox (labelled "Filter markets"). Type "demo2" and verify the table rows narrow. Column sort buttons should announce current direction.
+4. **Alerts.** Navigate to `#alerts-title`. Verify "Price alerts" heading. Tab to the threshold input, fill a value, and verify the "Create alert" button. After creating, verify the alert appears in the list with announced state.
+5. **Theme.** Tab to the theme picker. Verify "Light", "Dark", "System" buttons with pressed state. Activate each and confirm the visual change.
+6. **Disconnect/reconnect.** Tab to "Disconnect" and activate. Verify "Last known price" is announced on cards. Activate "Reconnect" and verify "Fresh" state returns.
+
+This roteiro is not equivalent to assistive technology verification. Record results when executed.
+
+**Gates.** Frozen install, audit clean, lint 0, typecheck 0, Vitest 107/107, Next build, Storybook build, Playwright 159/159 (3.8 min), stability 30 min completed, two-tab tests 3/3.
+
+**Remaining debt.** (1) Manual screen reader verification pending. (2) Cross-tab localStorage writes are not coordinated; last write wins. (3) Home navigation during rapid scenario switching can timeout under load. (4) No field INP, real-user CLS or production monitoring. (5) HeapProfiler census is Chromium-only.
+
 ## 14.3 Automatic detail entry
 
 **Timeout investigation — still blocked.** Compared with the passing 221.991 s local M14.2 report, all 53 Chromium cases slowed in both initial failures (median per-case ratios 1.85 and 1.89). In the third run Firefox keyboard traversal passed in 11.19 s but all 29 completed WebKit cases slowed (median ratio 1.78). These comparisons do not isolate machine load from product behavior. Correction: the official trace reference was verified after the follow-up experiments.

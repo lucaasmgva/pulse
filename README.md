@@ -56,6 +56,8 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**14.4 - Stability and accessibility.** A 30-minute session with rotating scenarios showed no monotonic growth in heap, DOM or listeners. Two-tab tests confirmed last-write-wins localStorage semantics without cross-tab coordination. Manual screen reader [roteiro](docs/development-log.md#144-stability-and-accessibility) is pending. See the [decision](docs/decisions.md#144-stability-and-accessibility).
+
 **14.3 - Automatic detail entry.** Keep the current split while investigating slow transitions. The home page avoided the chart chunk, but 32/40 synthetic Details navigations took over 200 ms to reach the observed frame. A second click changes the task, so historical results cannot justify reverting. Review after a loading or bundling change; [script budgets and timing results](docs/bench-14-3.md) are advisory. Three E2E tests used `page.clock` to decouple from real-time scheduling jitter that caused spurious feed interruptions; see the [correction](docs/decisions.md#143-automatic-detail-entry).
 
 In one sentence: Measure the full path to the curve separately from reopening an already loaded chart.
