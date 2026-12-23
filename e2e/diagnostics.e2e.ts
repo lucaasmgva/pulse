@@ -9,6 +9,10 @@ async function scan(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
 }
+async function pauseDemoClock(page: Page) {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
+}
 test.beforeEach(async ({ page }) => {
   await page.route("**/*", (route) =>
     new URL(route.request().url()).origin === "http://127.0.0.1:31725"
@@ -54,6 +58,7 @@ test("local demo recovers from silence, invalid data and disconnect without sock
 test("price card uses observed samples, preserves the last price and respects reduced motion", async ({
   page,
 }) => {
+  await pauseDemoClock(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const card = page.getByRole("article", { name: "DEMO14 / USDT" });
@@ -70,12 +75,17 @@ test("price card uses observed samples, preserves the last price and respects re
   await favorite.click();
   await expect(favorite).toHaveAttribute("aria-pressed", "false");
   await expect(card).toContainText("Rolling 24h");
+  // Calm seed 42 delivers DEMO14 at 0 and 1,400 ms. Run every intervening tick.
+  await expect(card).toContainText("1 observed");
+  await page.clock.runFor(1600);
+  await expect(card).toContainText("2 observed");
   await expect(card.getByRole("img")).toBeVisible({ timeout: 8000 });
   await expect(card).toContainText("60 samples");
   await button(page, "Disconnect").click();
   await expect(card).toContainText("Last known price");
   await expect(card).toContainText(/\d+\.\d{2} USDT/);
   await expect(card.locator("[aria-live]")).toHaveCount(0);
+  await page.clock.resume();
   await button(page, "Reconnect").click();
   await button(page, "Burst").click();
   await expect(card).toContainText("Recent update");
@@ -511,31 +521,53 @@ test("server metadata, OG, CSP and invalid pair", async ({ page, request }) => {
   ).toBeVisible();
 });
 test("late history, failure and interval recovery", async ({ page }) => {
+  await pauseDemoClock(page);
   let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  let first = true;
-  await page.route("**/api/klines?*", async (route) => {
-    if (route.request().url().includes("interval=1m")) {
-      await gate;
-      await route.continue();
-      return;
-    }
-    if (first) {
-      first = false;
+  const matches = (interval: string) => (url: URL) =>
+    url.origin === "http://127.0.0.1:31725" &&
+    url.pathname === "/api/klines" &&
+    url.searchParams.get("symbol") === "DEMO14USDT" &&
+    url.searchParams.get("interval") === interval;
+  const one = matches("1m");
+  const five = matches("5m");
+  await page.route(one, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  let fiveMinuteReads = 0;
+  await page.route(five, async (route) => {
+    if (++fiveMinuteReads === 1) {
       await route.fulfill({ status: 429 });
       return;
     }
     await route.continue();
   });
+  const pending = page.waitForRequest((r) => one(new URL(r.url())));
   await page.goto("/coin/DEMO14USDT");
+  await pending;
   const summary = page.getByTestId("summary");
   await expect(summary).toContainText("Open candle close");
+  const failed = page.waitForResponse((r) => five(new URL(r.url())));
   await button(page, "5m").click();
   release();
+  expect((await failed).status()).toBe(429);
+  // Flush query notifications without jumping across the feed's silence limit.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(16);
+      return button(page, "Retry history").isVisible();
+    })
+    .toBe(true);
   await expect(button(page, "Retry history")).toBeVisible();
+  expect(fiveMinuteReads).toBe(1);
+  const recovered = page.waitForResponse((r) => five(new URL(r.url())));
   await button(page, "Retry history").click();
+  expect((await recovered).status()).toBe(200);
+  expect(fiveMinuteReads).toBe(2);
+  await page.clock.resume();
   await expect(summary).toContainText("120 candles");
   await expect(page.getByText(/Simulated candles · 5m/)).toBeVisible();
   await button(page, "1m").click();
@@ -742,8 +774,7 @@ test("screen URL is unique, restorable and shareable", async ({ page }) => {
 test("delayed aggregate corrects an untouched pair without regressing an observed tick", async ({
   page,
 }) => {
-  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
+  await pauseDemoClock(page);
   let release = () => {};
   const hold = new Promise<void>((resolve) => {
     release = resolve;
