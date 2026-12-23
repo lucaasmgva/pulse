@@ -56,6 +56,10 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
+**14.3 - Automatic detail entry.** Keep the current split while investigating slow transitions. The home page avoided the chart chunk, but 32/40 synthetic Details navigations took over 200 ms to reach the observed frame. A second click changes the task, so historical results cannot justify reverting. Review after a loading or bundling change; [script budgets and timing results](docs/bench-14-3.md) are advisory. Three E2E tests used `page.clock` to decouple from real-time scheduling jitter that caused spurious feed interruptions; see the [correction](docs/decisions.md#143-automatic-detail-entry).
+
+In one sentence: Measure the full path to the curve separately from reopening an already loaded chart.
+
 **14.2 - Publication, subscriptions and table size.** Keep `message`: `frame` missed the 20% processing target on the priority proxy. Granular subscriptions reduced renders but did not consistently improve synthetic interactions. In Burst, virtualization reduced table descendants from 3,315 to 150. Revisit with a changed workload or rendering path. See the [protocol, raw trials and results](docs/bench-14-2.md).
 
 In one sentence: Publish once per packet, subscribe narrowly and limit mounted rows without assuming less work always feels faster.

@@ -1,5 +1,15 @@
 # Decisions
 
+## 14.3 Automatic detail entry
+
+Keep automatic detail loading for now, not because it met every target. The home route avoids the chart chunk but both sources download chunks containing the simulator and live transport. This is cross-mode delivery, not evidence of cross-mode traffic. Deferring until another click changes the task; a fair future comparison must hold navigation, data and cache state constant. There is no evidence here for changing chart libraries. Review on the next route, source or bundler change. [Observed costs and proposed limits](bench-14-3.md).
+
+Playwright 1.66.0 on the local installation: use pre-navigation doubles instead of HTTP routing to retain browser caching. Use Resource Timing transfer and decoded body sizes, and CLS session windows instead of a lifetime sum. The current Playwright Page reference, W3C Resource Timing and web.dev CLS guidance were checked after collection, not before implementation. No automated size gate: one production build cannot establish variation across revisions.
+
+**Correction (Playwright timeout).** Three timing-sensitive E2E tests depended on real-time scheduling to advance the demo simulator. Under machine load the 300 ms gap threshold fired spurious interruptions that invalidated card history and cascaded into slower assertions. Install [page.clock](https://playwright.dev/docs/clock) in those tests to decouple from real-time jitter. Use `runFor` for deterministic tick advancement and `resume` before assertions that need live timers. Restructure the late-history test with URL-matched route handlers and explicit response guards instead of a shared wildcard handler with a boolean flag. No application code changed. See [local evidence](development-log.md#143-automatic-detail-entry).
+
+In one sentence: Protect the home route without mistaking a fast warm reopen for fast initial detail entry.
+
 ## 14.2 Publication, subscriptions and table size
 
 Keep `message`, granular subscriptions and the virtual table. The priority proxy did not benefit consistently from deferred publication, broad subscriptions increased React work, and a full table missed the opportunity to remove 95.5% of Burst descendants. Virtualization also costs complexity and did not lower median synthetic interaction p95 in the original Calm series. Recheck after feed, scheduler or table changes. [Evidence and limitations](bench-14-2.md).
