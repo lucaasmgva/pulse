@@ -56,7 +56,13 @@ Theme: cookie → server HTML → CSS color-scheme    │
 
 ## Decisions
 
-**14.4 - Stability and accessibility.** A 30-minute session with rotating scenarios showed no monotonic growth in heap, DOM or listeners. Two-tab tests confirmed last-write-wins localStorage semantics without cross-tab coordination. Manual screen reader [roteiro](docs/development-log.md#144-stability-and-accessibility) is pending. See the [decision](docs/decisions.md#144-stability-and-accessibility).
+**14.4 - Stability and accessibility.** Correction: the two-tab test reproduced stale writes overwriting newer favorites and alerts. Each store now compares the saved value before writing. On conflict, changes stay local: note them before reloading, then reapply them. This costs a read per write but avoids silently merging rules or changing triggers. Simultaneous writes can still race and both simulators can announce the same rule. Revisit if atomic updates or exactly-once delivery become requirements. [Measurements and manual checklist](docs/development-log.md#144-stability-and-accessibility) · [Decision](docs/decisions.md#144-stability-and-accessibility).
+
+Reconnects added listeners even on a static page. Keep one driver connection through both heap censuses and check suspension afterward rather than subtracting an estimated overhead. In the [single-connection run](bench/stability-2026-12-23T19-41-41.jsonl), five of eight matched positions still showed increasing post-GC heap. Inspect retaining paths if growth persists. Separating keyboard traversal from screenshots and axe preserved coverage without raising timeouts (162/162 locally).
+
+Keyboard activation of Run crossing used to lose focus when the button disabled itself. Return focus to Prepare 99 and update existing status regions instead of mounting populated warnings. The automated checks cover focus and accessible text, not actual speech. Revisit with a human screen reader sample when available.
+
+In one sentence: Keep focus predictable and report conflicts without silently overwriting data or changing alert rules.
 
 **14.3 - Automatic detail entry.** Keep the current split while investigating slow transitions. The home page avoided the chart chunk, but 32/40 synthetic Details navigations took over 200 ms to reach the observed frame. A second click changes the task, so historical results cannot justify reverting. Review after a loading or bundling change; [script budgets and timing results](docs/bench-14-3.md) are advisory. Three E2E tests used `page.clock` to decouple from real-time scheduling jitter that caused spurious feed interruptions; see the [correction](docs/decisions.md#143-automatic-detail-entry).
 
