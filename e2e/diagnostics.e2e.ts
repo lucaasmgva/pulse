@@ -142,9 +142,7 @@ test("intercepted transport confirms, closes and recovers on a new connection", 
   await scan(page);
 });
 
-test("keyboard, focus, themes and responsive layout", async ({
-  page,
-}, info) => {
+test("keyboard focus order and theme activation", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
@@ -240,20 +238,6 @@ test("keyboard, focus, themes and responsive layout", async ({
         "data-theme",
         name.toLowerCase(),
       );
-      if (name === "System") continue;
-      for (const width of [360, 768, 1280]) {
-        await page.setViewportSize({ width, height: 800 });
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        ).toBe(true);
-        await page.screenshot({
-          path: info.outputPath(`${name}-${width}.png`),
-          fullPage: true,
-        });
-      }
-      await scan(page);
     }
   }
   await page.emulateMedia({ colorScheme: "dark" });
@@ -262,6 +246,36 @@ test("keyboard, focus, themes and responsive layout", async ({
     .evaluate((el) => getComputedStyle(el).backgroundColor);
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).not.toHaveCSS("background-color", dark);
+  expect(errors).toEqual([]);
+});
+
+test("responsive layout and axe in both themes", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(text(page, "Fresh")).toBeVisible();
+  for (const name of ["Light", "Dark"]) {
+    const theme = button(page, name);
+    await theme.press(name === "Dark" ? "Space" : "Enter");
+    await expect(theme).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme",
+      name.toLowerCase(),
+    );
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath(`${name}-${width}.png`),
+        fullPage: true,
+      });
+    }
+    await scan(page);
+  }
   expect(errors).toEqual([]);
 });
 
