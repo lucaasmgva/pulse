@@ -34,12 +34,14 @@ function Current({
   price,
   pair,
   slot,
+  chartRole,
   session,
   card,
   onRemove,
 }: {
   pair: Pair;
   slot: number;
+  chartRole?: "featured" | "secondary";
   live: boolean;
   price?: { open: string; close: string };
   session: Session | null;
@@ -48,7 +50,7 @@ function Current({
 }) {
   const view = session?.view ?? idleView;
   const select = view.select(pair.symbol);
-  const common = { ...labels(live), favoriteDisabled: !session };
+  const common = { ...labels(live), favoriteDisabled: !session, chartRole };
   const close = useStore(view, (s) =>
     session ? select(s)?.close : price?.close,
   );
@@ -262,6 +264,13 @@ export function Board({
                 price={price}
                 {...actions}
                 slot={slot}
+                chartRole={
+                  (slot === 0) === (symbol === picks[0])
+                    ? undefined
+                    : slot === 0
+                      ? "featured"
+                      : "secondary"
+                }
                 session={session}
                 card={session ? reading.cards?.get(symbol) : undefined}
               />

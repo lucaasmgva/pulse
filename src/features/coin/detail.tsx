@@ -4,6 +4,7 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import {
   type ReactNode,
   useEffect,
@@ -15,12 +16,17 @@ import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { z } from "../../lib/validation";
 import { AlertShortcut } from "../alerts/shortcut";
-import { type Dashboard, decodeSnapshot } from "../feed/dashboard-data";
-import { QuoteDigits } from "../market/asset";
+import {
+  type Dashboard,
+  decodeSnapshot,
+  featured,
+} from "../feed/dashboard-data";
+import { assetTone, QuoteDigits } from "../market/asset";
 import { Favorite, WatchlistWarning } from "../market/favorite";
 import { Movement } from "../market/movement";
 import type { Session } from "../market/screen";
 import { formatPrice } from "../market/series";
+import { highlights } from "../market/watchlist";
 import {
   type Candle,
   cap,
@@ -415,6 +421,14 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
   );
   const covered = session.catalog.find((p) => p.symbol === symbol);
   const pair = covered ?? (!session.live && pairFor(symbol));
+  const role = useSearchParams().get("chart");
+  const leader = useMemo(() => {
+    if (!session.live) return featured[0];
+    const trading = session.catalog.filter((p) => p.status === "TRADING");
+    return highlights(new Set(trading.map((p) => p.symbol)))[0];
+  }, [session.catalog, session.live]);
+  const isFeatured =
+    role === "featured" || (role !== "secondary" && leader === symbol);
   return (
     <section aria-label="Market detail" className="detail-layout">
       <div className="col-span-full flex min-w-0 items-start justify-between gap-2">
@@ -439,7 +453,10 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
           <WatchlistWarning />
         </div>
       </div>
-      <div className="@container min-w-0 space-y-1">
+      <div
+        className="@container min-w-0 space-y-1"
+        data-tone={isFeatured || !pair ? "featured" : assetTone(pair.baseAsset)}
+      >
         <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-center @md:justify-start">
           <fieldset className="min-w-0">
             <legend className="mb-1 text-sm font-medium">

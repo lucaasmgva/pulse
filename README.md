@@ -60,6 +60,10 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**16.2.4 · Correction to 16.2.3.** Making every detail blue lost the connection to secondary cards. Detail now uses the same palette as the board. Direct links follow the default highlights. Only when a card changes roles does its link carry `?chart=featured` or `?chart=secondary`, so a reload keeps the color without storing watchlist contents or accepting arbitrary CSS. Revisit this if the board adds more chart roles. **In one sentence:** The featured chart is blue; other charts keep their asset color across navigation.
+
+**16.2.3 · Correction to 16.2.2.** The featured monogram now matches the blue chart, while the green Pulse link stays transparent even on the current page. Detail uses the same blue and fade. Rather than add another series, the SVG fill follows the line chart's scales and closes each continuous run separately. This keeps missing candles blank but requires checking alignment after changes to the scales or interpolation. **In one sentence:** The charts share a visual treatment, not a time window or a data source.
+
 **16.2.2 · Correction to 16.2.1.** Tinting the entire first card competed with the price, and matching its chart to the monogram turned BTC history amber. The first card now uses the standard surface and a blue area chart. Secondary charts still follow the asset. Recheck the contrast in both themes if the surface changes. **In one sentence:** Blue identifies the featured chart, not the asset or its return.
 
 **16.2.1 · Correction to the single-blue treatment below.** Each line now matches its asset monogram, even after reordering. Secondary fills appear only on small screens to keep the desktop grid legible. Colors can repeat, so the symbol identifies the pair. The detail groups both controls above the plot and moves the summary below it. Recheck first-screen visibility with long prices and warnings. **In one sentence:** Color links a line to its asset, not to a return measured over a different window.

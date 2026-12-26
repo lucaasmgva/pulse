@@ -31,9 +31,6 @@ body {
   .market-brand {
     @apply px-3;
   }
-  .market-brand[aria-current] {
-    @apply bg-selection;
-  }
   .market-links {
     @apply flex-col items-stretch text-base;
   }
@@ -124,12 +121,25 @@ body {
 article[data-tone] figure svg {
   color: var(--asset);
 }
+[data-tone="featured"],
+.market-grid > :first-child {
+  --asset: var(--color-feature-chart);
+  --chart-fill: var(--color-feature-fill);
+  --chart-label: var(--color-primary);
+}
+.market-grid > :first-child {
+  .asset-mark {
+    @apply text-xl;
+  }
+}
 .market-grid > :first-child figure svg {
-  color: var(--color-feature-chart);
   margin-inline: calc(-1 * var(--spacing-panel));
   width: calc(100% + 2 * var(--spacing-panel));
+}
+.market-grid > :first-child figure svg,
+.candle-fill {
   stop {
-    stop-color: var(--color-feature-fill);
+    stop-color: var(--chart-fill, var(--asset));
   }
   stop:first-child {
     stop-opacity: 0.78;

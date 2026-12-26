@@ -21,6 +21,7 @@ export type PriceCardProps = {
   pair: { symbol?: string; baseAsset: string; quoteAsset: string };
   onRemove?: () => void;
   favoriteDisabled?: boolean;
+  chartRole?: "featured" | "secondary";
 } & (
   | { state: "loading" | "empty" | "error"; data?: never }
   | { state: "fresh" | "quiet" | "stale" | "unknown"; data: Quote }
@@ -107,6 +108,7 @@ export function PriceCard({
   pair,
   onRemove,
   favoriteDisabled,
+  chartRole,
   source,
   state,
   data,
@@ -154,7 +156,7 @@ export function PriceCard({
               <Link
                 tabIndex={0}
                 prefetch={false}
-                href={`/coin/${pair.symbol}`}
+                href={`/coin/${pair.symbol}${chartRole ? `?chart=${chartRole}` : ""}`}
                 aria-label={`Details ${label}`}
                 className="flex min-h-11 flex-wrap items-center gap-x-1 rounded-lg hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >

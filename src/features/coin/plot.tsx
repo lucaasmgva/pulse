@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   CartesianGrid,
   Line,
@@ -18,6 +19,44 @@ const time = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
   timeZone: "UTC",
 });
+type Sample = { at: number; price: number | null };
+
+function CandleFill({ data }: { data: Sample[] }) {
+  const id = useId();
+  const area = usePlotArea();
+  const x = useXAxisScale();
+  const y = useYAxisScale();
+  if (!area || !x || !y) return null;
+
+  // Close each run at the plot floor, never across a missing candle.
+  const floor = area.y + area.height;
+  let path = "";
+  let drawing = false;
+  for (const { at, price } of data) {
+    const left = x(at);
+    const top = price === null ? undefined : y(price);
+    if (left === undefined || top === undefined) {
+      if (drawing) path += `V${floor}Z`;
+      drawing = false;
+    } else {
+      path += drawing ? `L${left},${top}` : `M${left},${floor}V${top}`;
+      drawing = true;
+    }
+  }
+  if (drawing) path += `V${floor}Z`;
+  return (
+    <g className="candle-fill" pointerEvents="none">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop />
+          <stop offset="1" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={path} fill={`url(#${id})`} />
+    </g>
+  );
+}
+
 function CandleHint({ rows }: { rows: Candle[] }) {
   const active = useIsTooltipActive();
   const label = useActiveTooltipLabel();
@@ -32,7 +71,7 @@ function CandleHint({ rows }: { rows: Candle[] }) {
   if (y === undefined) return null;
   const width = Math.min(area.width, 168);
   return (
-    <g pointerEvents="none" className="text-primary">
+    <g pointerEvents="none" className="text-(--asset)">
       <line
         x1={x}
         x2={x}
@@ -65,14 +104,16 @@ function CandleHint({ rows }: { rows: Candle[] }) {
         width={width}
         height={104}
       >
-        <div className="candle-hint rounded-xl bg-foreground px-3 py-2 text-center text-xs text-card shadow-sm wrap-anywhere">
+        <div className="candle-hint rounded-xl border border-(--asset) bg-card px-3 py-2 text-center text-xs text-muted-foreground shadow-sm wrap-anywhere">
           {time.format(candle.openMs)} UTC ·{" "}
           {candle.closed === null
             ? "Unconfirmed"
             : candle.closed
               ? "Closed"
               : "Open"}
-          <p className="text-sm font-bold">{candle.close} USDT</p>
+          <p className="text-sm font-bold text-[color:var(--chart-label,var(--asset))]">
+            {candle.close} USDT
+          </p>
         </div>
       </foreignObject>
     </g>
@@ -86,7 +127,7 @@ export default function Plot({
   live: boolean;
 }) {
   const data = rows.flatMap((row, i) => {
-    const points: { at: number; price: number | null }[] = [];
+    const points: Sample[] = [];
     if (gapBefore(rows, i)) points.push({ at: row.openMs - 1, price: null });
     points.push({ at: row.openMs, price: Number(row.close) });
     return points;
@@ -125,10 +166,13 @@ export default function Plot({
             axisLine={false}
             tickLine={false}
           />
+          <CandleFill data={data} />
+          {/* Keep the line between the fill and hint in SVG paint order. */}
           <Line
+            zIndex={0}
             type="linear"
             dataKey="price"
-            stroke="var(--color-primary)"
+            stroke="var(--asset)"
             strokeWidth={2}
             strokeLinejoin="round"
             strokeLinecap="round"

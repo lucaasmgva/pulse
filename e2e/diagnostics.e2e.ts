@@ -80,9 +80,8 @@ test("asset colors and candle values remain readable across layouts", async ({
     }),
   );
   expect(new Set(colors.map((c) => c.mark)).size).toBeGreaterThan(2);
-  for (const [index, c] of colors.entries()) {
-    if (index === 0) expect(c.mark).not.toBe(c.line);
-    else expect(c.mark).toBe(c.line);
+  for (const c of colors) {
+    expect(c.mark).toBe(c.line);
     expect(c.digits).toMatch(/\.\d{2,}$/);
     expect(c.digits).toBe(c.value);
   }
@@ -90,6 +89,10 @@ test("asset colors and candle values remain readable across layouts", async ({
   await expect(fill).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 926 });
   await expect(fill).toBeHidden();
+  await expect(page.getByRole("link", { name: "Pulse markets" })).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
   const panels = cards.locator('[data-slot="card"]');
   await expect(panels.first()).toHaveCSS(
     "background-color",
@@ -100,6 +103,11 @@ test("asset colors and candle values remain readable across layouts", async ({
   await cards.first().getByRole("link").click();
   const plot = page.locator(".recharts-wrapper");
   await expect(plot).toBeVisible();
+  await expect(plot.locator(".recharts-line-curve")).toHaveCSS(
+    "stroke",
+    colors[0].line,
+  );
+  await expect(plot.locator(".candle-fill path")).toBeVisible();
   expect(
     await plot.evaluate((el) => el.getBoundingClientRect().top + scrollY),
   ).toBeLessThan(700);

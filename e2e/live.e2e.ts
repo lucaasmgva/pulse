@@ -389,6 +389,93 @@ test("filtering cancels pending card history and demo does not resume it", async
   await expect(page.getByRole("article")).toHaveCount(6);
   expect(count).toBe(1);
 });
+test("detail follows the actual watchlist slot after a reorder and reload", async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-live-case": "six" });
+  await page.route("**/api/v3/klines?**", (route) =>
+    route.fulfill({
+      json: [0, 60000].map((t) => [
+        t,
+        "97",
+        "100",
+        "96",
+        t ? "99" : "98",
+        "1",
+        t + 59999,
+        "99",
+        1,
+        "1",
+        "99",
+        "0",
+      ]),
+    }),
+  );
+  await page.goto("/");
+  const cards = page.getByRole("article");
+  const color = (slot: number) =>
+    cards
+      .nth(slot)
+      .locator("polyline")
+      .evaluate((el) => getComputedStyle(el).stroke);
+  const blue = await color(0);
+  const violet = await color(1);
+  expect(violet).not.toBe(blue);
+  for (const base of ["ETH", "BTC"]) {
+    await page
+      .getByRole("button", { name: `Watchlist ${base} / USDT` })
+      .click();
+  }
+  const watchlist = page.getByRole("button", { name: "Watchlist (2)" });
+  await watchlist.click();
+  await expect(cards.first()).toHaveAccessibleName("ETH / USDT");
+  expect(await color(0)).toBe(blue);
+  const amber = await color(1);
+  expect(amber).not.toBe(blue);
+  const line = page.locator(".recharts-line-curve");
+  await cards.first().getByRole("link").click();
+  await expect(line).toHaveCSS("stroke", blue);
+  await page.reload();
+  await expect(line).toHaveCSS("stroke", blue);
+  await page.goto("/");
+  await watchlist.click();
+  await cards.nth(1).getByRole("link").click();
+  await expect(line).toHaveCSS("stroke", amber);
+  await page.goto("/coin/ETHUSDT");
+  await expect(line).toHaveCSS("stroke", violet);
+  await expect(page.locator(".candle-fill stop").first()).toHaveCSS(
+    "stop-color",
+    violet,
+  );
+});
+
+test("detail leaves missing candles unshaded", async ({ page }) => {
+  await page.route("**/api/v3/klines?**", (route) =>
+    route.fulfill({
+      json: [0, 1, 4, 5].map((i) => [
+        i * 60000,
+        "97",
+        "100",
+        "96",
+        i % 2 ? "99" : "98",
+        "1",
+        i * 60000 + 59999,
+        "99",
+        1,
+        "1",
+        "99",
+        "0",
+      ]),
+    }),
+  );
+  await page.goto("/coin/BTCUSDT");
+  await expect(page.getByText(/Gap in candle history/)).toBeVisible();
+  await expect(page.locator(".candle-fill path")).toHaveAttribute(
+    "d",
+    /^M[^Z]+ZM[^Z]+Z$/,
+  );
+});
+
 test("history gaps fall back to session prices without mixing series", async ({
   page,
 }) => {
