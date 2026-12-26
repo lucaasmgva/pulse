@@ -14,6 +14,152 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.market-rail,
+.market-links {
+  @apply flex flex-wrap items-center gap-2;
+}
+.market-links {
+  @apply text-sm;
+}
+.market-links a {
+  @apply px-2;
+}
+@variant rail {
+  .market-rail {
+    @apply fixed inset-y-0 left-0 z-20 w-rail flex-col flex-nowrap items-stretch gap-8 overflow-y-auto bg-card px-5 py-6;
+  }
+  .market-brand {
+    @apply px-3;
+  }
+  .market-brand[aria-current] {
+    @apply bg-selection;
+  }
+  .market-links {
+    @apply flex-col items-stretch text-base;
+  }
+  .market-links a {
+    @apply justify-start gap-3 px-3 py-3;
+  }
+}
+@media (width < 48rem) and (height >= 28rem) {
+  html:has(.market-links[data-dock="true"]) {
+    --dock-space: calc(var(--spacing-dock) + env(safe-area-inset-bottom));
+    scroll-padding-bottom: var(--dock-space);
+    body {
+      padding-bottom: var(--dock-space);
+    }
+    .market-links {
+      @apply fixed inset-x-0 bottom-0 z-30 flex-nowrap gap-1 border-t border-border bg-card px-2 pt-2 text-xs;
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    }
+    .market-links a {
+      @apply min-h-12 flex-1 flex-col px-0;
+    }
+  }
+}
+
+.market-workspace {
+  @apply grid min-w-0 grid-cols-1 items-start gap-section;
+}
+/* The virtual table alone needs 66rem; leave room for its panel and tools. */
+@container (width >= 105rem) {
+  .market-workspace:has(> [aria-labelledby="screener"]) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    .market-tools {
+      @apply grid-cols-1;
+    }
+  }
+}
+.market-grid {
+  @apply grid min-w-0 grid-cols-1 gap-3;
+}
+@container (width < 44rem) {
+  .market-grid > :first-child {
+    --panel: var(--color-feature);
+  }
+  .market-grid > :not(:first-child) {
+    --panel: var(--color-secondary-panel);
+  }
+}
+@container (width >= 44rem) {
+  .market-grid {
+    @apply grid-cols-2 gap-5;
+  }
+  .market-grid > :where(:last-child:nth-child(odd)) {
+    grid-column: 1 / -1;
+  }
+}
+@media (width >= 75rem) {
+  @container (width >= 57rem) {
+    .market-grid:is([data-count="3"], [data-count="5"], [data-count="6"]) {
+      @apply grid-cols-12;
+      > * {
+        grid-column: span 4;
+      }
+      > :first-child:nth-last-child(n + 5) {
+        grid-row: span 2;
+        --panel: var(--color-feature);
+      }
+      > :nth-child(6) {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}
+/* Scope density to the board, leaving standalone cards and stories intact. */
+.market-grid [data-slot="card"] {
+  @apply gap-2 border-transparent p-4;
+  background: var(--panel, var(--color-card));
+  footer {
+    @apply min-h-0 flex-row gap-x-2 pt-2 text-xs;
+  }
+  figure svg {
+    background: transparent;
+  }
+}
+.market-grid > :not(:first-child) [data-slot="card"] {
+  > div {
+    @apply min-h-0 gap-2;
+  }
+  > div > div > p:first-child {
+    @apply text-xl;
+  }
+  figure svg {
+    @apply h-12;
+  }
+  figcaption {
+    @apply mt-1 min-h-0 text-xs;
+  }
+}
+@container (width >= 19rem) {
+  .market-grid > :not(:first-child) [data-slot="card"] > div:has(figure) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+@media (width < 48rem) {
+  @container (width >= 19rem) {
+    .market-grid > :not(:first-child) [data-slot="card"] > div:has(figure) {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      > div {
+        text-align: right;
+      }
+      figure {
+        grid-area: 1 / 1;
+      }
+    }
+  }
+}
+@media (width >= 75rem) {
+  @container (width >= 57rem) {
+    .market-grid > :nth-child(6) [data-slot="card"] {
+      @apply grid items-center gap-x-5;
+      grid-template-columns: 1fr 2fr 1fr;
+      footer {
+        @apply flex-col border-0 pt-0;
+      }
+    }
+  }
+}
 main :is(h2, button)[id] {
   scroll-margin-block-start: var(--spacing-panel);
 }

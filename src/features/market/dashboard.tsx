@@ -170,14 +170,14 @@ export function Board({
           <h2
             id="overview"
             tabIndex={-1}
-            className="text-2xl font-semibold tracking-tight sm:text-3xl"
+            className="text-2xl font-bold tracking-tight"
           >
             Market overview
           </h2>
         </div>
         <button
           type="button"
-          className="rounded-lg border border-muted-foreground px-4 py-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className="min-h-11 rounded-lg bg-selection px-4 py-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground"
           aria-pressed={only}
           ref={filter}
           onClick={() => {
@@ -233,7 +233,7 @@ export function Board({
         <p>Your watchlist is empty. Show all pairs to add a favorite.</p>
       )}
       <QueryClientProvider client={client}>
-        <div className="grid gap-panel md:grid-cols-2 xl:grid-cols-3">
+        <div className="market-grid" data-count={visible.length}>
           {visible.map((symbol, slot) => {
             const pair = eligible.get(symbol);
             if (!pair)

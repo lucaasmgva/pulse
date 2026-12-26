@@ -182,6 +182,7 @@ test("keyboard focus order and theme activation", async ({ page }) => {
       `Favorite DEMO${i + 1} / USDT`,
       `Set alert for DEMO${i + 1}USDT`,
     ]).flat(),
+    "Feed metrics",
     "Calm",
     "Burst",
     "Next seed",
@@ -381,6 +382,12 @@ test.describe("Market shortcuts", () => {
     await expect(header).toContainText("Demo · Disconnected");
     await jump("Health").tap();
     await expect(page.locator("#health")).toBeInViewport();
+    const metrics = button(page, "Feed metrics");
+    await metrics.tap();
+    await expect(page.locator("#feed-metrics")).toBeHidden();
+    await expect(header).toContainText("Demo · Disconnected");
+    await metrics.tap();
+    await expect(page.locator("#feed-metrics")).toBeVisible();
     await button(page, "Reconnect").tap();
     await jump("Alerts").tap();
     await expect(page.locator("#alerts-title")).toBeInViewport();
@@ -391,11 +398,17 @@ test.describe("Market shortcuts", () => {
     await expect(page.getByRole("searchbox")).toHaveValue("demo14");
     await page.goBack();
     await expect(page).toHaveURL(/q=demo14#alerts-title$/);
+    await expect(jump("Alerts")).toHaveAttribute("aria-current", "location");
     await page.goForward();
     await expect(page).toHaveURL(/q=demo14#screener$/);
+    await expect(jump("Screener")).toHaveAttribute("aria-current", "location");
     await jump("Pulse markets").tap();
     // Scrolling the brand into view can expose the heading before navigation.
     await expect(page).toHaveURL(/#overview$/);
+    await expect(jump("Pulse markets")).toHaveAttribute(
+      "aria-current",
+      "location",
+    );
     await expect(page.locator("#overview")).toBeInViewport();
     await expect(text(page, "Seed 43")).toBeVisible();
     const dark = button(page, "Dark");

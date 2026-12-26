@@ -60,6 +60,10 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**16.1 · Responsive overview.** Six equal panels pushed market search below the first desktop viewport. The overview now emphasizes the first visible pair in saved or editorial order and gives the sixth a full row on wide screens. CSS adapts one set of cards and shortcuts instead of mounting separate mobile and desktop trees. The 66rem table keeps the full width until the tools can fit beside it. Recheck this trade-off if the table columns or the six-card history budget change. The gallery above records the earlier layout.
+
+**In one sentence:** Change the space each pair gets, not which pairs receive data.
+
 The repository homepage now matches the address verified against the deployment and [browser smoke check](docs/development-log.md#153-external-verification). Repeat both checks when the alias or revision changes. **In one sentence:** CI tests a commit; a browser checks what the public URL serves.
 
 The chart now uses responsive sizing directly on `LineChart` rather than guessing its initial dimensions. [The regression test](docs/development-log.md#153-external-verification) checks for sizing warnings and visible curves. Recheck both when changing the layout or upgrading Recharts.

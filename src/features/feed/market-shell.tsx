@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import type { Reading } from "./diagnostic-session";
 
@@ -18,8 +18,25 @@ type Props = Omit<ShellSlots, "children"> & {
   ready?: boolean;
 };
 
-const link =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-2 font-medium hover:bg-card hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const shortcuts = [
+  ["screener", "Screener", "M4 19V9m6 10V4m6 15v-7m5 7H2"],
+  ["alerts-title", "Alerts", "M5 16V9a7 7 0 0 1 14 0v7l2 2H3zm5 5h4"],
+  ["health", "Health", "M2 12h5l3-8 4 16 3-8h5"],
+  [
+    "controls",
+    "Simulator",
+    "M3 7h4m4 0h10M3 17h10m4 0h4M7 4h4v6H7zm6 10h4v6h-4z",
+  ],
+];
+
+function onFragmentChange(update: () => void) {
+  window.addEventListener("hashchange", update);
+  window.addEventListener("popstate", update);
+  return () => {
+    window.removeEventListener("hashchange", update);
+    window.removeEventListener("popstate", update);
+  };
+}
 
 function SourceSwitch({ demo }: { demo: boolean }) {
   return (
@@ -60,6 +77,16 @@ export function MarketShell({
   ready,
 }: Props) {
   const demo = mode === "demo";
+  const fragment = useSyncExternalStore(
+    onFragmentChange,
+    () => location.hash,
+    () => "",
+  );
+  const destinations = shortcuts.filter(([id]) => {
+    if (id === "screener") return overview && ready;
+    if (id === "alerts-title") return ready;
+    return id !== "controls" || demo;
+  });
   const source = demo
     ? "Demo"
     : mode === "live"
@@ -69,15 +96,20 @@ export function MarketShell({
   const quiet = reading?.freshness === "No recent updates";
   return (
     <>
-      <header className="border-b border-border">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-          <div className="flex w-full flex-wrap items-center justify-between gap-x-4 sm:w-auto">
+      <header className="border-b border-border py-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="market-rail">
             <Link
               tabIndex={0}
               href={overview ? "#overview" : "/"}
               prefetch={false}
               aria-label="Pulse markets"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg text-2xl font-semibold tracking-tight text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              aria-current={
+                overview && (!fragment || fragment === "#overview")
+                  ? "location"
+                  : undefined
+              }
+              className="market-brand inline-flex min-h-11 items-center gap-2 rounded-lg text-2xl font-bold tracking-tight text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <svg
                 aria-hidden="true"
@@ -94,47 +126,56 @@ export function MarketShell({
               </svg>
               Pulse
             </Link>
-            <p
-              className={
-                connection === "Connected" && !quiet
-                  ? "text-sm font-medium text-muted-foreground"
-                  : "text-sm font-medium text-caution"
-              }
-            >
-              {source} · {connection}
-              {quiet ? " · No recent updates" : ""}
-            </p>
+            {reading && (
+              <nav
+                aria-label="Market shortcuts"
+                className="market-links"
+                data-dock={destinations.length >= 3}
+              >
+                {destinations.map(([id, name, path]) => (
+                  <a
+                    key={id}
+                    tabIndex={0}
+                    href={`#${id}`}
+                    aria-current={
+                      fragment === `#${id}` ? "location" : undefined
+                    }
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg font-medium hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=location]:bg-selection aria-[current=location]:font-semibold aria-[current=location]:text-primary"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d={path} />
+                    </svg>
+                    {name}
+                  </a>
+                ))}
+              </nav>
+            )}
           </div>
-          {reading && (
-            <nav
-              aria-label="Market shortcuts"
-              className="flex w-full flex-wrap justify-between text-sm sm:w-auto sm:gap-2 md:min-w-64 lg:min-w-0"
-            >
-              {overview && ready && (
-                <a tabIndex={0} className={link} href="#screener">
-                  Screener
-                </a>
-              )}
-              {ready && (
-                <a tabIndex={0} className={link} href="#alerts-title">
-                  Alerts
-                </a>
-              )}
-              <a tabIndex={0} className={link} href="#health">
-                Health
-              </a>
-              {demo && (
-                <a tabIndex={0} className={link} href="#controls">
-                  Simulator
-                </a>
-              )}
-            </nav>
-          )}
+          <p
+            className={
+              connection === "Connected" && !quiet
+                ? "text-sm font-medium text-muted-foreground"
+                : "text-sm font-medium text-caution"
+            }
+          >
+            {source} · {connection}
+            {quiet ? " · No recent updates" : ""}
+          </p>
           {appearance}
         </div>
         {available && <SourceSwitch demo={demo} />}
       </header>
-      <main className="grid min-w-0 grid-cols-1 gap-section py-section">
+      <main className="@container grid min-w-0 grid-cols-1 gap-section py-section">
         {title}
         {children}
       </main>

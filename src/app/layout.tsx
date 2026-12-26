@@ -27,7 +27,7 @@ export default async function RootLayout({
       data-theme={theme}
       className="bg-background text-foreground"
     >
-      <body className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 sm:px-8">
+      <body className="flex min-h-dvh flex-col bg-mobile px-4 min-[390px]:px-5 md:bg-background md:px-8 rail:pl-[calc(var(--spacing-rail)+2rem)] min-[90rem]:pr-10 min-[90rem]:pl-[calc(var(--spacing-rail)+2.5rem)]">
         <Diagnostics
           snapshot={snapshot}
           intercepted={intercepted}
