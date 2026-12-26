@@ -1,4 +1,14 @@
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  useActiveTooltipLabel,
+  useIsTooltipActive,
+  usePlotArea,
+  useXAxisScale,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { type Candle, gapBefore } from "./candles";
 
 const time = new Intl.DateTimeFormat("en-US", {
@@ -7,6 +17,44 @@ const time = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
   timeZone: "UTC",
 });
+function CandleHint({ rows }: { rows: Candle[] }) {
+  const active = useIsTooltipActive();
+  const label = useActiveTooltipLabel();
+  const area = usePlotArea();
+  const scale = useXAxisScale();
+  if (!active || !area || label == null) return null;
+  const candle = rows.find((row) => row.openMs === Number(label));
+  const x = scale?.(label);
+  if (!candle || x === undefined) return null;
+  const width = Math.min(area.width, 168);
+  return (
+    <g pointerEvents="none">
+      <line
+        x1={x}
+        x2={x}
+        y1={area.y}
+        y2={area.y + area.height}
+        stroke="var(--color-primary)"
+      />
+      <foreignObject
+        x={x < area.x + area.width / 2 ? area.x + area.width - width : area.x}
+        y={area.y}
+        width={width}
+        height={104}
+      >
+        <div className="candle-hint rounded-lg bg-primary px-3 py-2 text-xs text-primary-foreground shadow-sm wrap-anywhere">
+          {time.format(candle.openMs)} UTC ·{" "}
+          {candle.closed === null
+            ? "Unconfirmed"
+            : candle.closed
+              ? "Closed"
+              : "Open"}
+          <p className="font-semibold">{candle.close} USDT</p>
+        </div>
+      </foreignObject>
+    </g>
+  );
+}
 export default function Plot({
   rows,
   live,
@@ -22,7 +70,10 @@ export default function Plot({
   });
   return (
     <figure className="min-w-0 space-y-2 text-sm text-muted-foreground">
-      <div aria-hidden="true" className="h-72 w-full rounded-lg bg-background">
+      <div
+        aria-hidden="true"
+        className="h-80 w-full rounded-lg bg-background @2xl:h-96"
+      >
         <LineChart
           responsive
           width="100%"
@@ -31,16 +82,28 @@ export default function Plot({
           accessibilityLayer={false}
           margin={{ top: 12, right: 12 }}
         >
-          <CartesianGrid vertical={false} stroke="var(--color-border)" />
+          <CartesianGrid
+            vertical={false}
+            stroke="var(--color-border)"
+            strokeDasharray="4 6"
+          />
           <XAxis
             type="number"
             domain={["dataMin", "dataMax"]}
             dataKey="at"
+            axisLine={false}
+            tickLine={false}
             tickFormatter={(v) => time.format(v)}
             stroke="currentColor"
             minTickGap={28}
           />
-          <YAxis domain={["auto", "auto"]} width="auto" stroke="currentColor" />
+          <YAxis
+            domain={["auto", "auto"]}
+            width="auto"
+            stroke="currentColor"
+            axisLine={false}
+            tickLine={false}
+          />
           <Line
             type="linear"
             dataKey="price"
@@ -50,6 +113,7 @@ export default function Plot({
             isAnimationActive={false}
             connectNulls={false}
           />
+          <CandleHint rows={rows} />
         </LineChart>
       </div>
       <figcaption>

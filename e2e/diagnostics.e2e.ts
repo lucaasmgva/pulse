@@ -80,6 +80,13 @@ test("price card uses observed samples, preserves the last price and respects re
   await page.clock.runFor(1600);
   await expect(card).toContainText("2 observed");
   await expect(card.getByRole("img")).toBeVisible({ timeout: 8000 });
+  const chart = card.getByRole("img");
+  const gradient = await chart.locator("linearGradient").getAttribute("id");
+  expect(gradient).toBeTruthy();
+  await expect(chart.locator("polygon")).toHaveAttribute(
+    "fill",
+    `url(#${gradient})`,
+  );
   await expect(card).toContainText("60 samples");
   await button(page, "Disconnect").click();
   await expect(card).toContainText("Last known price");
@@ -511,6 +518,18 @@ test("detail shares the active feed, streams closes and preserves keyboard acces
   await expect(button(page, "Hide chart")).toBeFocused();
   await button(page, "Last 24 candles").click();
   await expect(summary).toContainText("24 candles");
+  await expect(button(page, "Last 24 candles")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "Latest candle values" })
+      .getByRole("definition"),
+  ).toHaveCount(4);
+  await button(page, "Full window · 120 candles").click();
+  await expect(summary).toContainText("120 candles");
+  await button(page, "Last 24 candles").click();
   await button(page, "5m").click();
   await expect(page.getByText(/Simulated candles · 5m/)).toBeVisible();
   await expect(summary).toContainText("120 candles");

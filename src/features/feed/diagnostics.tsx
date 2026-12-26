@@ -135,7 +135,7 @@ function Demo({ snapshot, shell }: SessionProps) {
       mode="demo"
       appearance={shell.appearance}
       available={shell.available}
-      title={shell.children}
+      title={pair ? null : shell.children}
       reading={market ? reading : undefined}
       overview={path === "/"}
       ready={!!active}
@@ -145,6 +145,7 @@ function Demo({ snapshot, shell }: SessionProps) {
           {pair ? (
             active ? (
               <Detail
+                title={shell.children}
                 key={`${pair.symbol}-${active.seed}-${active.profile}`}
                 symbol={pair.symbol}
                 session={active}
@@ -152,7 +153,11 @@ function Demo({ snapshot, shell }: SessionProps) {
                 generation={reading.epoch ?? 0}
               />
             ) : (
-              <InitialDetail snapshot={snapshot} symbol={pair.symbol} />
+              <InitialDetail
+                title={shell.children}
+                snapshot={snapshot}
+                symbol={pair.symbol}
+              />
             )
           ) : (
             <Board snapshot={snapshot} session={active} reading={reading} />
@@ -478,7 +483,7 @@ function Live({ snapshot, shell }: SessionProps) {
       mode="live"
       appearance={shell.appearance}
       available={shell.available}
-      title={shell.children}
+      title={pair ? null : shell.children}
       reading={reading}
       overview={path === "/"}
       ready={!!session}
@@ -493,10 +498,15 @@ function Live({ snapshot, shell }: SessionProps) {
         <Board snapshot={snapshot} reading={reading} session={session} />
       )}
       {pair && !session && (
-        <InitialDetail snapshot={snapshot} symbol={pair.symbol} />
+        <InitialDetail
+          title={shell.children}
+          snapshot={snapshot}
+          symbol={pair.symbol}
+        />
       )}
       {pair && session && (
         <Detail
+          title={shell.children}
           key={pair.symbol}
           symbol={pair.symbol}
           session={session}

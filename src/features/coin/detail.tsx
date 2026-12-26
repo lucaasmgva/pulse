@@ -4,13 +4,20 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { z } from "../../lib/validation";
 import { AlertShortcut } from "../alerts/shortcut";
 import { type Dashboard, decodeSnapshot } from "../feed/dashboard-data";
 import { Favorite, WatchlistWarning } from "../market/favorite";
+import { Movement } from "../market/movement";
 import type { Session } from "../market/screen";
 import { formatPrice } from "../market/series";
 import {
@@ -197,9 +204,31 @@ function Series({
       aria-label="Candle history"
       className="min-h-48 min-w-0 space-y-4 tabular-nums wrap-anywhere"
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <fieldset className="min-w-0">
+          <legend className="mb-1 text-sm font-medium">Candle window</legend>
+          <div className="flex gap-1 rounded-lg bg-selection p-1">
+            {[24, cap].map((size) => (
+              <Button
+                key={size}
+                type="button"
+                aria-label={
+                  size === 24
+                    ? "Last 24 candles"
+                    : `Full window · ${cap} candles`
+                }
+                className="min-h-11 border-transparent bg-transparent text-sm aria-pressed:bg-primary"
+                aria-pressed={short === (size === 24)}
+                onClick={() => setShort(size === 24)}
+              >
+                {size}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
         <Button
           type="button"
+          className="min-h-11 text-sm"
           aria-pressed={visible}
           aria-disabled={Plot === "loading"}
           onClick={toggle}
@@ -211,13 +240,6 @@ function Series({
               : Plot === "failed"
                 ? "Retry chart"
                 : "Show chart"}
-        </Button>
-        <Button
-          type="button"
-          aria-pressed={short}
-          onClick={() => setShort(!short)}
-        >
-          {short ? "Full window" : "Last 24 candles"}
         </Button>
       </div>
       {history.isFetching && <p>Loading history…</p>}
@@ -245,7 +267,7 @@ function Series({
       </p>
       {first && latest ? (
         <>
-          <p data-testid="summary" className="font-medium">
+          <p data-testid="summary" className="text-sm font-medium">
             {windowRows.length} candles · {time.format(first.openMs)} –{" "}
             {time.format(latest.openMs)} UTC ·{" "}
             {latest.closed === null
@@ -277,15 +299,22 @@ function Series({
                 )}
               </div>
             ))}
-          <details>
-            <summary className="cursor-pointer py-3 text-primary">
-              Latest candle values
-            </summary>
-            <p>
-              Open {latest.open} · High {latest.high} · Low {latest.low} · Close{" "}
-              {latest.close} USDT
-            </p>
-          </details>
+          <section aria-label="Latest candle values" className="space-y-3">
+            <h3 className="font-semibold">Latest candle values · USDT</h3>
+            <dl className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+              {[
+                ["Open", latest.open],
+                ["High", latest.high],
+                ["Low", latest.low],
+                ["Close", latest.close],
+              ].map(([name, value]) => (
+                <div key={name} className="rounded-lg bg-secondary-panel p-3">
+                  <dt className="text-sm text-muted-foreground">{name}</dt>
+                  <dd className="mt-1 font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         </>
       ) : (
         <p className="grid min-h-80 place-items-center rounded-lg bg-background p-4 text-muted-foreground">
@@ -298,14 +327,44 @@ function Series({
   );
 }
 
-function quote(close: string, live: boolean) {
-  return `${live ? formatPrice(Number(close)) : price.format(Number(close))} USDT`;
+function MarketQuote({
+  close,
+  open,
+  live,
+  age,
+}: {
+  close?: string;
+  open?: string;
+  live: boolean;
+  age: string;
+}) {
+  return (
+    <div className="grid min-w-0 justify-items-center gap-2 text-center tabular-nums wrap-anywhere @4xl:justify-items-start @4xl:text-left">
+      <p className="text-sm text-muted-foreground">
+        {live ? "Binance" : "Demo"} · Last market price
+      </p>
+      <p className="text-4xl font-bold tracking-tight">
+        {close ? (
+          <>
+            {live ? formatPrice(Number(close)) : price.format(Number(close))}{" "}
+            <span className="text-base text-muted-foreground">USDT</span>
+          </>
+        ) : (
+          "Unavailable"
+        )}
+      </p>
+      {open && close && <Movement open={Number(open)} close={Number(close)} />}
+      <p className="text-sm text-muted-foreground">{age}</p>
+    </div>
+  );
 }
 
 export function InitialDetail({
+  title,
   snapshot,
   symbol,
 }: {
+  title: ReactNode;
   snapshot: Dashboard;
   symbol: string;
 }) {
@@ -314,31 +373,26 @@ export function InitialDetail({
     (item) => item.market.symbol === symbol,
   );
   return (
-    <section
-      aria-label="Market snapshot"
-      className="min-h-[44rem] min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
-    >
-      <div>
-        <p className="text-sm text-muted-foreground">
-          {live ? "Binance" : "Demo"} · Last market price
-        </p>
-        <p className="text-3xl font-semibold">
-          {row ? quote(row.close, live) : "Unavailable"}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {row ? "Snapshot · Unknown age" : "Waiting for price data"}
-        </p>
-      </div>
-      <p>Loading market detail…</p>
-      <div
-        aria-hidden="true"
-        className="h-72 rounded-lg bg-muted-foreground/10"
+    <section aria-label="Market snapshot" className="detail-layout">
+      <div className="col-span-full min-w-0">{title}</div>
+      <MarketQuote
+        live={live}
+        open={row?.open}
+        close={row?.close}
+        age={row ? "Snapshot · Unknown age" : "Waiting for price data"}
       />
+      <div>
+        <p>Loading market detail…</p>
+        <div
+          aria-hidden="true"
+          className="mt-4 h-72 rounded-lg bg-muted-foreground/10"
+        />
+      </div>
     </section>
   );
 }
 
-export function Detail(props: Selection) {
+export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
   const { session, symbol } = props;
   const [client] = useState(() => new QueryClient());
   const [chart, setChart] = useState<Chart>("loading");
@@ -362,62 +416,64 @@ export function Detail(props: Selection) {
   }
   const [interval, setIntervalValue] = useState<Interval>("1m");
   const select = session.view.select(symbol);
-  const close = useStore(session.view, (s) => select(s)?.close);
+  const tick = useStore(session.view, select);
   const age = useSyncExternalStore(session.subscribeAge, () =>
     session.freshness(symbol),
   );
   const covered = session.catalog.find((p) => p.symbol === symbol);
   const pair = covered ?? (!session.live && pairFor(symbol));
   return (
-    <section
-      aria-label="Market detail"
-      className="min-h-[44rem] min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {session.live ? "Binance" : "Demo"} · Last market price
-          </p>
-          <p className="text-3xl font-semibold">
-            {close ? quote(close, !!session.live) : "Unavailable"}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {covered ? age : "Switch to Burst for this pair’s price stream."}
-          </p>
-          {pair && pair.status === "TRADING" && (
-            <Favorite
-              symbol={symbol}
-              label={`${pair.baseAsset} / ${pair.quoteAsset}`}
-            />
-          )}
+    <section aria-label="Market detail" className="detail-layout">
+      <div className="col-span-full flex min-w-0 items-start justify-between gap-2">
+        {title}
+        {pair && pair.status === "TRADING" && (
+          <Favorite
+            iconOnly
+            symbol={symbol}
+            label={`${pair.baseAsset} / ${pair.quoteAsset}`}
+          />
+        )}
+      </div>
+      <div className="grid min-w-0 justify-items-center gap-4 @4xl:justify-items-start">
+        <MarketQuote
+          live={!!session.live}
+          open={tick?.open}
+          close={tick?.close}
+          age={covered ? age : "Switch to Burst for this pair’s price stream."}
+        />
+        <div className="flex flex-wrap items-center justify-center gap-1">
           {covered?.status === "TRADING" && <AlertShortcut symbol={symbol} />}
           <WatchlistWarning />
         </div>
-        <fieldset className="flex gap-2">
-          <legend className="mb-2 text-sm">Candle interval</legend>
-          {(["1m", "5m"] as const).map((value) => (
-            <Button
-              key={value}
-              type="button"
-              aria-pressed={interval === value}
-              onClick={() => setIntervalValue(value)}
-            >
-              {interval === value && <span aria-hidden="true">✓</span>}
-              {value}
-            </Button>
-          ))}
+        <fieldset className="min-w-0">
+          <legend className="mb-1 text-sm font-medium">Candle interval</legend>
+          <div className="flex gap-1 rounded-lg bg-selection p-1">
+            {(["1m", "5m"] as const).map((value) => (
+              <Button
+                key={value}
+                className="min-h-11 border-transparent bg-transparent text-sm aria-pressed:bg-primary"
+                type="button"
+                aria-pressed={interval === value}
+                onClick={() => setIntervalValue(value)}
+              >
+                {value}
+              </Button>
+            ))}
+          </div>
         </fieldset>
       </div>
-      <h2 className="text-xl font-semibold">Candle closes · USDT</h2>
-      <QueryClientProvider client={client}>
-        <Series
-          key={interval}
-          {...props}
-          interval={interval}
-          chart={chart}
-          toggle={toggle}
-        />
-      </QueryClientProvider>
+      <div className="@container min-w-0 space-y-3">
+        <h2 className="text-xl font-semibold">Candle closes · USDT</h2>
+        <QueryClientProvider client={client}>
+          <Series
+            key={interval}
+            {...props}
+            interval={interval}
+            chart={chart}
+            toggle={toggle}
+          />
+        </QueryClientProvider>
+      </div>
     </section>
   );
 }

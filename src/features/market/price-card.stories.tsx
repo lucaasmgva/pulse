@@ -37,6 +37,16 @@ function story({
   };
 }
 export const Rising = story({ ...demo, state: "fresh", data: quote });
+export const DifferentWindows = story({
+  ...demo,
+  mode: "Live",
+  source: "Offline fixture",
+  state: "fresh",
+  data: {
+    ...quote,
+    history: { points: [110, 108, 109, 106, 104], unavailable: false },
+  },
+});
 export const Falling = story({
   ...demo,
   state: "fresh",

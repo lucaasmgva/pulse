@@ -183,7 +183,7 @@ export function observe({ live, burst }) {
       const old = curve();
       windows.push(
         await measure(
-          i % 2 ? "Full window" : "Last 24 candles",
+          i % 2 ? "120" : "24",
           () =>
             summary()?.startsWith(i % 2 ? "120 candles" : "24 candles") &&
             curve() &&

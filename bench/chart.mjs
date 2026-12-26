@@ -121,8 +121,10 @@ async function trial(round, profile, immediate) {
           .replaceAll(",", ""),
       );
     const startCount = count();
-    const button = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "Last 24 candles",
+    const windows = ["24", "120"].map((size) =>
+      [
+        ...document.querySelectorAll('[aria-label="Candle history"] button'),
+      ].find((b) => b.textContent.trim() === size),
     );
     const summary = document.querySelector("[data-testid=summary]");
     const times = [],
@@ -145,7 +147,7 @@ async function trial(round, profile, immediate) {
       const t = performance.now();
       const line = document.querySelector("figure path.recharts-line-curve");
       const old = line.getAttribute("d");
-      button.click();
+      windows[i % 2].click();
       do {
         await frame();
         if (performance.now() - t > 1500) throw Error("Zoom timeout");

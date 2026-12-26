@@ -21,20 +21,20 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function Coin(props: Props) {
   const label = await name(props);
   return (
-    <header className="min-w-0">
+    <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1">
       <Link
         tabIndex={0}
         href="/"
-        className="inline-flex min-h-11 items-center text-primary underline focus-visible:outline-2"
+        className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-primary hover:underline focus-visible:outline-2"
       >
         ← All markets
       </Link>
-      <p className="text-sm text-muted-foreground">
+      <p className="col-span-2 row-start-2 text-sm text-muted-foreground">
         {(await bootstrap()).live
           ? "Pulse · Binance Spot"
           : "Pulse · Demo · Simulated spot market"}
       </p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl">
+      <h1 className="text-xl font-bold tracking-tight wrap-anywhere sm:text-2xl">
         {label}
       </h1>
     </header>

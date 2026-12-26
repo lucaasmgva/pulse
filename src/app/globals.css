@@ -113,34 +113,39 @@ body {
   footer {
     @apply min-h-0 flex-row gap-x-2 pt-2 text-xs;
   }
-  figure svg {
-    background: transparent;
-  }
 }
 .market-grid > :not(:first-child) [data-slot="card"] {
+  figure polygon {
+    display: none;
+  }
+  figure polyline {
+    stroke-width: 1.75;
+  }
   > div {
     @apply min-h-0 gap-2;
   }
-  > div > div > p:first-child {
+  .quote-value {
     @apply text-xl;
   }
-  figure svg {
-    @apply h-12;
+  figure :is(svg, div) {
+    @apply h-auto min-h-12;
   }
-  figcaption {
-    @apply mt-1 min-h-0 text-xs;
+  figure svg,
+  figure [aria-hidden] {
+    @apply h-12;
   }
 }
 @container (width >= 19rem) {
-  .market-grid > :not(:first-child) [data-slot="card"] > div:has(figure) {
+  .market-grid > :not(:first-child) .quote-body {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 }
 @media (width < 48rem) {
   @container (width >= 19rem) {
-    .market-grid > :not(:first-child) [data-slot="card"] > div:has(figure) {
+    .market-grid > :not(:first-child) .quote-body {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       > div {
+        justify-content: flex-end;
         text-align: right;
       }
       figure {
@@ -160,6 +165,15 @@ body {
     }
   }
 }
+.detail-layout {
+  @apply grid min-h-[44rem] min-w-0 grid-cols-1 content-start items-start gap-6 rounded-xl bg-card p-4 shadow-sm sm:p-6;
+}
+@container (width >= 56rem) {
+  .detail-layout {
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 2.5fr);
+  }
+}
+
 main :is(h2, button)[id] {
   scroll-margin-block-start: var(--spacing-panel);
 }

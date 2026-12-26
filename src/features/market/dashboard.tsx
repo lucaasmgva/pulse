@@ -13,6 +13,7 @@ import {
   featured,
 } from "../feed/dashboard-data";
 import type { Reading } from "../feed/diagnostic-session";
+import { marketStore } from "../feed/market-store";
 import { Favorite, useWatchlist, WatchlistWarning } from "./favorite";
 import { PriceCard } from "./price-card";
 import type { Session } from "./screen";
@@ -21,12 +22,16 @@ import { highlights, pageSize } from "./watchlist";
 
 type Pair = Dashboard["catalog"][number];
 const samples: readonly number[] = [];
+// Keep the same card and link mounted while a touch spans hydration.
+const idleView = marketStore([]).view;
 function labels(live: boolean) {
   return live
     ? ({ mode: "Live", source: "Binance" } as const)
     : ({ mode: "Demo", source: "Simulated feed" } as const);
 }
 function Current({
+  live,
+  price,
   pair,
   slot,
   session,
@@ -35,17 +40,22 @@ function Current({
 }: {
   pair: Pair;
   slot: number;
-  session: Session;
+  live: boolean;
+  price?: { open: string; close: string };
+  session: Session | null;
   card: Reading["card"];
   onRemove?: () => void;
 }) {
-  const select = session.view.select(pair.symbol);
-  const common = labels(!!session.live);
-  const close = useStore(session.view, (s) => select(s)?.close);
-  const open = useStore(session.view, (s) => select(s)?.open);
+  const view = session?.view ?? idleView;
+  const select = view.select(pair.symbol);
+  const common = { ...labels(live), favoriteDisabled: !session };
+  const close = useStore(view, (s) =>
+    session ? select(s)?.close : price?.close,
+  );
+  const open = useStore(view, (s) => (session ? select(s)?.open : price?.open));
   const [foreground, setForeground] = useState(false);
   useEffect(() => {
-    if (!session.live) return;
+    if (!session?.live) return;
     let timer: ReturnType<typeof setTimeout>;
     function schedule() {
       clearTimeout(timer);
@@ -58,11 +68,11 @@ function Current({
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [session.live, slot]);
+  }, [session?.live, slot]);
   const history = useQuery<number[]>({
     queryKey: ["binance", pair.symbol, "1m", limit],
     enabled: (query) =>
-      !!session.live && foreground && !!close && !!open && !query.state.error,
+      !!session?.live && foreground && !!close && !!open && !query.state.error,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const rows = await liveHistory(pair, "1m", signal, limit);
@@ -88,7 +98,7 @@ function Current({
     <PriceCard
       {...common}
       source={
-        session.live
+        live
           ? card?.samples.length
             ? "Binance feed"
             : "Binance snapshot"
@@ -103,7 +113,7 @@ function Current({
         open: Number(open),
         close: Number(close),
         samples: card?.samples ?? samples,
-        history: session.live
+        history: live
           ? {
               points: history.data,
               unavailable: history.isError || history.isPaused,
@@ -125,7 +135,6 @@ export function Board({
 }) {
   const [client] = useState(() => new QueryClient());
   const live = snapshot.source === "binance";
-  const common = labels(live);
   const catalog = session?.catalog ?? snapshot.catalog;
   const eligible = useMemo(
     () =>
@@ -246,37 +255,15 @@ export function Board({
               );
             const price = initial.find((row) => row.market.symbol === symbol);
             const actions = { pair, onRemove: only ? removed : undefined };
-            return session ? (
+            return (
               <Current
                 key={symbol}
+                live={live}
+                price={price}
                 {...actions}
                 slot={slot}
                 session={session}
-                card={reading.cards?.get(symbol)}
-              />
-            ) : price ? (
-              <PriceCard
-                key={symbol}
-                {...actions}
-                {...common}
-                favoriteDisabled
-                source={live ? "Binance snapshot" : "Simulated snapshot"}
-                state="unknown"
-                data={{
-                  close: Number(price.close),
-                  open: Number(price.open),
-                  samples,
-                  history: live ? { unavailable: false } : undefined,
-                  ageSeconds: null,
-                }}
-              />
-            ) : (
-              <PriceCard
-                key={symbol}
-                {...actions}
-                {...common}
-                favoriteDisabled
-                state="empty"
+                card={session ? reading.cards?.get(symbol) : undefined}
               />
             );
           })}
