@@ -60,6 +60,8 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**16.2.5 · Correction to 16.2.4.** The detail heading still used the asset palette even when its chart was featured. Both the initial snapshot and the active detail now set one shared tone on the section. A BTC override would break reordered watchlists. The browser regression checks promotion, reload, demotion and direct links. Revisit inheritance if the heading moves outside the section. **In one sentence:** The monogram and chart follow the same card role, not a fixed ticker.
+
 **16.2.4 · Correction to 16.2.3.** Making every detail blue lost the connection to secondary cards. Detail now uses the same palette as the board. Direct links follow the default highlights. Only when a card changes roles does its link carry `?chart=featured` or `?chart=secondary`, so a reload keeps the color without storing watchlist contents or accepting arbitrary CSS. Revisit this if the board adds more chart roles. **In one sentence:** The featured chart is blue; other charts keep their asset color across navigation.
 
 **16.2.3 · Correction to 16.2.2.** The featured monogram now matches the blue chart, while the green Pulse link stays transparent even on the current page. Detail uses the same blue and fade. Rather than add another series, the SVG fill follows the line chart's scales and closes each continuous run separately. This keeps missing candles blank but requires checking alignment after changes to the scales or interpolation. **In one sentence:** The charts share a visual treatment, not a time window or a data source.

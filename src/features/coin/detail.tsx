@@ -357,6 +357,23 @@ function MarketQuote({
   );
 }
 
+function useDetailTone(
+  catalog: Readonly<Dashboard["catalog"]>,
+  live: boolean,
+  symbol: string,
+  base?: string,
+) {
+  const role = useSearchParams().get("chart");
+  const leader = useMemo(() => {
+    if (!live) return featured[0];
+    const trading = catalog.filter((p) => p.status === "TRADING");
+    return highlights(new Set(trading.map((p) => p.symbol)))[0];
+  }, [catalog, live]);
+  const isFeatured =
+    role === "featured" || (role !== "secondary" && leader === symbol);
+  return isFeatured || !base ? "featured" : assetTone(base);
+}
+
 export function InitialDetail({
   title,
   snapshot,
@@ -367,11 +384,19 @@ export function InitialDetail({
   symbol: string;
 }) {
   const live = snapshot.source === "binance";
+  const pair = live
+    ? snapshot.catalog.find((p) => p.symbol === symbol)
+    : pairFor(symbol);
+  const tone = useDetailTone(snapshot.catalog, live, symbol, pair?.baseAsset);
   const row = decodeSnapshot(snapshot).find(
     (item) => item.market.symbol === symbol,
   );
   return (
-    <section aria-label="Market snapshot" className="detail-layout">
+    <section
+      aria-label="Market snapshot"
+      className="detail-layout"
+      data-tone={tone}
+    >
       <div className="col-span-full min-w-0">{title}</div>
       <MarketQuote
         live={live}
@@ -421,16 +446,18 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
   );
   const covered = session.catalog.find((p) => p.symbol === symbol);
   const pair = covered ?? (!session.live && pairFor(symbol));
-  const role = useSearchParams().get("chart");
-  const leader = useMemo(() => {
-    if (!session.live) return featured[0];
-    const trading = session.catalog.filter((p) => p.status === "TRADING");
-    return highlights(new Set(trading.map((p) => p.symbol)))[0];
-  }, [session.catalog, session.live]);
-  const isFeatured =
-    role === "featured" || (role !== "secondary" && leader === symbol);
+  const tone = useDetailTone(
+    session.catalog,
+    !!session.live,
+    symbol,
+    pair ? pair.baseAsset : undefined,
+  );
   return (
-    <section aria-label="Market detail" className="detail-layout">
+    <section
+      aria-label="Market detail"
+      className="detail-layout"
+      data-tone={tone}
+    >
       <div className="col-span-full flex min-w-0 items-start justify-between gap-2">
         {title}
         {pair && pair.status === "TRADING" && (
@@ -453,10 +480,7 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
           <WatchlistWarning />
         </div>
       </div>
-      <div
-        className="@container min-w-0 space-y-1"
-        data-tone={isFeatured || !pair ? "featured" : assetTone(pair.baseAsset)}
-      >
+      <div className="@container min-w-0 space-y-1">
         <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-center @md:justify-start">
           <fieldset className="min-w-0">
             <legend className="mb-1 text-sm font-medium">

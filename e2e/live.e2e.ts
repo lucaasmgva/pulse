@@ -432,17 +432,25 @@ test("detail follows the actual watchlist slot after a reorder and reload", asyn
   expect(await color(0)).toBe(blue);
   const amber = await color(1);
   expect(amber).not.toBe(blue);
-  const line = page.locator(".recharts-line-curve");
+  async function expectDetailTone(tone: string) {
+    await expect(page.locator(".recharts-line-curve")).toHaveCSS(
+      "stroke",
+      tone,
+    );
+    await expect(page.locator("h1 .asset-mark")).toHaveCSS("color", tone);
+  }
   await cards.first().getByRole("link").click();
-  await expect(line).toHaveCSS("stroke", blue);
+  await expectDetailTone(blue);
   await page.reload();
-  await expect(line).toHaveCSS("stroke", blue);
+  await expectDetailTone(blue);
   await page.goto("/");
   await watchlist.click();
   await cards.nth(1).getByRole("link").click();
-  await expect(line).toHaveCSS("stroke", amber);
+  await expectDetailTone(amber);
+  await page.goto("/coin/BTCUSDT");
+  await expectDetailTone(blue);
   await page.goto("/coin/ETHUSDT");
-  await expect(line).toHaveCSS("stroke", violet);
+  await expectDetailTone(violet);
   await expect(page.locator(".candle-fill stop").first()).toHaveCSS(
     "stop-color",
     violet,

@@ -126,8 +126,6 @@ article[data-tone] figure svg {
   --asset: var(--color-feature-chart);
   --chart-fill: var(--color-feature-fill);
   --chart-label: var(--color-primary);
-}
-.market-grid > :first-child {
   .asset-mark {
     @apply text-xl;
   }

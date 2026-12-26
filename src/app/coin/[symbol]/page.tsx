@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { bootstrap, marketPair } from "@/features/feed/bootstrap";
-import { assetTone, Monogram } from "@/features/market/asset";
+import { Monogram } from "@/features/market/asset";
 
 type Props = { params: Promise<{ symbol: string }> };
 async function identity({ params }: Props) {
@@ -40,10 +40,7 @@ export default async function Coin(props: Props) {
           ? "Pulse · Binance Spot"
           : "Pulse · Demo · Simulated spot market"}
       </p>
-      <h1
-        data-tone={base && assetTone(base)}
-        className="flex items-center justify-center gap-2 text-lg font-bold tracking-tight wrap-anywhere sm:justify-start sm:text-2xl"
-      >
+      <h1 className="flex items-center justify-center gap-2 text-lg font-bold tracking-tight wrap-anywhere sm:justify-start sm:text-2xl">
         {base && <Monogram base={base} />}
         {label}
       </h1>
