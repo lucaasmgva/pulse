@@ -1,5 +1,11 @@
 # Decisions
 
+## 15.3 Verify the deployment independently
+
+The About link conflicted with the README. Rather than follow an unconfirmed host or equate passing CI with production, match the repository, SHA, production target and alias in deployment metadata before opening the site. Then check actual source labels, stream activity and chart rendering. This requires separate access and a short authorized browser session. [Results](development-log.md#153-external-verification) establish a point-in-time observation, not availability in every region. Repeat after a deployment or alias change; hold release if the evidence disagrees.
+
+**In one sentence:** CI identifies the tested commit, deployment metadata identifies the target, and the browser shows what worked there.
+
 ## 15.2 Rehearse locally before release
 
 A live market cannot guarantee a crossing during a short presentation. Use the labeled Calm simulation and a fresh profile instead of waiting for a trade or presenting a recording as live. Switch to Burst only after inspecting the final price. Restarting the profile releases the held DEMO1 price. This order makes the result observable but says nothing about exchange availability.

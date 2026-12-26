@@ -1,5 +1,19 @@
 # Development log
 
+## 15.3 External verification
+
+**2026-12-26 UTC, provider and runner clocks (IDE date 2026-12-23).** [CI #39](https://github.com/lucaasmgva/pulse/actions/runs/51962814258) passed for `6479317337f5e28cfb93dc1b20914c1ad0ef3865`, matching local and remote main. The main badge returned HTTP 200 and passing. All 15 raw README/docs files matched Git byte for byte, including six images. Nine Markdown files passed UTF-8 checks; 157 local references, including 94 anchors, resolved. No local or origin tags were listed.
+
+**Identity.** Vercel CLI 68.6.0 `vercel inspect pulse-lyart-ten.vercel.app --json` and a read-only deployment lookup (`GET /v13/deployments/{id}`) matched project `pulse`, repository `lucaasmgva/pulse`, main, the SHA above and production deployment `dpl_68N48Mi5qnvqAy9qJpqUv3m6BAi9` (READY, created 14:42:09 UTC). Configured region: `iad1`, not a per-request execution trace. The About hostname was absent from this deployment's aliases and did not resolve in the selected project context. It was not visited.
+
+**Authorized smoke.** Windows, Playwright Chromium 160.0.8195.19, fresh 1280 × 800 en-US contexts, two passes on [the verified alias](https://pulse-lyart-ten.vercel.app/). Live feed, no seed. First pass: home HTTP 200, six server-rendered articles, Binance label, one market socket and miniTicker traffic. Open BTCUSDT, inspect 1m, switch to 5m and return to six cards. Both charts showed 120 candles. No HTTP failures or console errors observed. The initial candle age was unknown. The second pass waited for updates: both intervals reached Streaming with nonzero curve dimensions and kline frames. Both passes logged two chart size warnings (`width(-1)` and `height(-1)`). No persistent blank chart observed; root cause not established. No independent price reconciliation, server egress test or hosted alert actions.
+
+**Local checks.** Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 build `jbSS425sLLmXF8YMKQ6nn`, Playwright 1.66.0. Frozen install, audit (clean, exit 0), typecheck, lint, Vitest 109/109, production and Storybook builds passed. `pnpm e2e --max-failures=1 --reporter=json` first hit the 240 s global timeout (115 passed, 47 WebKit cases unfinished). The isolated full rerun passed 162/162 in 229.6 s, 54 per engine, no skips or flakes. Same two workers and timeouts. Low free memory was observed after the timeout, not proven causal.
+
+**Correction after the smoke.** The strengthened `detail shares` Playwright case reproduced the warning on the original Chromium build. Recharts 3.8.0 initialized `ResponsiveContainer` to -1 on both axes before measuring the percentage dimensions. Using responsive `LineChart` directly preserves the CSS sizing without a guessed starting size. The test checks chart warnings across mounting, keyboard hide/show and interval changes, plus visible curves at 1m and 5m.
+
+**Post-fix local checks.** Same environment, build `2vROwDheFu08Wp7Twjz3x`: targeted test 3/3; full Playwright command above 162/162 in 196.5 s (54 per engine, no skips or flakes). Typecheck, lint, audit, Vitest 109/109 and both builds passed. The repository About description and homepage were updated. CI #39 and the production observations above refer to `6479317`, not the fix. See [release and rollback status](release-readiness.md#identity-and-version).
+
 ## 15.2 Release rehearsal
 
 **Scope.** Local documentation on `4afe62038f37bd03f7cfa8d53d47cf8d0ccfd31b`. [CI #38](https://github.com/lucaasmgva/pulse/actions/runs/51449783752) passed on that exact base, not on these edits. Runner timestamp 2026-12-26 UTC (different from the IDE date). Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build `c6PsyD1huCotbjGQPImYi`, Playwright 1.66.0.

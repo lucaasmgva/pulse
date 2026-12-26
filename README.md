@@ -60,6 +60,10 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+The repository homepage now matches the address verified against the deployment and [browser smoke check](docs/development-log.md#153-external-verification). Repeat both checks when the alias or revision changes. **In one sentence:** CI tests a commit; a browser checks what the public URL serves.
+
+The chart now uses responsive sizing directly on `LineChart` rather than guessing its initial dimensions. [The regression test](docs/development-log.md#153-external-verification) checks for sizing warnings and visible curves. Recheck both when changing the layout or upgrading Recharts.
+
 Live prices cannot reliably demonstrate a crossing on cue. The [guided demo](docs/release-readiness.md#guided-demo) uses a fixed seed instead. It shows how alerts work, not whether an exchange is reachable. Recheck the steps when controls or simulation defaults change.
 
 Instead of mixing old deployment reports into setup instructions, this guide links to [dated evidence](docs/development-log.md#151-documentation-and-demo-captures). Refresh the screenshots when the UI changes. [Decision history and alternatives](docs/decisions.md).
@@ -70,4 +74,4 @@ Instead of mixing old deployment reports into setup instructions, this guide lin
 
 Alerts cover observed events while the page runs. Gaps can hide crossings, and two tabs can both announce one. [Stability and screen reader limits](docs/development-log.md#144-stability-and-accessibility) · [Live data restrictions](docs/live-data.md).
 
-**Last recorded deployment check:** 2026-12-19, `45492ee`. The [documented address](docs/development-log.md#111-baseline) returned HTTP 200 with Binance history after an earlier 500. This README uses local app revision `9372b47`. The badge reports CI on main, not the revision or mode served today.
+**Last recorded deployment check:** 2026-12-26 UTC (provider clock), `6479317`. [Pulse](https://pulse-lyart-ten.vercel.app/) returned HTTP 200 in live mode. BTCUSDT streamed at both 1m and 5m, with chart sizing warnings during loading. The badge tracks main, not the served revision. [Earlier HTTP 500 and recovery](docs/development-log.md#111-baseline) · [Local screenshots at 9372b47](docs/development-log.md#151-documentation-and-demo-captures).

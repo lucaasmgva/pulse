@@ -33,9 +33,11 @@ This documentation update changes no application behavior. Informational only, n
 
 ## Identity and version
 
-At review, [GitHub About](https://github.com/lucaasmgva/pulse) described a simulated feed and linked to `pulse-red-iota.vercel.app`. The README and [last recorded public check](development-log.md#111-baseline) use `pulse-lyart-ten.vercel.app` (`45492ee`, 2026-12-19). The mismatch is confirmed; which aliases serve Pulse today is not. Do not replace either address until the project, alias, revision, region and effective source are verified.
+At the 15.2 review, [GitHub About](https://github.com/lucaasmgva/pulse) described a simulated feed and linked to `pulse-red-iota.vercel.app`. The README and [earlier public check](development-log.md#111-baseline) used `pulse-lyart-ten.vercel.app` (`45492ee`, 2026-12-19).
 
-Proposed About text for the repository's capabilities, not a promise of hosted live access:
+**15.3 update:** About now links to the [verified production address](https://pulse-lyart-ten.vercel.app/). For the chart fix, the fallback candidate is `6479317`, the [live revision tested before the fix](development-log.md#153-external-verification). It streamed both intervals but logged sizing warnings. Restoring it could restore those warnings. Confirm deployment availability and configuration compatibility before release. No traffic switch was tested.
+
+Updated About text describes capabilities, not a promise of hosted live access:
 
 > Real-time crypto dashboard built with Next.js and TypeScript, with Binance market data, browser-local price alerts, deterministic simulation and reproducible benchmarks
 
@@ -48,4 +50,4 @@ No local or origin tags were listed. The private package has no version, and no 
 3. If live access is unsafe or unavailable, follow the [demo contingency](live-data.md#contingency-not-executed) with separate approval. Do not clear browser storage or invent events during the gap.
 4. After an authorized rollback, verify the served revision, source and route smoke checks, then confirm the crossing in isolated local demo. If verification fails, keep publication on hold and record the failure.
 
-No approval is implied for commit, push, About changes, Vercel changes, deployment, production tests, tag or release. Proposed local change: `docs: prepare product demo and release readiness report`.
+This checklist does not authorize a rollback, configuration change, tag or release.
