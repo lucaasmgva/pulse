@@ -64,6 +64,8 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 **In one sentence:** Change the space each pair gets, not which pairs receive data.
 
+**CI · Playwright time budget.** [Run #41](https://github.com/lucaasmgva/pulse/actions/runs/51972590589) hit the shared 240-second limit after 155 passes, leaving seven tests unrun. Instead of raising the local timeout, CI runs Chromium, Firefox and WebKit sequentially, stopping at the first failure. Each invocation gets 240 seconds and restarts the test servers. The job still has a 15-minute limit. Recheck coverage when adding a project and review durations if a browser approaches its limit. **In one sentence:** A slow browser no longer consumes the next browser’s test budget.
+
 The repository homepage now matches the address verified against the deployment and [browser smoke check](docs/development-log.md#153-external-verification). Repeat both checks when the alias or revision changes. **In one sentence:** CI tests a commit; a browser checks what the public URL serves.
 
 The chart now uses responsive sizing directly on `LineChart` rather than guessing its initial dimensions. [The regression test](docs/development-log.md#153-external-verification) checks for sizing warnings and visible curves. Recheck both when changing the layout or upgrading Recharts.
