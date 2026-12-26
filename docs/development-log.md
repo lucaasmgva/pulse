@@ -1,5 +1,15 @@
 # Development log
 
+## 15.2 Release rehearsal
+
+**Scope.** Local documentation on `4afe62038f37bd03f7cfa8d53d47cf8d0ccfd31b`. [CI #38](https://github.com/lucaasmgva/pulse/actions/runs/51449783752) passed on that exact base, not on these edits. Runner timestamp 2026-12-26 UTC (different from the IDE date). Windows, Node 26.14.0, pnpm 12.26.0, Next 16.5.2 production build `c6PsyD1huCotbjGQPImYi`, Playwright 1.66.0.
+
+**Rehearsal.** One temporary Chromium 160.0.8195.19 run (`node pulse-152-4afe620-rehearsal.cjs` outside Git) took 3.23 s from initial navigation through resumed counter progress, excluding startup and narration. No browser page error, external request or socket observed. Local Next warned that metadata used a localhost fallback; this does not verify hosted metadata. For a manual replay, use [local setup](testing.md), `pnpm start -H 127.0.0.1 -p 31852` and the [guided steps](release-readiness.md#guided-demo) at `http://127.0.0.1:31852`. Fresh profile, 1280 × 800, en-US, reduced motion, Calm seed 42 then Burst. Favorite retained, 1m and 5m charts visible, one trigger at 101, final DEMO1 price 99, focus restored, counter resumed after reconnect. The 2:50 speaking plan is not a measured human run.
+
+**Checks.** [Local commands](testing.md#local-checks): frozen install, audit clean (exit 0), typecheck, lint, Vitest 109/109, Next and Storybook builds passed. `pnpm e2e --max-failures=1 --reporter=json` with temporary output: 162/162 in 208.6 s, 54 per engine, two workers, no skips or flakes. No changes to the app or test limits. Tracked filename and targeted text checks found no matching private artifacts; not a full history audit.
+
+**Resume:** M15.2 local review pending acceptance. Last accepted M15.1. [Risks, rollback and outstanding approvals](release-readiness.md#publication-and-rollback-checklist). Current production identity and source unverified. M15.3 not started.
+
 ## 15.1 Documentation and demo captures
 
 Migration inventory against `9372b47`, continuing the [11.1 inventory](#documentation-inventory-and-outstanding-review) without extracting the old log again:
@@ -294,6 +304,8 @@ Original `README.md`: 42 headings and 21 inline links, including nine benchmark 
 - 15.2: evaluate source licensing. No tracked license file identified; no license selection inferred or file to add without an explicit choice.
 
 ## Execution: milestone 10
+
+**Correction (15.2):** The walkthrough below is historical. Use the [local guided demo](release-readiness.md#guided-demo) for current controls; do not assume the public site starts in demo mode.
 
 **Historical scope:** References below to deployed demo mode, failures and earlier test totals describe their respective runs. See the [later HTTP 200 observation and CI revision](#111-baseline) and [current local documentation evidence](#151-documentation-and-demo-captures). The cause of the earlier HTTP 500 remains unknown.
 

@@ -1,5 +1,13 @@
 # Decisions
 
+## 15.2 Rehearse locally before release
+
+A live market cannot guarantee a crossing during a short presentation. Use the labeled Calm simulation and a fresh profile instead of waiting for a trade or presenting a recording as live. Switch to Burst only after inspecting the final price. Restarting the profile releases the held DEMO1 price. This order makes the result observable but says nothing about exchange availability.
+
+The [rehearsal](release-readiness.md#guided-demo) checks the actual screener and card labels, which differ for the same favorite. Keep the timing separate from a spoken demo and from the existing performance trials. Rehearse again after changes to navigation, simulator defaults or accessible names. Playwright 1.66.0: [locator assertions and snapshots](https://playwright.dev/docs/api/class-locator#locator-aria-snapshot) and [test CLI](https://playwright.dev/docs/test-cli).
+
+**In one sentence:** Reproduce the crossing locally and verify the deployed revision independently.
+
 ## 15.1 Product documentation
 
 The introduction still called Pulse milestone 10 and put an old production observation next to current setup instructions. A longer chronological README would make it harder to distinguish the deployed build from a measured one. Instead, keep one demo overview and a worked crossing in the README. Link the other five views, dated observations and original trial tables. The [migration inventory](development-log.md#151-documentation-and-demo-captures) tracks the move, including the old CI corrections in [navigation](#121-market-navigation) and [screener tests](#123-screener-and-alert-forms).

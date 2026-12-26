@@ -60,6 +60,8 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+Live prices cannot reliably demonstrate a crossing on cue. The [guided demo](docs/release-readiness.md#guided-demo) uses a fixed seed instead. It shows how alerts work, not whether an exchange is reachable. Recheck the steps when controls or simulation defaults change.
+
 Instead of mixing old deployment reports into setup instructions, this guide links to [dated evidence](docs/development-log.md#151-documentation-and-demo-captures). Refresh the screenshots when the UI changes. [Decision history and alternatives](docs/decisions.md).
 
 **In one sentence:** A price card can skip an intermediate update; an alert cannot.
