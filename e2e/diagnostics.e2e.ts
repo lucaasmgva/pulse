@@ -464,6 +464,12 @@ test("detail shares the active feed, streams closes and preserves keyboard acces
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
+    if (
+      m.type() === "warning" &&
+      m.text().includes("of chart should be greater than 0")
+    ) {
+      errors.push(m.text());
+    }
   });
   page.on("websocket", (socket) => errors.push(socket.url()));
   const home = await page.goto("/");
@@ -495,6 +501,7 @@ test("detail shares the active feed, streams closes and preserves keyboard acces
   await button(page, "5m").click();
   await expect(page.getByText(/Simulated candles · 5m/)).toBeVisible();
   await expect(summary).toContainText("120 candles");
+  await expect(page.locator("figure path.recharts-line-curve")).toBeVisible();
   const old = await summary.innerText();
   await expect(summary).not.toHaveText(old, { timeout: 6000 });
   await button(page, "Disconnect").click();
