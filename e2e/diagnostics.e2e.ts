@@ -80,8 +80,9 @@ test("asset colors and candle values remain readable across layouts", async ({
     }),
   );
   expect(new Set(colors.map((c) => c.mark)).size).toBeGreaterThan(2);
-  for (const c of colors) {
-    expect(c.mark).toBe(c.line);
+  for (const [index, c] of colors.entries()) {
+    if (index === 0) expect(c.mark).not.toBe(c.line);
+    else expect(c.mark).toBe(c.line);
     expect(c.digits).toMatch(/\.\d{2,}$/);
     expect(c.digits).toBe(c.value);
   }
@@ -89,6 +90,11 @@ test("asset colors and candle values remain readable across layouts", async ({
   await expect(fill).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 926 });
   await expect(fill).toBeHidden();
+  const panels = cards.locator('[data-slot="card"]');
+  await expect(panels.first()).toHaveCSS(
+    "background-color",
+    await panels.nth(1).evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
   await page.clock.resume();
   await page.setViewportSize({ width: 390, height: 844 });
   await cards.first().getByRole("link").click();

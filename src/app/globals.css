@@ -74,9 +74,6 @@ body {
   @apply grid min-w-0 grid-cols-1 gap-3;
 }
 @container (width < 44rem) {
-  .market-grid > :first-child {
-    --panel: var(--color-feature);
-  }
   .market-grid > :not(:first-child) {
     --panel: var(--color-secondary-panel);
   }
@@ -98,7 +95,6 @@ body {
       }
       > :first-child:nth-last-child(n + 5) {
         grid-row: span 2;
-        --panel: var(--color-feature);
       }
       > :nth-child(6) {
         grid-column: 1 / -1;
@@ -129,8 +125,15 @@ article[data-tone] figure svg {
   color: var(--asset);
 }
 .market-grid > :first-child figure svg {
+  color: var(--color-feature-chart);
   margin-inline: calc(-1 * var(--spacing-panel));
   width: calc(100% + 2 * var(--spacing-panel));
+  stop {
+    stop-color: var(--color-feature-fill);
+  }
+  stop:first-child {
+    stop-opacity: 0.78;
+  }
 }
 @container (width >= 32rem) {
   .market-grid > :first-child figure svg {
