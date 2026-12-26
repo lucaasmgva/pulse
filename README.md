@@ -60,6 +60,8 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**16.2.1 · Correction to the single-blue treatment below.** Each line now matches its asset monogram, even after reordering. Secondary fills appear only on small screens to keep the desktop grid legible. Colors can repeat, so the symbol identifies the pair. The detail groups both controls above the plot and moves the summary below it. Recheck first-screen visibility with long prices and warnings. **In one sentence:** Color links a line to its asset, not to a return measured over a different window.
+
 **16.2 · Market prices and history.** A rising ticker can have a falling sparkline. The signed badge compares the rolling 24h prices, while the line shows only the labelled observations or minute candles. A single blue SVG avoids implying that both windows agree and keeps Recharts off the overview. The detail shows the latest candle’s exact OHLC separately from the market quote. The DifferentWindows story illustrates the distinction. Revisit the labels if the history source or window changes. In one sentence: the badge, line and candle describe different measurements.
 
 **16.1 · Responsive overview.** Six equal panels pushed market search below the first desktop viewport. The overview now emphasizes the first visible pair in saved or editorial order and gives the sixth a full row on wide screens. CSS adapts one set of cards and shortcuts instead of mounting separate mobile and desktop trees. The 66rem table keeps the full width until the tools can fit beside it. Recheck this trade-off if the table columns or the six-card history budget change. The gallery above records the earlier layout.

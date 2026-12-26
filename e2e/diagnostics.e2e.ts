@@ -55,6 +55,60 @@ test("local demo recovers from silence, invalid data and disconnect without sock
   expect(attempts).toEqual([]);
 });
 
+test("asset colors and candle values remain readable across layouts", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pauseDemoClock(page);
+  await page.goto("/");
+  await page.locator("#screener").waitFor();
+  await page.clock.runFor(5000);
+  const cards = page.locator(".market-grid article");
+  await expect(cards.locator("polyline")).toHaveCount(6);
+  const colors = await cards.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const price = node.querySelector("data");
+      const mark = node.querySelector(".asset-mark");
+      const line = node.querySelector("polyline");
+      if (!mark || !line) throw Error("Missing asset mark or sparkline");
+      return {
+        mark: getComputedStyle(mark).color,
+        line: getComputedStyle(line).color,
+        digits: price?.textContent?.replaceAll(",", ""),
+        value: price?.value,
+      };
+    }),
+  );
+  expect(new Set(colors.map((c) => c.mark)).size).toBeGreaterThan(2);
+  for (const c of colors) {
+    expect(c.mark).toBe(c.line);
+    expect(c.digits).toMatch(/\.\d{2,}$/);
+    expect(c.digits).toBe(c.value);
+  }
+  const fill = cards.nth(1).locator("polygon");
+  await expect(fill).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 926 });
+  await expect(fill).toBeHidden();
+  await page.clock.resume();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await cards.first().getByRole("link").click();
+  const plot = page.locator(".recharts-wrapper");
+  await expect(plot).toBeVisible();
+  expect(
+    await plot.evaluate((el) => el.getBoundingClientRect().top + scrollY),
+  ).toBeLessThan(700);
+  await plot.hover();
+  await expect(page.locator(".candle-hint")).toContainText("USDT");
+  const values = page
+    .getByRole("region", { name: "Latest candle values" })
+    .locator("dd");
+  expect(
+    await values.evaluateAll(
+      (nodes) => new Set(nodes.map((n) => getComputedStyle(n).color)).size,
+    ),
+  ).toBe(4);
+});
+
 test("price card uses observed samples, preserves the last price and respects reduced motion", async ({
   page,
 }) => {

@@ -106,7 +106,43 @@ body {
     }
   }
 }
-/* Scope density to the board, leaving standalone cards and stories intact. */
+[data-tone="blue"] {
+  --asset: var(--color-primary);
+}
+[data-tone="violet"] {
+  --asset: var(--color-asset-violet);
+}
+[data-tone="pink"] {
+  --asset: var(--color-asset-pink);
+}
+[data-tone="amber"] {
+  --asset: var(--color-asset-amber);
+}
+[data-tone="teal"] {
+  --asset: var(--color-asset-teal);
+}
+.asset-mark {
+  color: var(--asset);
+  background: color-mix(in oklch, var(--asset) 12%, var(--color-card));
+}
+article[data-tone] figure svg {
+  color: var(--asset);
+}
+.market-grid > :first-child figure svg {
+  margin-inline: calc(-1 * var(--spacing-panel));
+  width: calc(100% + 2 * var(--spacing-panel));
+}
+@container (width >= 32rem) {
+  .market-grid > :first-child figure svg {
+    margin-inline: 0;
+    width: 100%;
+  }
+}
+@media (width >= 48rem) {
+  .market-grid > :not(:first-child) figure polygon {
+    display: none;
+  }
+}
 .market-grid [data-slot="card"] {
   @apply gap-2 border-transparent p-4;
   background: var(--panel, var(--color-card));
@@ -116,7 +152,7 @@ body {
 }
 .market-grid > :not(:first-child) [data-slot="card"] {
   figure polygon {
-    display: none;
+    opacity: 0.55;
   }
   figure polyline {
     stroke-width: 1.75;
@@ -126,6 +162,9 @@ body {
   }
   .quote-value {
     @apply text-xl;
+  }
+  .quote-value + p {
+    @apply gap-2;
   }
   figure :is(svg, div) {
     @apply h-auto min-h-12;
@@ -166,7 +205,16 @@ body {
   }
 }
 .detail-layout {
-  @apply grid min-h-[44rem] min-w-0 grid-cols-1 content-start items-start gap-6 rounded-xl bg-card p-4 shadow-sm sm:p-6;
+  @apply grid min-h-[44rem] min-w-0 grid-cols-1 content-start items-start gap-x-6 gap-y-3 rounded-xl bg-card p-3 shadow-sm sm:p-6;
+}
+.chart-segments {
+  @apply flex gap-1 rounded-xl bg-selection p-1;
+  button {
+    @apply min-h-11 min-w-11 border-transparent bg-transparent px-2 text-sm font-semibold text-foreground;
+    &[aria-pressed="true"] {
+      @apply bg-card text-primary shadow-sm underline decoration-2 underline-offset-4;
+    }
+  }
 }
 @container (width >= 56rem) {
   .detail-layout {

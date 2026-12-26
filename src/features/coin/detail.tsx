@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { z } from "../../lib/validation";
 import { AlertShortcut } from "../alerts/shortcut";
 import { type Dashboard, decodeSnapshot } from "../feed/dashboard-data";
+import { QuoteDigits } from "../market/asset";
 import { Favorite, WatchlistWarning } from "../market/favorite";
 import { Movement } from "../market/movement";
 import type { Session } from "../market/screen";
@@ -125,7 +126,13 @@ function Series({
   generation,
   chart: Plot,
   toggle,
-}: { interval: Interval; chart: Chart; toggle: () => void } & Selection) {
+  short,
+}: {
+  interval: Interval;
+  chart: Chart;
+  toggle: () => void;
+  short: boolean;
+} & Selection) {
   const visible = typeof Plot === "function";
   const seed = session.live ? undefined : session.seed;
   const [cursor, setCursor] = useState(() =>
@@ -133,7 +140,6 @@ function Series({
   );
   const [events, setEvents] = useState<Candle[]>([]);
   const [last, setLast] = useState<number | null>(null);
-  const [short, setShort] = useState(false);
   const history = useQuery({
     queryKey: [
       session.live ? "binance" : "demo",
@@ -202,33 +208,15 @@ function Series({
   return (
     <section
       aria-label="Candle history"
-      className="min-h-48 min-w-0 space-y-4 tabular-nums wrap-anywhere"
+      className="min-h-48 min-w-0 space-y-2 tabular-nums wrap-anywhere"
     >
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <fieldset className="min-w-0">
-          <legend className="mb-1 text-sm font-medium">Candle window</legend>
-          <div className="flex gap-1 rounded-lg bg-selection p-1">
-            {[24, cap].map((size) => (
-              <Button
-                key={size}
-                type="button"
-                aria-label={
-                  size === 24
-                    ? "Last 24 candles"
-                    : `Full window · ${cap} candles`
-                }
-                className="min-h-11 border-transparent bg-transparent text-sm aria-pressed:bg-primary"
-                aria-pressed={short === (size === 24)}
-                onClick={() => setShort(size === 24)}
-              >
-                {size}
-              </Button>
-            ))}
-          </div>
-        </fieldset>
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <h2 className="text-base font-bold @md:text-xl">
+          Candle closes · USDT
+        </h2>
         <Button
           type="button"
-          className="min-h-11 text-sm"
+          className="min-h-11 border-transparent bg-transparent px-2 text-sm text-primary"
           aria-pressed={visible}
           aria-disabled={Plot === "loading"}
           onClick={toggle}
@@ -267,6 +255,18 @@ function Series({
       </p>
       {first && latest ? (
         <>
+          {Plot !== null &&
+            (visible ? (
+              <Plot rows={windowRows} live={!!session.live} />
+            ) : (
+              <div className="grid h-80 place-items-center rounded-lg bg-background p-4 text-center text-muted-foreground @2xl:h-96">
+                {Plot === "failed" && (
+                  <p>
+                    Chart unavailable. Candle values are still available below.
+                  </p>
+                )}
+              </div>
+            ))}
           <p data-testid="summary" className="text-sm font-medium">
             {windowRows.length} candles · {time.format(first.openMs)} –{" "}
             {time.format(latest.openMs)} UTC ·{" "}
@@ -287,30 +287,18 @@ function Series({
                 : "Flat"}{" "}
             from first close
           </p>
-          {Plot !== null &&
-            (visible ? (
-              <Plot rows={windowRows} live={!!session.live} />
-            ) : (
-              <div className="grid min-h-80 place-items-center rounded-lg bg-background p-4 text-center text-muted-foreground">
-                {Plot === "failed" && (
-                  <p>
-                    Chart unavailable. Candle values are still available below.
-                  </p>
-                )}
-              </div>
-            ))}
-          <section aria-label="Latest candle values" className="space-y-3">
+          <section aria-label="Latest candle values" className="space-y-3 pt-3">
             <h3 className="font-semibold">Latest candle values · USDT</h3>
-            <dl className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-4 rounded-xl bg-secondary-panel p-4 text-center shadow-sm @2xl:grid-cols-4">
               {[
-                ["Open", latest.open],
-                ["High", latest.high],
-                ["Low", latest.low],
-                ["Close", latest.close],
-              ].map(([name, value]) => (
-                <div key={name} className="rounded-lg bg-secondary-panel p-3">
+                ["Open", latest.open, "text-asset-amber"],
+                ["High", latest.high, "text-asset-violet"],
+                ["Low", latest.low, "text-primary"],
+                ["Close", latest.close, "text-asset-teal"],
+              ].map(([name, value, tone]) => (
+                <div key={name} className="min-w-0">
                   <dt className="text-sm text-muted-foreground">{name}</dt>
-                  <dd className="mt-1 font-semibold">{value}</dd>
+                  <dd className={`mt-1 text-lg font-bold ${tone}`}>{value}</dd>
                 </div>
               ))}
             </dl>
@@ -339,14 +327,18 @@ function MarketQuote({
   age: string;
 }) {
   return (
-    <div className="grid min-w-0 justify-items-center gap-2 text-center tabular-nums wrap-anywhere @4xl:justify-items-start @4xl:text-left">
+    <div className="grid min-w-0 justify-items-center gap-1 text-center tabular-nums wrap-anywhere @4xl:justify-items-start @4xl:text-left">
       <p className="text-sm text-muted-foreground">
         {live ? "Binance" : "Demo"} · Last market price
       </p>
-      <p className="text-4xl font-bold tracking-tight">
+      <p className="text-5xl font-bold tracking-tight">
         {close ? (
           <>
-            {live ? formatPrice(Number(close)) : price.format(Number(close))}{" "}
+            <QuoteDigits
+              formatted={
+                live ? formatPrice(Number(close)) : price.format(Number(close))
+              }
+            />{" "}
             <span className="text-base text-muted-foreground">USDT</span>
           </>
         ) : (
@@ -415,6 +407,7 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
     setChart(typeof chart === "function" ? null : "loading");
   }
   const [interval, setIntervalValue] = useState<Interval>("1m");
+  const [short, setShort] = useState(false);
   const select = session.view.select(symbol);
   const tick = useStore(session.view, select);
   const age = useSyncExternalStore(session.subscribeAge, () =>
@@ -434,7 +427,7 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
           />
         )}
       </div>
-      <div className="grid min-w-0 justify-items-center gap-4 @4xl:justify-items-start">
+      <div className="grid min-w-0 justify-items-center gap-1 @4xl:justify-items-start">
         <MarketQuote
           live={!!session.live}
           open={tick?.open}
@@ -445,29 +438,55 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
           {covered?.status === "TRADING" && <AlertShortcut symbol={symbol} />}
           <WatchlistWarning />
         </div>
-        <fieldset className="min-w-0">
-          <legend className="mb-1 text-sm font-medium">Candle interval</legend>
-          <div className="flex gap-1 rounded-lg bg-selection p-1">
-            {(["1m", "5m"] as const).map((value) => (
-              <Button
-                key={value}
-                className="min-h-11 border-transparent bg-transparent text-sm aria-pressed:bg-primary"
-                type="button"
-                aria-pressed={interval === value}
-                onClick={() => setIntervalValue(value)}
-              >
-                {value}
-              </Button>
-            ))}
-          </div>
-        </fieldset>
       </div>
-      <div className="@container min-w-0 space-y-3">
-        <h2 className="text-xl font-semibold">Candle closes · USDT</h2>
+      <div className="@container min-w-0 space-y-1">
+        <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-center @md:justify-start">
+          <fieldset className="min-w-0">
+            <legend className="mb-1 text-sm font-medium">
+              Candle interval
+            </legend>
+            <div className="chart-segments">
+              {(["1m", "5m"] as const).map((value) => (
+                <Button
+                  key={value}
+                  type="button"
+                  aria-pressed={interval === value}
+                  onClick={() => {
+                    if (interval !== value) setShort(false);
+                    setIntervalValue(value);
+                  }}
+                >
+                  {value}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="min-w-0">
+            <legend className="mb-1 text-sm font-medium">Candle window</legend>
+            <div className="chart-segments">
+              {[24, cap].map((size) => (
+                <Button
+                  key={size}
+                  type="button"
+                  aria-label={
+                    size === 24
+                      ? "Last 24 candles"
+                      : `Full window · ${cap} candles`
+                  }
+                  aria-pressed={short === (size === 24)}
+                  onClick={() => setShort(size === 24)}
+                >
+                  {size}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+        </div>
         <QueryClientProvider client={client}>
           <Series
             key={interval}
             {...props}
+            short={short}
             interval={interval}
             chart={chart}
             toggle={toggle}

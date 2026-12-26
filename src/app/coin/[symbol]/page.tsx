@@ -2,39 +2,49 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { bootstrap, marketPair } from "@/features/feed/bootstrap";
+import { assetTone, Monogram } from "@/features/market/asset";
 
 type Props = { params: Promise<{ symbol: string }> };
-async function name({ params }: Props) {
+async function identity({ params }: Props) {
   const pair = await marketPair((await params).symbol);
-  if (!(await bootstrap()).snapshot) return "Market unavailable";
+  if (!(await bootstrap()).snapshot) return { label: "Market unavailable" };
   if (!pair) notFound();
-  return `${pair.baseAsset} / ${pair.quoteAsset}`;
+  return {
+    label: `${pair.baseAsset} / ${pair.quoteAsset}`,
+    base: pair.baseAsset,
+  };
 }
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const live = (await bootstrap()).live;
-  const title = `${await name(props)} · Pulse ${live ? "Binance" : "Demo"}`;
+  const title = `${(await identity(props)).label} · Pulse ${live ? "Binance" : "Demo"}`;
   const description = live
     ? "Binance spot price and candle history in USDT."
     : "Simulated market history and streaming candle closes in USDT.";
   return { title, description, openGraph: { title, description } };
 }
 export default async function Coin(props: Props) {
-  const label = await name(props);
+  const { label, base } = await identity(props);
   return (
-    <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1">
+    <header className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
       <Link
         tabIndex={0}
         href="/"
+        aria-label="← All markets"
         className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-primary hover:underline focus-visible:outline-2"
       >
-        ← All markets
+        <span className="grid size-11 place-items-center text-2xl">←</span>
+        <span className="hidden sm:inline">All markets</span>
       </Link>
-      <p className="col-span-2 row-start-2 text-sm text-muted-foreground">
+      <p className="col-span-2 row-start-2 text-center text-xs text-muted-foreground sm:text-left">
         {(await bootstrap()).live
           ? "Pulse · Binance Spot"
           : "Pulse · Demo · Simulated spot market"}
       </p>
-      <h1 className="text-xl font-bold tracking-tight wrap-anywhere sm:text-2xl">
+      <h1
+        data-tone={base && assetTone(base)}
+        className="flex items-center justify-center gap-2 text-lg font-bold tracking-tight wrap-anywhere sm:justify-start sm:text-2xl"
+      >
+        {base && <Monogram base={base} />}
         {label}
       </h1>
     </header>

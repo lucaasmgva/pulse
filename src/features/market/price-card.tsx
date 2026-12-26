@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import { Card } from "@/components/ui/card";
+import { assetTone, Monogram, QuoteDigits } from "./asset";
 import { Favorite } from "./favorite";
 import { Movement } from "./movement";
 import { formatPrice, geometry, limit } from "./series";
@@ -51,7 +52,7 @@ function Sparkline({
           aria-label={`${graph.trend} across ${graph.count} ${points ? "one-minute Binance candles" : "observations"}. Low ${formatPrice(graph.low)}, high ${formatPrice(graph.high)} ${quote}.`}
           viewBox="0 0 320 80"
           preserveAspectRatio="none"
-          className="block h-28 w-full text-primary"
+          className="block h-28 w-full"
         >
           <defs>
             <linearGradient
@@ -62,7 +63,7 @@ function Sparkline({
               y2="1"
               gradientUnits="objectBoundingBox"
             >
-              <stop stopColor="currentColor" stopOpacity="0.32" />
+              <stop stopColor="currentColor" stopOpacity="0.48" />
               <stop offset="1" stopColor="currentColor" stopOpacity="0" />
             </linearGradient>
           </defs>
@@ -135,19 +136,13 @@ export function PriceCard({
   return (
     <article
       aria-label={label}
+      data-tone={assetTone(pair.baseAsset)}
       className="@container h-full min-w-0 tabular-nums wrap-anywhere"
     >
       <Card className="flex h-full flex-col gap-3 p-4 @sm:p-5">
         {pair.symbol ? (
           <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="grid size-10 place-items-center rounded-lg bg-selection text-sm font-bold text-primary"
-            >
-              {pair.baseAsset.startsWith("DEMO")
-                ? pair.baseAsset.slice(4, 7) || "D"
-                : Array.from(pair.baseAsset).slice(0, 2).join("")}
-            </span>
+            <Monogram base={pair.baseAsset} />
             <Favorite
               symbol={pair.symbol}
               label={label}
@@ -184,7 +179,7 @@ export function PriceCard({
                   }
                   className="rounded-lg"
                 >
-                  {formatPrice(data.close)}
+                  <QuoteDigits formatted={formatPrice(data.close)} />
                 </span>{" "}
                 <span className="text-base text-muted-foreground">
                   {pair.quoteAsset}

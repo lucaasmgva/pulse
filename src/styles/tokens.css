@@ -32,6 +32,10 @@
   --color-primary: light-dark(oklch(0.45 0.17 258), oklch(0.81 0.1 255));
   --color-primary-foreground: light-dark(oklch(1 0 0), oklch(0.16 0.02 255));
   --color-ring: var(--color-primary);
+  --color-asset-violet: light-dark(oklch(0.46 0.21 304), oklch(0.8 0.14 305));
+  --color-asset-pink: light-dark(oklch(0.46 0.19 355), oklch(0.8 0.135 355));
+  --color-asset-amber: light-dark(oklch(0.435 0.105 61), oklch(0.83 0.15 76));
+  --color-asset-teal: light-dark(oklch(0.425 0.08 186), oklch(0.82 0.12 183));
   --color-gain-soft: light-dark(oklch(0.966 0.034 155), oklch(0.308 0.035 165));
   --color-loss-soft: light-dark(oklch(0.958 0.023 14), oklch(0.255 0.09 13));
   --color-gain: light-dark(oklch(0.41 0.089 161), oklch(0.85 0.15 161));

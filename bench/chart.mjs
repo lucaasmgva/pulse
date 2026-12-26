@@ -123,7 +123,7 @@ async function trial(round, profile, immediate) {
     const startCount = count();
     const windows = ["24", "120"].map((size) =>
       [
-        ...document.querySelectorAll('[aria-label="Candle history"] button'),
+        ...document.querySelectorAll('[aria-label="Market detail"] button'),
       ].find((b) => b.textContent.trim() === size),
     );
     const summary = document.querySelector("[data-testid=summary]");
