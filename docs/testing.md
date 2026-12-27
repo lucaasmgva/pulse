@@ -49,11 +49,11 @@ At 360 × 800, median Calm demo CLS fell from 0.22589 to 0.01922 on the overview
 
 External JavaScript bytes (transfer / decoded) still exceed the **review** thresholds in both modes. Count all `.js` resources, not just script initiators. The chart chunk was absent on the overview. Do not compare cumulative navigation bytes with a direct load.
 
-| Path | Before | After | Review threshold |
-| --- | ---: | ---: | ---: |
-| Home | 313,330 / 1,100,211 | 313,331 / 1,100,206 | 311,000 / 1,092,000 |
+| Path                |              Before |               After |    Review threshold |
+| ------------------- | ------------------: | ------------------: | ------------------: |
+| Home                | 313,330 / 1,100,211 | 313,331 / 1,100,206 | 311,000 / 1,092,000 |
 | Direct detail, cold | 412,886 / 1,435,522 | 412,887 / 1,435,517 | 409,000 / 1,424,000 |
-| Incremental chart | 99,556 / 335,311 | 99,556 / 335,311 | 99,000 / 332,000 |
+| Incremental chart   |    99,556 / 335,311 |    99,556 / 335,311 |    99,000 / 332,000 |
 
 Using the [render and table protocol](bench-14-2.md), seed 42 and five rounds per condition:
 
