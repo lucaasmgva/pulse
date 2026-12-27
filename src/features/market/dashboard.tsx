@@ -244,7 +244,11 @@ export function Board({
         <p>Your watchlist is empty. Show all pairs to add a favorite.</p>
       )}
       <QueryClientProvider client={client}>
-        <div className="market-grid" data-count={visible.length}>
+        <div
+          className="market-grid"
+          data-count={visible.length}
+          data-watchlist={only || undefined}
+        >
           {visible.map((symbol, slot) => {
             const pair = eligible.get(symbol);
             if (!pair)
@@ -256,6 +260,7 @@ export function Board({
                 </div>
               );
             const price = initial.find((row) => row.market.symbol === symbol);
+            const featuredCard = only || slot === 0;
             const actions = { pair, onRemove: only ? removed : undefined };
             return (
               <Current
@@ -265,9 +270,9 @@ export function Board({
                 {...actions}
                 slot={slot}
                 chartRole={
-                  (slot === 0) === (symbol === picks[0])
+                  featuredCard === (symbol === picks[0])
                     ? undefined
-                    : slot === 0
+                    : featuredCard
                       ? "featured"
                       : "secondary"
                 }

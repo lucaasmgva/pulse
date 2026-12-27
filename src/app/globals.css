@@ -70,8 +70,11 @@ body {
 .market-grid {
   @apply grid min-w-0 grid-cols-1 gap-3;
 }
+.market-grid[data-watchlist] {
+  @apply auto-rows-fr;
+}
 @container (width < 44rem) {
-  .market-grid > :not(:first-child) {
+  .market-grid:not([data-watchlist]) > :not(:first-child) {
     --panel: var(--color-secondary-panel);
   }
 }
@@ -79,8 +82,12 @@ body {
   .market-grid {
     @apply grid-cols-2 gap-5;
   }
-  .market-grid > :where(:last-child:nth-child(odd)) {
+  .market-grid:where(:not([data-watchlist]))
+    > :where(:last-child:nth-child(odd)) {
     grid-column: 1 / -1;
+  }
+  .market-grid[data-watchlist][data-count="1"] {
+    @apply grid-cols-1;
   }
 }
 @media (width >= 75rem) {
@@ -90,10 +97,10 @@ body {
       > * {
         grid-column: span 4;
       }
-      > :first-child:nth-last-child(n + 5) {
+      &:not([data-watchlist]) > :first-child:nth-last-child(n + 5) {
         grid-row: span 2;
       }
-      > :nth-child(6) {
+      &:not([data-watchlist]) > :nth-child(6) {
         grid-column: 1 / -1;
       }
     }
@@ -122,6 +129,7 @@ article[data-tone] figure svg {
   color: var(--asset);
 }
 [data-tone="featured"],
+.market-grid[data-watchlist] > :where(article),
 .market-grid > :first-child {
   --asset: var(--color-feature-chart);
   --chart-fill: var(--color-feature-fill);
@@ -130,10 +138,12 @@ article[data-tone] figure svg {
     @apply text-xl;
   }
 }
+.market-grid[data-watchlist] > :where(article) figure svg,
 .market-grid > :first-child figure svg {
   margin-inline: calc(-1 * var(--spacing-panel));
   width: calc(100% + 2 * var(--spacing-panel));
 }
+.market-grid[data-watchlist] > :where(article) figure svg,
 .market-grid > :first-child figure svg,
 .candle-fill {
   stop {
@@ -144,13 +154,14 @@ article[data-tone] figure svg {
   }
 }
 @container (width >= 32rem) {
+  .market-grid[data-watchlist] > :where(article) figure svg,
   .market-grid > :first-child figure svg {
     margin-inline: 0;
     width: 100%;
   }
 }
 @media (width >= 48rem) {
-  .market-grid > :not(:first-child) figure polygon {
+  .market-grid:not([data-watchlist]) > :not(:first-child) figure polygon {
     display: none;
   }
 }
@@ -161,7 +172,7 @@ article[data-tone] figure svg {
     @apply min-h-0 flex-row gap-x-2 pt-2 text-xs;
   }
 }
-.market-grid > :not(:first-child) [data-slot="card"] {
+.market-grid:not([data-watchlist]) > :not(:first-child) [data-slot="card"] {
   figure polygon {
     opacity: 0.55;
   }
@@ -186,13 +197,13 @@ article[data-tone] figure svg {
   }
 }
 @container (width >= 19rem) {
-  .market-grid > :not(:first-child) .quote-body {
+  .market-grid:not([data-watchlist]) > :not(:first-child) .quote-body {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 }
 @media (width < 48rem) {
   @container (width >= 19rem) {
-    .market-grid > :not(:first-child) .quote-body {
+    .market-grid:not([data-watchlist]) > :not(:first-child) .quote-body {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       > div {
         justify-content: flex-end;
@@ -206,7 +217,7 @@ article[data-tone] figure svg {
 }
 @media (width >= 75rem) {
   @container (width >= 57rem) {
-    .market-grid > :nth-child(6) [data-slot="card"] {
+    .market-grid:not([data-watchlist]) > :nth-child(6) [data-slot="card"] {
       @apply grid items-center gap-x-5;
       grid-template-columns: 1fr 2fr 1fr;
       footer {

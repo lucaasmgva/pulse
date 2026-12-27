@@ -389,7 +389,7 @@ test("filtering cancels pending card history and demo does not resume it", async
   await expect(page.getByRole("article")).toHaveCount(6);
   expect(count).toBe(1);
 });
-test("detail follows the actual watchlist slot after a reorder and reload", async ({
+test("all watchlist cards open featured details without changing the overview", async ({
   page,
 }) => {
   await page.setExtraHTTPHeaders({ "x-live-case": "six" });
@@ -421,17 +421,32 @@ test("detail follows the actual watchlist slot after a reorder and reload", asyn
   const blue = await color(0);
   const violet = await color(1);
   expect(violet).not.toBe(blue);
-  for (const base of ["ETH", "BTC"]) {
+  const priceSize = await cards
+    .first()
+    .locator(".quote-value")
+    .evaluate((el) => getComputedStyle(el).fontSize);
+  for (const base of ["BTC", "ETH"]) {
     await page
       .getByRole("button", { name: `Watchlist ${base} / USDT` })
       .click();
   }
   const watchlist = page.getByRole("button", { name: "Watchlist (2)" });
   await watchlist.click();
-  await expect(cards.first()).toHaveAccessibleName("ETH / USDT");
-  expect(await color(0)).toBe(blue);
-  const amber = await color(1);
-  expect(amber).not.toBe(blue);
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(1)).toHaveAccessibleName("ETH / USDT");
+  for (const card of await cards.all()) {
+    await expect(card.locator("polyline")).toHaveCSS("stroke", blue);
+    await expect(card.locator(".asset-mark")).toHaveCSS("color", blue);
+    await expect(card.locator(".quote-value")).toHaveCSS(
+      "font-size",
+      priceSize,
+    );
+    await expect(card.locator("polygon")).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Show all pairs" }).click();
+  await expect(cards).toHaveCount(6);
+  expect(await color(1)).toBe(violet);
+  await watchlist.click();
   async function expectDetailTone(tone: string) {
     await expect(page.locator(".recharts-line-curve")).toHaveCSS(
       "stroke",
@@ -439,13 +454,15 @@ test("detail follows the actual watchlist slot after a reorder and reload", asyn
     );
     await expect(page.locator("h1 .asset-mark")).toHaveCSS("color", tone);
   }
-  await cards.first().getByRole("link").click();
+  await cards.nth(1).getByRole("link").click();
   await expectDetailTone(blue);
   await page.reload();
   await expectDetailTone(blue);
-  await page.goto("/");
-  await watchlist.click();
-  await cards.nth(1).getByRole("link").click();
+  await page.goto("/coin/BTCUSDT?chart=secondary");
+  const amber = await page
+    .locator(".recharts-line-curve")
+    .evaluate((el) => getComputedStyle(el).stroke);
+  expect(amber).not.toBe(blue);
   await expectDetailTone(amber);
   await page.goto("/coin/BTCUSDT");
   await expectDetailTone(blue);
