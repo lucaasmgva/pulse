@@ -195,6 +195,16 @@ article[data-tone] figure svg {
     @apply h-12;
   }
 }
+/* Keep snapshot metadata and signed price changes from moving the next card. */
+@container (width < 23rem) {
+  .market-grid [data-slot="card"] footer {
+    min-height: calc(2lh + var(--spacing) * 3 + 1px);
+  }
+  .market-grid > :first-child .quote-value,
+  .market-grid[data-watchlist] .quote-value {
+    flex-basis: 100%;
+  }
+}
 @container (width >= 19rem) {
   .market-grid:not([data-watchlist]) > :not(:first-child) .quote-body {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

@@ -37,6 +37,12 @@ function story({
   };
 }
 export const Rising = story({ ...demo, state: "fresh", data: quote });
+export const Featured = story({
+  ...demo,
+  highlighted: true,
+  state: "fresh",
+  data: quote,
+});
 export const DifferentWindows = story({
   ...demo,
   pair: { symbol: "ETHUSDT", baseAsset: "ETH", quoteAsset: "USDT" },

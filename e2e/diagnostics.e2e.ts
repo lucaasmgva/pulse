@@ -948,6 +948,38 @@ test("axe scans all routes and states without violations", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("mobile demo keeps the second card in place across hydration", async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  const viewport = { width: 360, height: 800 };
+  const server = await browser.newPage({
+    baseURL,
+    viewport,
+    javaScriptEnabled: false,
+  });
+  try {
+    await server.goto("/");
+    await expect
+      .poll(() => server.evaluate(() => document.fonts.status))
+      .toBe("loaded");
+    const before = await server.locator("article").nth(1).boundingBox();
+    if (!before) throw Error("Missing server card");
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(
+      page.locator("article").first().locator("polyline"),
+    ).toBeAttached();
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const after = await page.locator("article").nth(1).boundingBox();
+    if (!after) throw Error("Missing hydrated card");
+    expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2);
+  } finally {
+    await server.close();
+  }
+});
+
 test("server quote is available before hydration and watchlist survives reload", async ({
   page,
   request,

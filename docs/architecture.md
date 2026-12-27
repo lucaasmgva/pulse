@@ -31,7 +31,7 @@ These are local screenshots, not exchange quotes. [Dark overview](../README.md) 
 
 ### Mobile
 
-![Narrow dark overview with navigation, theme controls and stacked market cards](images/mobile.png)
+![Dark mobile overview with a featured price, compact second market and bottom shortcuts](images/mobile.png)
 
 ### Screener
 
