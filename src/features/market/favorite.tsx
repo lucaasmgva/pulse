@@ -90,9 +90,11 @@ export function Favorite({
             : [...symbols, symbol],
         }));
       }}
-      className="min-h-11 min-w-11 rounded-lg px-3 font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="min-h-11 min-w-11 rounded-lg px-3 font-medium text-primary hover:bg-selection focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-selection"
     >
-      <span aria-hidden="true">{saved ? "★" : "☆"}</span>
+      <span aria-hidden="true" className="text-xl leading-none">
+        {saved ? "★" : "☆"}
+      </span>
       {!iconOnly && " Watchlist"}
     </button>
   );

@@ -128,15 +128,14 @@ body {
 article[data-tone] figure svg {
   color: var(--asset);
 }
-[data-tone="featured"],
-.market-grid[data-watchlist] > :where(article),
-.market-grid > :first-child {
+[data-tone="featured"] {
   --asset: var(--color-feature-chart);
   --chart-fill: var(--color-feature-fill);
   --chart-label: var(--color-primary);
-  .asset-mark {
-    @apply text-xl;
-  }
+}
+[data-tone="featured"] .asset-mark,
+.market-grid[data-watchlist] .asset-mark {
+  @apply text-xl;
 }
 .market-grid[data-watchlist] > :where(article) figure svg,
 .market-grid > :first-child figure svg {

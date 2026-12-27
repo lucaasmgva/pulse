@@ -21,7 +21,7 @@ const when = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 const field =
-  "min-h-12 min-w-0 w-full scroll-my-4 rounded-lg border border-muted-foreground bg-background px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 aria-invalid:border-loss";
+  "min-h-12 min-w-0 w-full scroll-mt-4 scroll-mb-24 rounded-lg border border-muted-foreground bg-card px-3 text-base font-normal focus:border-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 aria-invalid:border-loss";
 const states = {
   pending: "Pending · waiting for a fresh price",
   armed: "Armed · watching for a crossing",
@@ -142,17 +142,17 @@ export function AlertPanel(props: Props) {
     <Card className="min-w-0 p-4 sm:p-6">
       <section
         aria-labelledby="alerts-title"
-        className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
+        className="@container min-w-0 space-y-3 wrap-anywhere"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id="alerts-title"
             tabIndex={-1}
-            className="text-2xl font-semibold tracking-tight"
+            className="text-xl font-bold tracking-tight"
           >
             Price alerts
           </h2>
-          <span className="text-sm font-semibold text-primary">
+          <span className="rounded-full bg-selection px-3 py-1 text-xs font-semibold text-primary">
             {mode === "demo" ? "Demo · On screen only" : "Live"} ·{" "}
             {alerts.length} / {alertLimit}
           </span>
@@ -173,7 +173,7 @@ export function AlertPanel(props: Props) {
               "Saved alerts could not be read or written. Changes may last only for this session."}
         </p>
         {props.mode === "demo" ? (
-          <div className="space-y-3 rounded-lg border border-border p-4">
+          <div className="space-y-2 rounded-lg border border-border p-3">
             <h3 className="font-semibold">Cross and return · DEMO1 / USDT</h3>
             <p className="text-sm">
               Prepare 99 USDT, then create an alert at or above 100. The first
@@ -205,7 +205,7 @@ export function AlertPanel(props: Props) {
             {scenario && <p className="text-sm">{scenario.message}</p>}
           </div>
         ) : (
-          <div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             <Button
               type="button"
               onClick={async () => setPermission(await props.enable())}
@@ -222,7 +222,7 @@ export function AlertPanel(props: Props) {
             setDirty(true);
             if (error === "save") setError("");
           }}
-          className="grid min-w-0 gap-4 border-y border-border py-4 md:grid-cols-3 [&_label]:font-medium"
+          className="grid min-w-0 gap-3 rounded-xl bg-secondary-panel p-3 @2xl:grid-cols-3 [&_label]:font-medium"
           onSubmit={(event) => {
             event.preventDefault();
             if (!pair) return;
@@ -246,7 +246,7 @@ export function AlertPanel(props: Props) {
             }
           }}
         >
-          <div className="grid min-w-0 gap-1 md:col-span-3">
+          <div className="col-span-full grid min-w-0 gap-1">
             <label className="grid min-w-0 gap-1 text-sm">
               Filter markets
               <input
@@ -340,7 +340,7 @@ export function AlertPanel(props: Props) {
             <p
               id="alert-error"
               role="alert"
-              className="rounded-lg border border-loss p-3 text-sm font-medium text-loss md:col-span-3"
+              className="col-span-full rounded-lg border border-loss bg-loss-soft p-3 text-sm font-medium text-loss"
             >
               {error === "threshold"
                 ? "Enter a positive decimal using a period, for example 100.25."
@@ -348,14 +348,14 @@ export function AlertPanel(props: Props) {
             </p>
           )}
           {!edit && alerts.length >= alertLimit && (
-            <p className="text-sm text-caution md:col-span-3">
+            <p className="col-span-full text-sm text-caution">
               Alert limit reached. Remove an alert to create another.
             </p>
           )}
-          <div className="grid gap-3 sm:flex sm:flex-wrap md:col-span-3">
+          <div className="col-span-full grid gap-2 @md:flex @md:flex-wrap">
             <Button
               type="submit"
-              className="border-primary bg-primary text-primary-foreground"
+              className="scroll-my-4 border-primary bg-primary text-primary-foreground"
               disabled={!pair || (!edit && alerts.length >= alertLimit)}
             >
               {edit ? "Save changes" : "Create alert"}
@@ -403,7 +403,9 @@ export function AlertPanel(props: Props) {
                       {a.symbol} {a.direction === "above" ? "≥" : "≤"}{" "}
                       {a.threshold} {a.quoteAsset}
                     </p>
-                    <p className="text-sm">{states[a.state]}</p>
+                    <p className="mt-1 w-fit rounded-full bg-secondary-panel px-2 py-1 text-xs font-medium">
+                      {states[a.state]}
+                    </p>
                     {!available && (
                       <p className="text-caution">
                         Outside current coverage.
@@ -455,7 +457,7 @@ export function AlertPanel(props: Props) {
                     )}
                     <Button
                       type="button"
-                      className="text-loss"
+                      className="border-loss bg-loss-soft text-loss"
                       onClick={() => {
                         rule("remove", a.id);
                         if (edit === a.id) reset();

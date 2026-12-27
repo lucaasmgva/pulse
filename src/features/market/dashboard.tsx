@@ -34,14 +34,14 @@ function Current({
   price,
   pair,
   slot,
-  chartRole,
+  highlighted,
   session,
   card,
   onRemove,
 }: {
   pair: Pair;
   slot: number;
-  chartRole?: "featured" | "secondary";
+  highlighted: boolean;
   live: boolean;
   price?: { open: string; close: string };
   session: Session | null;
@@ -50,7 +50,7 @@ function Current({
 }) {
   const view = session?.view ?? idleView;
   const select = view.select(pair.symbol);
-  const common = { ...labels(live), favoriteDisabled: !session, chartRole };
+  const common = { ...labels(live), favoriteDisabled: !session, highlighted };
   const close = useStore(view, (s) =>
     session ? select(s)?.close : price?.close,
   );
@@ -241,7 +241,9 @@ export function Board({
         )
       )}
       {!visible.length && (
-        <p>Your watchlist is empty. Show all pairs to add a favorite.</p>
+        <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground shadow-sm">
+          Your watchlist is empty. Show all pairs to add a favorite.
+        </p>
       )}
       <QueryClientProvider client={client}>
         <div
@@ -260,7 +262,6 @@ export function Board({
                 </div>
               );
             const price = initial.find((row) => row.market.symbol === symbol);
-            const featuredCard = only || slot === 0;
             const actions = { pair, onRemove: only ? removed : undefined };
             return (
               <Current
@@ -269,13 +270,7 @@ export function Board({
                 price={price}
                 {...actions}
                 slot={slot}
-                chartRole={
-                  featuredCard === (symbol === picks[0])
-                    ? undefined
-                    : featuredCard
-                      ? "featured"
-                      : "secondary"
-                }
+                highlighted={symbol === picks[0]}
                 session={session}
                 card={session ? reading.cards?.get(symbol) : undefined}
               />

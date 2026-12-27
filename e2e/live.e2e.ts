@@ -389,18 +389,23 @@ test("filtering cancels pending card history and demo does not resume it", async
   await expect(page.getByRole("article")).toHaveCount(6);
   expect(count).toBe(1);
 });
-test("all watchlist cards open featured details without changing the overview", async ({
+test("watchlist keeps each overview curve and tone after reordering and reload", async ({
   page,
 }) => {
   await page.setExtraHTTPHeaders({ "x-live-case": "six" });
   await page.route("**/api/v3/klines?**", (route) =>
     route.fulfill({
-      json: [0, 60000].map((t) => [
+      json: [0, 60000, 120000].map((t) => [
         t,
         "97",
         "100",
         "96",
-        t ? "99" : "98",
+        t === 60000 &&
+        new URL(route.request().url()).searchParams.get("symbol") === "ETHUSDT"
+          ? "96"
+          : t
+            ? "99"
+            : "98",
         "1",
         t + 59999,
         "99",
@@ -425,7 +430,12 @@ test("all watchlist cards open featured details without changing the overview", 
     .first()
     .locator(".quote-value")
     .evaluate((el) => getComputedStyle(el).fontSize);
-  for (const base of ["BTC", "ETH"]) {
+  const points = (slot: number) =>
+    cards.nth(slot).locator("polyline").getAttribute("points");
+  const btc = await points(0);
+  const eth = await points(1);
+  expect(eth).not.toBe(btc);
+  for (const base of ["ETH", "BTC"]) {
     await page
       .getByRole("button", { name: `Watchlist ${base} / USDT` })
       .click();
@@ -433,10 +443,12 @@ test("all watchlist cards open featured details without changing the overview", 
   const watchlist = page.getByRole("button", { name: "Watchlist (2)" });
   await watchlist.click();
   await expect(cards).toHaveCount(2);
-  await expect(cards.nth(1)).toHaveAccessibleName("ETH / USDT");
-  for (const card of await cards.all()) {
-    await expect(card.locator("polyline")).toHaveCSS("stroke", blue);
-    await expect(card.locator(".asset-mark")).toHaveCSS("color", blue);
+  await expect(cards.first()).toHaveAccessibleName("ETH / USDT");
+  for (const [index, card] of (await cards.all()).entries()) {
+    const tone = index === 0 ? violet : blue;
+    await expect(card.locator("polyline")).toHaveCSS("stroke", tone);
+    await expect(card.locator(".asset-mark")).toHaveCSS("color", tone);
+    expect(await points(index)).toBe(index === 0 ? eth : btc);
     await expect(card.locator(".quote-value")).toHaveCSS(
       "font-size",
       priceSize,
@@ -454,9 +466,14 @@ test("all watchlist cards open featured details without changing the overview", 
     );
     await expect(page.locator("h1 .asset-mark")).toHaveCSS("color", tone);
   }
-  await cards.nth(1).getByRole("link").click();
-  await expectDetailTone(blue);
+  await cards.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/coin\/ETHUSDT$/);
+  await expectDetailTone(violet);
   await page.reload();
+  await expectDetailTone(violet);
+  await page.goto("/");
+  await watchlist.click();
+  await cards.nth(1).getByRole("link").click();
   await expectDetailTone(blue);
   await page.goto("/coin/BTCUSDT?chart=secondary");
   const amber = await page

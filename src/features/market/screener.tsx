@@ -44,7 +44,7 @@ const percent = new Intl.NumberFormat("en-US", {
 });
 const focus =
   "focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2";
-const control = `${focus} min-h-12 min-w-0 rounded-lg border border-muted-foreground bg-background px-3 text-base font-normal`;
+const control = `${focus} min-h-12 min-w-0 rounded-lg border border-muted-foreground bg-card px-3 text-base font-normal focus:border-primary`;
 const clock = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   hourCycle: "h23",
@@ -92,13 +92,13 @@ export const MarketRow = memo(function MarketRow({
       ref={element}
       aria-rowindex={index + 2}
       style={{ height }}
-      className="border-t border-border hover:bg-background"
+      className="border-t border-border hover:bg-background focus-within:bg-selection"
     >
       <th scope="row" className="px-3 text-left">
         <Link
           tabIndex={0}
           prefetch={false}
-          className={`inline-flex min-h-11 items-center text-primary underline ${focus}`}
+          className={`inline-flex min-h-11 items-center font-bold underline-offset-4 hover:text-primary hover:underline focus-visible:text-primary ${focus}`}
           href={`/coin/${pair.symbol}`}
         >
           {pair.baseAsset} / {pair.quoteAsset}
@@ -116,15 +116,21 @@ export const MarketRow = memo(function MarketRow({
       <td className="text-center">
         {pair.status === "TRADING" && <AlertShortcut symbol={pair.symbol} />}
       </td>
-      <td className="px-3 text-right font-medium tabular-nums">
+      <td className="px-3 text-right font-semibold tabular-nums">
         {close
           ? `${price.format(Number(close))} ${pair.quoteAsset}`
           : "Unavailable"}
       </td>
-      <td
-        className={`px-3 text-right ${delta ? (delta > 0 ? "text-gain" : "text-loss") : ""}`}
-      >
-        {delta === undefined ? "Unavailable" : percent.format(delta)}
+      <td className="px-3 text-right">
+        {delta === undefined ? (
+          "Unavailable"
+        ) : (
+          <span
+            className={`inline-block rounded-full px-2 py-1 font-semibold ${delta > 0 ? "bg-gain-soft text-gain" : delta < 0 ? "bg-loss-soft text-loss" : "bg-secondary-panel"}`}
+          >
+            {percent.format(delta)}
+          </span>
+        )}
       </td>
       <td className="px-3 text-left text-muted-foreground">
         {pair.status === "TRADING" ? age : pair.status}
@@ -233,7 +239,7 @@ const Results = memo(function Results({
           aria-rowcount={rows.length + 1}
           className="w-full min-w-[66rem] table-fixed whitespace-nowrap text-sm tabular-nums"
         >
-          <thead className="sticky top-0 z-10 bg-background">
+          <thead className="sticky top-0 z-10 bg-secondary-panel text-muted-foreground">
             <tr aria-rowindex={1}>
               {(["pair", "favorite", "alert", "price", "change"] as const).map(
                 (key) =>
@@ -352,17 +358,17 @@ export const Screener = memo(function Screener({
   return (
     <section
       aria-labelledby="screener"
-      className="@container min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6"
+      className="@container min-w-0 space-y-3 rounded-xl bg-card p-3 shadow-sm sm:p-5"
     >
       <h2
         id="screener"
         tabIndex={-1}
-        className="text-2xl font-semibold tracking-tight"
+        className="text-xl font-bold tracking-tight"
       >
         Market screener · {session.live ? "Binance" : "Demo"}
       </h2>
-      <div className="grid min-w-0 items-end gap-3 @md:grid-cols-2 @3xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-        <label className="grid min-w-0 gap-1 text-sm font-medium">
+      <div className="grid min-w-0 items-end gap-2 rounded-lg bg-secondary-panel p-3 @xs:grid-cols-2 @3xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+        <label className="col-span-full grid min-w-0 gap-1 text-sm font-medium @3xl:col-span-1">
           Search pairs
           <input
             ref={search}
@@ -397,7 +403,7 @@ export const Screener = memo(function Screener({
         </label>
         <Button
           type="button"
-          className="border-primary bg-primary text-primary-foreground"
+          className="border-primary bg-primary px-2 text-sm text-primary-foreground"
           aria-describedby="ranking-time"
           onClick={() => setRanking(ranking(session))}
         >
@@ -416,7 +422,7 @@ export const Screener = memo(function Screener({
           </Button>
         )}
       </div>
-      <div className="space-y-1 text-sm text-muted-foreground">
+      <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
         <p id="ranking-time">
           <strong className="font-semibold text-foreground">
             Rankings fixed at{" "}
