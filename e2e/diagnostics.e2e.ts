@@ -217,10 +217,20 @@ test("intercepted transport confirms, closes and recovers on a new connection", 
   await scan(page);
 });
 
+async function openPopulatedDashboard(page: Page) {
+  // A fresh feed can precede the second observation needed for a curve.
+  await pauseDemoClock(page);
+  await page.goto("/");
+  await page.locator("#screener").waitFor();
+  await page.clock.runFor(8000);
+  await expect(page.getByRole("article").getByRole("slider")).toHaveCount(6);
+  await page.clock.resume();
+}
+
 test("keyboard focus order and theme activation", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await openPopulatedDashboard(page);
   const icon = page.locator('link[rel~="icon"][type="image/svg+xml"]');
   await expect(icon).toHaveAttribute("href", /^\/icon\.svg(?:\?|$)/);
   const href = await icon.getAttribute("href");
@@ -231,6 +241,7 @@ test("keyboard focus order and theme activation", async ({ page }) => {
   await expect(text(page, "Fresh")).toBeVisible();
   const shortcuts = [
     "Pulse markets",
+    "Market overview",
     "Screener",
     "Alerts",
     "Health",
@@ -245,6 +256,7 @@ test("keyboard focus order and theme activation", async ({ page }) => {
     ...[14, 18, 22, 6, 30, 26].flatMap((n) => [
       `Watchlist DEMO${n} / USDT`,
       `Details DEMO${n} / USDT`,
+      `Inspect DEMO${n} / USDT`,
     ]),
     "Search pairs",
     "Movement",
@@ -287,15 +299,17 @@ test("keyboard focus order and theme activation", async ({ page }) => {
             exact: true,
           },
         )
-      : shortcuts.includes(name) ||
-          name.startsWith("DEMO") ||
-          name.startsWith("Details ")
-        ? page.getByRole("link", { name, exact: true })
-        : name === "Search pairs"
-          ? page.getByRole("searchbox")
-          : name === "Movement"
-            ? page.getByRole("combobox", { name: "Movement" })
-            : button(page, name);
+      : name.startsWith("Inspect ")
+        ? page.getByRole("slider", { name, exact: true })
+        : shortcuts.includes(name) ||
+            name.startsWith("DEMO") ||
+            name.startsWith("Details ")
+          ? page.getByRole("link", { name, exact: true })
+          : name === "Search pairs"
+            ? page.getByRole("searchbox")
+            : name === "Movement"
+              ? page.getByRole("combobox", { name: "Movement" })
+              : button(page, name);
     // Keep strict role/name resolution and sample both properties on the same node.
     await expect
       .poll(
@@ -441,6 +455,55 @@ test.describe("Catalog watchlist", () => {
 });
 
 test.describe("Market shortcuts", () => {
+  test("chart inspection on featured, compact and watchlist cards", async ({
+    page,
+  }) => {
+    await openPopulatedDashboard(page);
+    const overview = page.getByRole("link", { name: "Market overview" });
+    const sliders = page.getByRole("article").getByRole("slider");
+    const tip = page.getByRole("tooltip");
+    await button(page, "Disconnect").click();
+    for (const [i, width] of [320, 360, 768, 1280, 1536].entries()) {
+      await page.setViewportSize({ width, height: 800 });
+      await button(page, ["Dark", "Light", "System"][i % 3]).click();
+      await overview.tap();
+      await expect(page.locator("#overview")).toBeInViewport();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      const slider = sliders.nth(i % 2);
+      await slider.hover({ position: { x: 1, y: 12 } });
+      await expect(slider).toHaveAttribute("aria-valuenow", "1");
+      await expect(tip).toContainText("USDT");
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveAttribute("aria-valuenow", "2");
+      await slider.press("End");
+      await expect
+        .poll(() =>
+          slider.evaluate(
+            (el) =>
+              el.getAttribute("aria-valuemax") ===
+              el.getAttribute("aria-valuenow"),
+          ),
+        )
+        .toBe(true);
+      expect(
+        await tip.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth;
+        }),
+      ).toBe(true);
+      await slider.press("Escape");
+      await expect(tip).toHaveCount(0);
+    }
+    await button(page, "Watchlist DEMO14 / USDT").click();
+    await button(page, "Watchlist (1)").click();
+    await sliders.tap();
+    await expect(tip).toContainText("USDT");
+    await overview.tap();
+    await expect(tip).toHaveCount(0);
+    await expect(button(page, "Show all pairs")).toBeVisible();
+  });
   test.use({ hasTouch: true, viewport: { width: 360, height: 800 } });
   test("touch and keyboard reach existing targets without resetting the market", async ({
     page,
@@ -480,7 +543,7 @@ test.describe("Market shortcuts", () => {
     await jump("Pulse markets").tap();
     // Scrolling the brand into view can expose the heading before navigation.
     await expect(page).toHaveURL(/#overview$/);
-    await expect(jump("Pulse markets")).toHaveAttribute(
+    await expect(jump("Market overview")).toHaveAttribute(
       "aria-current",
       "location",
     );
@@ -510,7 +573,16 @@ test.describe("Market shortcuts", () => {
     await page.getByRole("link", { name: "Details DEMO14 / USDT" }).tap();
     await expect(page.getByTestId("summary")).toBeVisible();
     await expect(jump("Screener")).toHaveCount(0);
-    await jump("Pulse markets").tap();
+    const chart = page.getByRole("slider", { name: "Inspect candle prices" });
+    await chart.tap();
+    await expect(page.getByRole("tooltip")).toContainText("UTC");
+    await chart.press("Home");
+    await expect(chart).toHaveAttribute("aria-valuenow", "1");
+    await chart.press("Escape");
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await jump("Market overview").tap();
+    await expect(page).toHaveURL(/q=demo14#overview$/);
+    await expect(page.locator("#overview")).toBeInViewport();
     await expect(page.getByRole("table")).toBeVisible();
   });
 });

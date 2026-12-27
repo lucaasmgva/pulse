@@ -35,7 +35,7 @@ body {
     @apply flex-col items-stretch text-base;
   }
   .market-links a {
-    @apply justify-start gap-3 px-3 py-3;
+    @apply justify-start gap-2 px-2 py-3;
   }
 }
 @media (width < 48rem) and (height >= 28rem) {
@@ -50,7 +50,21 @@ body {
       padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
     }
     .market-links a {
-      @apply min-h-12 flex-1 flex-col px-0;
+      @apply min-h-12 min-w-0 flex-1 flex-col px-0 text-center leading-tight;
+    }
+    .market-links a[href$="#overview"] {
+      @apply flex-[1.15] capitalize;
+    }
+    .market-prefix {
+      @apply sr-only;
+    }
+    @media (width < 23rem) {
+      .market-links {
+        @apply gap-0 px-1;
+      }
+      .market-links a {
+        @apply text-dock;
+      }
     }
   }
 }
@@ -137,8 +151,8 @@ article[data-tone] figure svg {
 .market-grid[data-watchlist] .asset-mark {
   @apply text-xl;
 }
-.market-grid[data-watchlist] > :where(article) figure svg,
-.market-grid > :first-child figure svg {
+.market-grid[data-watchlist] > :where(article) .spark,
+.market-grid > :first-child .spark {
   margin-inline: calc(-1 * var(--spacing-panel));
   width: calc(100% + 2 * var(--spacing-panel));
 }
@@ -153,8 +167,8 @@ article[data-tone] figure svg {
   }
 }
 @container (width >= 32rem) {
-  .market-grid[data-watchlist] > :where(article) figure svg,
-  .market-grid > :first-child figure svg {
+  .market-grid[data-watchlist] > :where(article) .spark,
+  .market-grid > :first-child .spark {
     margin-inline: 0;
     width: 100%;
   }
@@ -191,7 +205,7 @@ article[data-tone] figure svg {
     @apply h-auto min-h-12;
   }
   figure svg,
-  figure [aria-hidden] {
+  figure > [aria-hidden] {
     @apply h-12;
   }
 }

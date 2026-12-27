@@ -34,3 +34,14 @@ it("bounds immutable observations, retaining repeated prices and references on r
   expect(Object.isFrozen(after)).toBe(true);
   expect(geometry([...before, 61])?.low).toBe(2);
 });
+it("snaps to displayed observations including padded ends after rollover", () => {
+  const graph = geometry(Array.from({ length: limit + 1 }, (_, i) => i + 1));
+  if (!graph) throw Error("Missing graph");
+  expect(graph.position(graph.nearest(-1))).toEqual({ value: 2, x: 4, y: 74 });
+  expect(graph.position(graph.nearest(1.1))).toEqual({
+    value: 61,
+    x: 316,
+    y: 6,
+  });
+  expect(geometry([2, 7, 3])?.nearest(0.51)).toBe(1);
+});

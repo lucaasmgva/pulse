@@ -36,15 +36,26 @@ export function geometry(input: readonly number[]) {
     high = Math.max(...samples);
   const first = samples[0],
     last = samples[samples.length - 1];
+  function position(index: number) {
+    const value = samples[index];
+    const x = 4 + (312 * index) / (samples.length - 1);
+    const y = low === high ? 40 : 74 - 68 * ((value - low) / (high - low));
+    return { x, y, value };
+  }
   const points = samples
-    .map((value, index) => {
-      const x = 4 + (312 * index) / (samples.length - 1);
-      const y = low === high ? 40 : 74 - 68 * ((value - low) / (high - low));
+    .map((_, index) => {
+      const { x, y } = position(index);
       return `${x.toFixed(2)},${y.toFixed(2)}`;
     })
     .join(" ");
   return {
     points,
+    position,
+    nearest: (fraction: number) =>
+      Math.round(
+        Math.max(0, Math.min(1, (fraction * 320 - 4) / 312)) *
+          (samples.length - 1),
+      ),
     low,
     high,
     first,

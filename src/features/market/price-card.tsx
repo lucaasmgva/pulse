@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import { Card } from "@/components/ui/card";
 import { assetTone, Monogram, QuoteDigits } from "./asset";
+import { ChartCursor, ChartHint } from "./chart-cursor";
 import { Favorite } from "./favorite";
 import { Movement } from "./movement";
 import { formatPrice, geometry, limit } from "./series";
@@ -37,10 +38,11 @@ const status = {
 };
 
 function Sparkline({
+  label,
   samples,
   quote,
   history,
-}: Pick<Quote, "samples" | "history"> & { quote: string }) {
+}: Pick<Quote, "samples" | "history"> & { quote: string; label: string }) {
   const gradient = useId();
   const points = history?.points;
   const loading = history && !points && !history.unavailable;
@@ -48,40 +50,61 @@ function Sparkline({
   return (
     <figure className="min-w-0">
       {graph ? (
-        <svg
-          role="img"
-          aria-label={`${graph.trend} across ${graph.count} ${points ? "one-minute Binance candles" : "observations"}. Low ${formatPrice(graph.low)}, high ${formatPrice(graph.high)} ${quote}.`}
-          viewBox="0 0 320 80"
-          preserveAspectRatio="none"
-          className="block h-28 w-full"
-        >
-          <defs>
-            <linearGradient
-              id={gradient}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-              gradientUnits="objectBoundingBox"
-            >
-              <stop stopColor="currentColor" stopOpacity="0.48" />
-              <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <polygon
-            points={`4,80 ${graph.points} 316,80`}
-            fill={`url(#${gradient})`}
-          />
-          <polyline
-            points={graph.points}
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            fill="none"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+        <div className="spark relative">
+          <svg
+            role="img"
+            aria-label={`${graph.trend} across ${graph.count} ${points ? "one-minute Binance candles" : "observations"}. Low ${formatPrice(graph.low)}, high ${formatPrice(graph.high)} ${quote}.`}
+            viewBox="0 0 320 80"
+            preserveAspectRatio="none"
+            className="block h-28 w-full"
+          >
+            <defs>
+              <linearGradient
+                id={gradient}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+                gradientUnits="objectBoundingBox"
+              >
+                <stop stopColor="currentColor" stopOpacity="0.48" />
+                <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <polygon
+              points={`4,80 ${graph.points} 316,80`}
+              fill={`url(#${gradient})`}
+            />
+            <polyline
+              points={graph.points}
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              fill="none"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          <ChartCursor
+            label={`Inspect ${label}`}
+            count={graph.count}
+            nearest={graph.nearest}
+            describe={(i) =>
+              `${points ? "Candle" : "Sample"} ${i + 1} of ${graph.count}, ${formatPrice(graph.position(i).value)} ${quote}`
+            }
+          >
+            {(i) => {
+              const { x, y, value } = graph.position(i);
+              return (
+                <ChartHint
+                  left={x / 320}
+                  top={y / 80}
+                  price={`${formatPrice(value)} ${quote}`}
+                />
+              );
+            }}
+          </ChartCursor>
+        </div>
       ) : loading ? (
         <div
           className="h-28 rounded-lg bg-muted-foreground/15"
@@ -190,6 +213,7 @@ export function PriceCard({
               <Movement open={data.open} close={data.close} />
             </div>
             <Sparkline
+              label={label}
               samples={data.samples}
               quote={pair.quoteAsset}
               history={data.history}

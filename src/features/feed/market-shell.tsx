@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import type { Reading } from "./diagnostic-session";
 
@@ -19,6 +19,7 @@ type Props = Omit<ShellSlots, "children"> & {
 };
 
 const shortcuts = [
+  ["overview", "Market overview", "M3 3v18h18M6 15l5-6 4 3 6-8"],
   ["screener", "Screener", "M4 19V9m6 10V4m6 15v-7m5 7H2"],
   ["alerts-title", "Alerts", "M5 16V9a7 7 0 0 1 14 0v7l2 2H3zm5 5h4"],
   ["health", "Health", "M2 12h5l3-8 4 16 3-8h5"],
@@ -77,12 +78,14 @@ export function MarketShell({
   ready,
 }: Props) {
   const demo = mode === "demo";
+  const [search, setSearch] = useState("");
   const fragment = useSyncExternalStore(
     onFragmentChange,
     () => location.hash,
     () => "",
   );
   const destinations = shortcuts.filter(([id]) => {
+    if (id === "overview") return mode !== "test";
     if (id === "screener") return overview && ready;
     if (id === "alerts-title") return ready;
     return id !== "controls" || demo;
@@ -104,11 +107,6 @@ export function MarketShell({
               href={overview ? "#overview" : "/"}
               prefetch={false}
               aria-label="Pulse markets"
-              aria-current={
-                overview && (!fragment || fragment === "#overview")
-                  ? "location"
-                  : undefined
-              }
               className="market-brand inline-flex min-h-11 items-center gap-2 rounded-lg text-2xl font-bold tracking-tight text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <svg
@@ -132,32 +130,52 @@ export function MarketShell({
                 className="market-links"
                 data-dock={demo || !!overview}
               >
-                {destinations.map(([id, name, path]) => (
-                  <a
-                    key={id}
-                    tabIndex={0}
-                    href={`#${id}`}
-                    aria-current={
-                      fragment === `#${id}` ? "location" : undefined
-                    }
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg font-medium hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=location]:bg-selection aria-[current=location]:font-semibold aria-[current=location]:text-primary"
-                  >
-                    <svg
-                      aria-hidden="true"
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                {destinations.map(([id, name, path]) => {
+                  const home = id === "overview";
+                  const crossRoute = home && !overview;
+                  const Shortcut = crossRoute ? Link : "a";
+                  return (
+                    <Shortcut
+                      key={id}
+                      aria-label={name}
+                      {...(crossRoute ? { prefetch: false } : {})}
+                      tabIndex={0}
+                      href={crossRoute ? `/${search}#overview` : `#${id}`}
+                      aria-current={
+                        (
+                          home
+                            ? overview &&
+                              (!fragment || fragment === "#overview")
+                            : fragment === `#${id}`
+                        )
+                          ? "location"
+                          : undefined
+                      }
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg font-medium hover:bg-selection hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=location]:bg-selection aria-[current=location]:font-semibold aria-[current=location]:text-primary"
                     >
-                      <path d={path} />
-                    </svg>
-                    {name}
-                  </a>
-                ))}
+                      <svg
+                        aria-hidden="true"
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d={path} />
+                      </svg>
+                      {home ? (
+                        <span>
+                          <span className="market-prefix">Market </span>overview
+                        </span>
+                      ) : (
+                        name
+                      )}
+                    </Shortcut>
+                  );
+                })}
               </nav>
             )}
           </div>
@@ -175,7 +193,17 @@ export function MarketShell({
         </div>
         {available && <SourceSwitch demo={demo} />}
       </header>
-      <main className="@container grid min-w-0 grid-cols-1 gap-section py-section">
+      <main
+        onClickCapture={(event) => {
+          if (
+            overview &&
+            event.target instanceof Element &&
+            event.target.closest('a[href^="/coin/"]')
+          )
+            setSearch(location.search);
+        }}
+        className="@container grid min-w-0 grid-cols-1 gap-section py-section"
+      >
         {title}
         {children}
       </main>

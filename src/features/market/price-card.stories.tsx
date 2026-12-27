@@ -37,6 +37,11 @@ function story({
   };
 }
 export const Rising = story({ ...demo, state: "fresh", data: quote });
+export const InspectPrices = {
+  ...Rising,
+  play: ({ canvasElement }) =>
+    canvasElement.querySelector<HTMLElement>('[role="slider"]')?.focus(),
+} satisfies Story;
 export const Featured = story({
   ...demo,
   highlighted: true,

@@ -3,14 +3,13 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  useActiveTooltipLabel,
-  useIsTooltipActive,
   usePlotArea,
   useXAxisScale,
   useYAxisScale,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartCursor, ChartHint } from "../market/chart-cursor";
 import { type Candle, gapBefore } from "./candles";
 
 const time = new Intl.DateTimeFormat("en-US", {
@@ -57,66 +56,62 @@ function CandleFill({ data }: { data: Sample[] }) {
   );
 }
 
+function caption(candle: Candle) {
+  const status =
+    candle.closed === null ? "Unconfirmed" : candle.closed ? "Closed" : "Open";
+  return `${time.format(candle.openMs)} UTC · ${status}`;
+}
+
 function CandleHint({ rows }: { rows: Candle[] }) {
-  const active = useIsTooltipActive();
-  const label = useActiveTooltipLabel();
   const area = usePlotArea();
-  const scale = useXAxisScale();
-  const priceScale = useYAxisScale();
-  if (!active || !area || label == null) return null;
-  const candle = rows.find((row) => row.openMs === Number(label));
-  const x = scale?.(label);
-  if (!candle || x === undefined) return null;
-  const y = priceScale?.(Number(candle.close));
-  if (y === undefined) return null;
-  const width = Math.min(area.width, 168);
+  const x = useXAxisScale();
+  const y = useYAxisScale();
+  if (!area?.width || !area.height || !x || !y) return null;
+  const nearest = (fraction: number) => {
+    const target = area.x + area.width * fraction;
+    let best = 0;
+    let distance = Infinity;
+    for (const [i, row] of rows.entries()) {
+      const offset = Math.abs((x(row.openMs) ?? Infinity) - target);
+      if (offset < distance) {
+        best = i;
+        distance = offset;
+      }
+    }
+    return best;
+  };
   return (
-    <g pointerEvents="none" className="text-(--asset)">
-      <line
-        x1={x}
-        x2={x}
-        y1={area.y}
-        y2={area.y + area.height}
-        stroke="currentColor"
-        strokeDasharray="3 5"
-      />
-      <line
-        x1={area.x}
-        x2={area.x + area.width}
-        y1={y}
-        y2={y}
-        stroke="currentColor"
-        strokeDasharray="4 6"
-        opacity={0.6}
-      />
-      <circle cx={x} cy={y} r={10} fill="currentColor" opacity={0.18} />
-      <circle
-        cx={x}
-        cy={y}
-        r={5}
-        fill="currentColor"
-        stroke="var(--color-card)"
-        strokeWidth={2}
-      />
-      <foreignObject
-        x={x < area.x + area.width / 2 ? area.x + area.width - width : area.x}
-        y={y < area.y + area.height / 2 ? area.y + area.height - 104 : area.y}
-        width={width}
-        height={104}
-      >
-        <div className="candle-hint rounded-xl border border-(--asset) bg-card px-3 py-2 text-center text-xs text-muted-foreground shadow-sm wrap-anywhere">
-          {time.format(candle.openMs)} UTC ·{" "}
-          {candle.closed === null
-            ? "Unconfirmed"
-            : candle.closed
-              ? "Closed"
-              : "Open"}
-          <p className="text-sm font-bold text-[color:var(--chart-label,var(--asset))]">
-            {candle.close} USDT
-          </p>
-        </div>
-      </foreignObject>
-    </g>
+    <foreignObject
+      x={area.x}
+      y={area.y}
+      width={area.width}
+      height={area.height}
+      overflow="visible"
+    >
+      <div className="relative h-full w-full">
+        <ChartCursor
+          label="Inspect candle prices"
+          count={rows.length}
+          nearest={nearest}
+          describe={(i) => `${caption(rows[i])}, ${rows[i].close} USDT`}
+        >
+          {(i) => {
+            const candle = rows[i];
+            const left = x(candle.openMs);
+            const top = y(Number(candle.close));
+            if (left === undefined || top === undefined) return null;
+            return (
+              <ChartHint
+                left={(left - area.x) / area.width}
+                top={(top - area.y) / area.height}
+                caption={caption(candle)}
+                price={`${candle.close} USDT`}
+              />
+            );
+          }}
+        </ChartCursor>
+      </div>
+    </foreignObject>
   );
 }
 export default function Plot({
@@ -134,7 +129,7 @@ export default function Plot({
   });
   return (
     <figure className="min-w-0 space-y-2 text-sm text-muted-foreground">
-      <div aria-hidden="true" className="h-80 w-full text-xs @2xl:h-96">
+      <div className="h-80 w-full text-xs @2xl:h-96">
         <LineChart
           responsive
           width="100%"
@@ -176,6 +171,7 @@ export default function Plot({
             strokeWidth={2}
             strokeLinejoin="round"
             strokeLinecap="round"
+            activeDot={false}
             dot={false}
             isAnimationActive={false}
             connectNulls={false}
