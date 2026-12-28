@@ -41,6 +41,12 @@ After `pnpm build`, start the demo with `pnpm start -H 127.0.0.1 -p 31851`. Use 
 
 Use Playwright page and locator screenshots without animations. The sequence is reproducible, not the exact clock or tick in each image. Refresh the [gallery](architecture.md#demo-gallery) when the interface changes.
 
+## 17.7.1 Production depth policy
+
+Windows, Node 26.14.0, pnpm 12.26.0, `f6403cb` plus local changes, build `W2BZ8LxjbtutphdSTWagn`. Frozen install, audit (no known vulnerabilities), typecheck, lint, 161 Vitest tests, production and Storybook builds passed. One `pnpm e2e --project=<browser> --max-failures=1` run per browser: Chromium, Firefox and WebKit each passed 67/67. Loopback fixtures emulate production with depth approval (31738) and without it (31739), holding quote clearance and rollout on. The approved case repeats the local lifecycle and demo isolation checks. The other keeps candles working without depth commands or book UI. Unit tests independently omit and corrupt each gate.
+
+Separate network smoke, not a CI dependency: `node "$env:TEMP/pulse1771-f6403cb/smoke.cjs"` from the repository root with 31741 free. Chromium, local live opt-in, real Binance source, no seed. One visit each to BTCUSDT, ETHUSDT and SOLUSDT at 1440 × 930 then 390 × 844. All six checks found Current, the matching symbol, ten rows per side and no horizontal document overflow. Local screenshots and logs only; no claim about hosted availability, rights or sustained freshness.
+
 ## 17.7 Local live depth
 
 Windows, Node 26.14.0, pnpm 12.26.0, `2380cd5` plus local changes, production build `ERzLbs8PZEJzBzSGj86i2`. Frozen install, audit (no known vulnerabilities), typecheck, lint (133 files), `pnpm test` (160 tests including 15 transport tests), application and Storybook builds passed. Controlled timers cover stale ACKs, A → B → A, timeout, rejected cleanup, gaps, duplicates, reconnection and independent price, candle and depth health. No market connection required.

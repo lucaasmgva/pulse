@@ -135,82 +135,104 @@ test.beforeEach(async ({ page }) => {
     });
   });
 });
-test("local depth follows panel visibility and leaves demo isolated on both sides", async ({
+test("production fixture without depth clearance stays chart-only", async ({
   page,
-  request,
 }) => {
-  const origin = "http://127.0.0.1:31737";
-  const count = async () =>
-    Number(await (await request.get(`${origin}/fixture-count`)).text());
-  const before = await count();
   const sent = commands.get(page);
   if (!sent) throw Error("Missing commands");
-  const actions = (stream: string) =>
-    sent
-      .map((raw) => JSON.parse(raw))
-      .filter((c) => c.params?.includes(stream))
-      .map((c) => c.method);
-  const depth = () => actions("btcusdt@depth10");
-  const book = page.getByRole("region", { name: "Order book" });
-  const reads: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().includes("binance.vision")) reads.push(r.url());
-  });
   await page.setViewportSize({ width: 1440, height: 926 });
-  await page.goto(origin);
-  await expect(page.getByRole("article")).toContainText("101.00");
-  expect(await count()).toBeGreaterThan(before);
-  expect(depth()).toEqual([]);
+  await page.goto("http://127.0.0.1:31739");
   await page.getByRole("link", { name: /Details BTC/ }).click();
-  await expect(book).toContainText("0.02 USDT");
-  await expect(book).toContainText("BTCUSDT · Binance");
-  await expect(book).toContainText("98.99");
-  await expect.poll(() => actions("btcusdt@kline_1m")).toEqual(["SUBSCRIBE"]);
+  await expect.poll(() => sent.join()).toContain("btcusdt@kline_1m");
+  await expect(page.getByRole("region", { name: "Order book" })).toHaveCount(0);
   await page.getByRole("button", { name: "5m", exact: true }).click();
-  await expect.poll(() => actions("btcusdt@kline_5m")).toEqual(["SUBSCRIBE"]);
-  expect(depth()).toEqual(["SUBSCRIBE"]);
-  await expect(book.getByRole("status")).toContainText("Delayed", {
-    timeout: 6500,
-  });
-  await expect(book).toContainText("98.99");
-  await expect(page.getByRole("banner")).toContainText("Connected");
+  await expect.poll(() => sent.join()).toContain("btcusdt@kline_5m");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(depth).toEqual(["SUBSCRIBE", "UNSUBSCRIBE"]);
-  await page.getByRole("tab", { name: "Order Book" }).click();
-  await expect(book.getByRole("status")).toHaveText("Current");
-  expect(actions("btcusdt@kline_5m")).toEqual(["SUBSCRIBE"]);
-  expect(
-    (
-      await new AxeBuilder({ page })
-        .include('[aria-label="Market detail"]')
-        .analyze()
-    ).violations,
-  ).toEqual([]);
-  await page.goBack();
-  await expect
-    .poll(depth)
-    .toEqual(["SUBSCRIBE", "UNSUBSCRIBE", "SUBSCRIBE", "UNSUBSCRIBE"]);
-  await expect
-    .poll(() => actions("btcusdt@kline_5m"))
-    .toEqual(["SUBSCRIBE", "UNSUBSCRIBE"]);
-  expect(connections.get(page)).toBe(1);
-  expect(reads.length).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Return to demo" }).click();
-  await expect(page.getByText("Demo controls")).toBeVisible();
-  const baseline = await count();
-  const browserReads = reads.length;
-  await page.reload();
-  await page
-    .getByRole("link", { name: /Details DEMO14/ })
-    .first()
-    .click();
-  await page.getByRole("tab", { name: "Order Book" }).click();
-  await expect(book).toContainText("Simulated");
-  await expect(book.getByRole("table")).toHaveCount(2);
-  expect(await count()).toBe(baseline);
-  expect(reads).toHaveLength(browserReads);
-  expect(connections.get(page)).toBe(1);
+  await expect(page.getByRole("tab", { name: "Order Book" })).toHaveCount(0);
+  expect(sent.join()).not.toContain("@depth");
 });
+
+for (const [mode, port] of [
+  ["local", 31737],
+  ["production fixture", 31738],
+] as const) {
+  test(`${mode} depth follows panel visibility and leaves demo isolated on both sides`, async ({
+    page,
+    request,
+  }) => {
+    const origin = `http://127.0.0.1:${port}`;
+    const count = async () =>
+      Number(await (await request.get(`${origin}/fixture-count`)).text());
+    const before = await count();
+    const sent = commands.get(page);
+    if (!sent) throw Error("Missing commands");
+    const actions = (stream: string) =>
+      sent
+        .map((raw) => JSON.parse(raw))
+        .filter((c) => c.params?.includes(stream))
+        .map((c) => c.method);
+    const depth = () => actions("btcusdt@depth10");
+    const book = page.getByRole("region", { name: "Order book" });
+    const reads: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("binance.vision")) reads.push(r.url());
+    });
+    await page.setViewportSize({ width: 1440, height: 926 });
+    await page.goto(origin);
+    await expect(page.getByRole("article")).toContainText("101.00");
+    expect(await count()).toBeGreaterThan(before);
+    expect(depth()).toEqual([]);
+    await page.getByRole("link", { name: /Details BTC/ }).click();
+    await expect(book).toContainText("0.02 USDT");
+    await expect(book).toContainText("BTCUSDT · Binance");
+    await expect(book).toContainText("98.99");
+    await expect.poll(() => actions("btcusdt@kline_1m")).toEqual(["SUBSCRIBE"]);
+    await page.getByRole("button", { name: "5m", exact: true }).click();
+    await expect.poll(() => actions("btcusdt@kline_5m")).toEqual(["SUBSCRIBE"]);
+    expect(depth()).toEqual(["SUBSCRIBE"]);
+    await expect(book.getByRole("status")).toContainText("Delayed", {
+      timeout: 6500,
+    });
+    await expect(book).toContainText("98.99");
+    await expect(page.getByRole("banner")).toContainText("Connected");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(depth).toEqual(["SUBSCRIBE", "UNSUBSCRIBE"]);
+    await page.getByRole("tab", { name: "Order Book" }).click();
+    await expect(book.getByRole("status")).toHaveText("Current");
+    expect(actions("btcusdt@kline_5m")).toEqual(["SUBSCRIBE"]);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[aria-label="Market detail"]')
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await page.goBack();
+    await expect
+      .poll(depth)
+      .toEqual(["SUBSCRIBE", "UNSUBSCRIBE", "SUBSCRIBE", "UNSUBSCRIBE"]);
+    await expect
+      .poll(() => actions("btcusdt@kline_5m"))
+      .toEqual(["SUBSCRIBE", "UNSUBSCRIBE"]);
+    expect(connections.get(page)).toBe(1);
+    expect(reads.length).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Return to demo" }).click();
+    await expect(page.getByText("Demo controls")).toBeVisible();
+    const baseline = await count();
+    const browserReads = reads.length;
+    await page.reload();
+    await page
+      .getByRole("link", { name: /Details DEMO14/ })
+      .first()
+      .click();
+    await page.getByRole("tab", { name: "Order Book" }).click();
+    await expect(book).toContainText("Simulated");
+    await expect(book.getByRole("table")).toHaveCount(2);
+    expect(await count()).toBe(baseline);
+    expect(reads).toHaveLength(browserReads);
+    expect(connections.get(page)).toBe(1);
+  });
+}
 test("live SSR, refresh, prices, candles and demo isolation", async ({
   page,
 }) => {

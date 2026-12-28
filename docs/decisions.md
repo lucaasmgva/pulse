@@ -1,5 +1,9 @@
 # Decisions
 
+## 17.7.1 Production depth remains off by default
+
+Do not reuse quote clearance or the loopback switch for public depth. Separate server-side approval from rollout so a depth-only rollback can keep approved charts available. This adds two configuration checks but no new client control, endpoint or socket. Local fixtures cover both outcomes, not a deployed environment. Revisit the [release conditions](live-data.md#production-depth) before any activation.
+
 ## 17.7 Independent subscriptions
 
 Keep one socket and one outstanding command, spaced at least 400 ms apart. Confirm the price stream first. Reconcile each chart/book target by stream and selection version after every acknowledgement; retire obsolete subscriptions before reuse, including A → B → A. A late acknowledgement may require cleanup but cannot activate the old selection. Discard frames outside the confirmed selection and socket generation. The protocol has no per-selection tag inside a snapshot; the unsubscribe and subscribe acknowledgements form the ordering boundary.

@@ -15,6 +15,21 @@ export default defineConfig({
     { name: "webkit", use: { browserName: "webkit" } },
   ],
   webServer: [
+    ...[true, false].map((approved) => ({
+      command: `node e2e/live-server.cjs --production${approved ? " --depth" : ""}`,
+      port: approved ? 31738 : 31739,
+      reuseExistingServer: false,
+      env: {
+        VERCEL: "1",
+        VERCEL_ENV: "production",
+        PULSE_MODE: "live",
+        PULSE_REDISTRIBUTION_APPROVED: "true",
+        PULSE_DEPTH_REDISTRIBUTION_APPROVED: String(approved),
+        PULSE_PUBLIC_DEPTH: "true",
+        PULSE_LOCAL_DEPTH: "false",
+        NEXT_TELEMETRY_DISABLED: "1",
+      },
+    })),
     {
       command: "pnpm start -H 127.0.0.1 -p 31725",
       url: baseURL,

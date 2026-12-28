@@ -1,9 +1,12 @@
-// Existing redistribution clearance does not cover depth.
-export function localDepth(host: string | null) {
+export function depthEnabled(host: string | null) {
+  if (!localLive(host)) return false;
+  if (!process.env.VERCEL) return process.env.PULSE_LOCAL_DEPTH === "true";
+  // Quote clearance alone never grants depth. Keep previews chart-only.
   return (
-    !process.env.VERCEL &&
-    process.env.PULSE_LOCAL_DEPTH === "true" &&
-    localLive(host)
+    process.env.VERCEL === "1" &&
+    process.env.VERCEL_ENV === "production" &&
+    process.env.PULSE_DEPTH_REDISTRIBUTION_APPROVED === "true" &&
+    process.env.PULSE_PUBLIC_DEPTH === "true"
   );
 }
 

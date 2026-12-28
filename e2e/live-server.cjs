@@ -3,6 +3,7 @@ const original = global.fetch;
 const { AsyncLocalStorage } = require("node:async_hooks");
 const cases = new AsyncLocalStorage();
 const depthFixture = process.argv.includes("--depth");
+const productionFixture = process.argv.includes("--production");
 let requests = 0;
 global.fetch = async (url, options) => {
   const target = String(url);
@@ -90,6 +91,12 @@ process.argv = [
   "-H",
   "127.0.0.1",
   "-p",
-  depthFixture ? "31737" : "31726",
+  productionFixture
+    ? depthFixture
+      ? "31738"
+      : "31739"
+    : depthFixture
+      ? "31737"
+      : "31726",
 ];
 require("next/dist/bin/next");

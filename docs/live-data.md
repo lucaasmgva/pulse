@@ -8,6 +8,14 @@ Checked the [Spot stream specification](https://developers.binance.com/docs/bina
 
 Age is local monotonic time since the last valid receipt, not exchange event time. After three seconds (one cadence plus two seconds of margin), report delayed on the next health sample, including when the first snapshot is missing after acknowledgement. Identical levels refresh receipt time without changing rows. Smaller IDs and conflicting duplicates do not refresh. Connection loss clears the book immediately; reactivation waits for a new snapshot. Hiding the panel withdraws depth only. Existing visibility and freeze/resume policy still applies.
 
+## Production depth
+
+17.7.1 adds a separate, default-off production path. The project owner confirmed coverage for public, read-only display of Binance Spot Top 10 depth in Pulse across the regions served and authorized this production rollout. This is an owner confirmation, not an independent license determination or a grant for downstream reuse. Recheck coverage if scope, audience, source or regions change.
+
+The server requires `VERCEL=1`, `VERCEL_ENV=production`, `PULSE_MODE=live` and `PULSE_REDISTRIBUTION_APPROVED=true`. In addition, `PULSE_DEPTH_REDISTRIBUTION_APPROVED` records separate depth clearance and `PULSE_PUBLIC_DEPTH` controls rollout. Both require exactly `true`. These operator assertions do not verify rights or restrict aliases. Scope both to Production only. Preview never gets depth. The local switch cannot enable it on Vercel. The demo cookie wins even when all production gates pass.
+
+For an authorized depth-only rollback, remove the rollout switch and redeploy the reviewed configuration. Verify fresh sessions show only the live chart and send no depth commands. Existing tabs must reload; this is not a remote socket kill switch.
+
 ## Decision and scope
 
 **2026-12-19 — project owner:** confirmed that redistribution requirements were met for the existing public Pulse dashboard. The [original decision record](https://github.com/lucaasmgva/pulse/blob/45492ee52b6853014a9bc5dc00e6bf37b5f4d1fa/README.md#L59) supersedes earlier pending notes. This covers the recorded display of Spot quotes and charts, not a license for downstream reuse, resale or another product. No private documents are included.

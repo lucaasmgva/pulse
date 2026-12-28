@@ -60,8 +60,12 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
-**17.7 · Local live depth.** [Partial Top 10](docs/live-data.md#local-depth) shares the price socket instead of opening another connection. This bounds traffic but requires independent acknowledgements and freshness. Local fixtures exercise both modes. Keep public depth disabled pending explicit redistribution and release clearance.
+**17.7 · Local live depth.** [Partial Top 10](docs/live-data.md#local-depth) shares the price socket instead of opening another connection. This bounds traffic but requires independent acknowledgements and freshness. Local fixtures exercise both modes. This first version was local only.
+
 **In one sentence:** A fresh order book says nothing about the age of a trade.
+
+**17.7.1 · Production depth (off by default).** The owner confirmed coverage for public Top 10 display and approved rollout. Local fixtures test [separate server checks](docs/live-data.md#production-depth) so depth can be withdrawn without disabling charts. Recheck coverage if the source, audience or regions change.
+**In one sentence:** A working feed is not permission to publish it.
 
 **Correction · CI #52.** The wide sidebar could briefly force 372 px into a 360 px viewport. Let CSS stack the panels before the tabs update rather than clipping content or delaying the check. Recheck the transition if the sidebar minimum or breakpoint changes.
 **In one sentence:** The layout must fit before JavaScript finishes resizing it.

@@ -1,22 +1,56 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { interceptedTransport, localDepth, localLive } from "./mode";
+import { depthEnabled, interceptedTransport, localLive } from "./mode";
 
-it("keeps depth opt-in on loopback and outside all Vercel deployments", () => {
+it("keeps local depth opt-in on loopback and ignores it on Vercel", () => {
+  vi.stubEnv("PULSE_PUBLIC_DEPTH", undefined);
+  vi.stubEnv("PULSE_DEPTH_REDISTRIBUTION_APPROVED", undefined);
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("PULSE_MODE", "live");
   vi.stubEnv("PULSE_LOCAL_DEPTH", undefined);
-  expect(localDepth("localhost")).toBe(false);
+  expect(depthEnabled("localhost")).toBe(false);
   vi.stubEnv("PULSE_LOCAL_DEPTH", "true");
-  expect(localDepth("127.0.0.1:31727")).toBe(true);
-  expect(localDepth("localhost.example.org")).toBe(false);
+  expect(depthEnabled("127.0.0.1:31727")).toBe(true);
+  expect(depthEnabled("localhost.example.org")).toBe(false);
   vi.stubEnv("PULSE_MODE", "demo");
-  expect(localDepth("localhost")).toBe(false);
+  expect(depthEnabled("localhost")).toBe(false);
   vi.stubEnv("PULSE_MODE", "live");
   vi.stubEnv("VERCEL", "1");
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", "true");
-  expect(localDepth("localhost")).toBe(false);
-  expect(localDepth("pulse.vercel.app")).toBe(false);
+  expect(depthEnabled("localhost")).toBe(false);
+  expect(depthEnabled("pulse.vercel.app")).toBe(false);
+});
+
+it("requires live mode, both approvals and an explicit production release", () => {
+  const host = "pulse-test.vercel.app";
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("PULSE_MODE", "live");
+  vi.stubEnv("PULSE_LOCAL_DEPTH", "false");
+  const gates = [
+    "PULSE_REDISTRIBUTION_APPROVED",
+    "PULSE_DEPTH_REDISTRIBUTION_APPROVED",
+    "PULSE_PUBLIC_DEPTH",
+  ];
+  for (const key of gates) vi.stubEnv(key, "true");
+  expect(depthEnabled(host)).toBe(true);
+  for (const key of gates) {
+    for (const value of [undefined, "false", "1", "TRUE", "true "]) {
+      vi.stubEnv(key, value);
+      expect(depthEnabled(host)).toBe(false);
+    }
+    vi.stubEnv(key, "true");
+  }
+  vi.stubEnv("PULSE_MODE", "demo");
+  expect(depthEnabled(host)).toBe(false);
+  vi.stubEnv("PULSE_MODE", "live");
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_URL", host);
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "preview/binance-live");
+  expect(localLive(host)).toBe(true);
+  expect(depthEnabled(host)).toBe(false);
+  vi.stubEnv("VERCEL", undefined);
+  expect(depthEnabled("localhost")).toBe(false);
 });
 
 afterEach(() => {
