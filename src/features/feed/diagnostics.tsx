@@ -149,6 +149,7 @@ function Demo({ snapshot, shell }: SessionProps) {
                 key={`${pair.symbol}-${active.seed}-${active.profile}`}
                 symbol={pair.symbol}
                 session={active}
+                disconnected={down}
                 paused={!!reading.paused}
                 generation={reading.epoch ?? 0}
               />

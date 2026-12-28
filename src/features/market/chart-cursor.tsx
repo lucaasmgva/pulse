@@ -30,7 +30,7 @@ export function ChartHint({
         {caption && (
           <span className="block text-muted-foreground">{caption}</span>
         )}
-        <strong>{price}</strong>
+        <strong className="whitespace-pre-line">{price}</strong>
       </span>
     </span>
   );
@@ -40,27 +40,39 @@ export function ChartCursor({
   label,
   count,
   nearest,
+  openings,
   describe,
   children,
 }: {
   label: string;
   count: number;
   nearest: (fraction: number) => number;
+  openings?: readonly number[];
   describe: (index: number) => string;
   children: (index: number) => React.ReactNode;
 }) {
-  const [selected, select] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  function select(position: number) {
+    setSelected(openings?.[position] ?? position);
+  }
   const control = useRef<HTMLSpanElement>(null);
+  const keyboard = useRef(false);
   const last = count - 1;
-  const index = Math.min(last, selected ?? last);
+  // Anchor history to UTC, not a shifting array slot. Clamp expired rows.
+  const index =
+    selected === null
+      ? last
+      : openings
+        ? Math.max(0, openings.indexOf(selected))
+        : Math.min(last, selected);
   const active = selected !== null;
   useEffect(() => {
     if (!active) return;
     function dismiss(event: KeyboardEvent) {
-      if (event.key === "Escape") select(null);
+      if (event.key === "Escape") setSelected(null);
     }
     function outside(event: globalThis.PointerEvent) {
-      if (event.target !== control.current) select(null);
+      if (event.target !== control.current) setSelected(null);
     }
     document.addEventListener("keydown", dismiss);
     document.addEventListener("pointerdown", outside);
@@ -86,8 +98,13 @@ export function ChartCursor({
         aria-valuenow={index + 1}
         aria-valuetext={describe(index)}
         className="absolute inset-0 cursor-crosshair touch-pan-y touch-pinch-zoom select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        onFocus={() => select((value) => value ?? last)}
-        onBlur={() => select(null)}
+        onFocus={() => {
+          if (!active) select(last);
+        }}
+        onBlur={() => {
+          keyboard.current = false;
+          setSelected(null);
+        }}
         onKeyDown={(event) => {
           const keys: Record<string, number> = {
             ArrowLeft: index - 1,
@@ -98,17 +115,25 @@ export function ChartCursor({
             End: last,
           };
           if (!Object.hasOwn(keys, event.key)) return;
+          keyboard.current = !!openings;
           event.preventDefault();
           select(Math.max(0, Math.min(last, keys[event.key])));
         }}
         onPointerDown={(event) => {
+          keyboard.current = false;
           event.currentTarget.focus({ preventScroll: true });
           point(event);
         }}
-        onPointerMove={point}
-        onPointerCancel={() => select(null)}
+        onPointerMove={(event) => {
+          // Layout changes can put a stationary mouse over the focused chart.
+          if (keyboard.current && !event.movementX && !event.movementY) return;
+          keyboard.current = false;
+          point(event);
+        }}
+        onPointerCancel={() => setSelected(null)}
         onPointerLeave={(event) => {
-          if (event.pointerType !== "touch") select(null);
+          if (!keyboard.current && event.pointerType !== "touch")
+            setSelected(null);
         }}
       />
       {active && children(index)}

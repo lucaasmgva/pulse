@@ -9,7 +9,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { comparePrice } from "../feed/contracts";
 import { ChartCursor, ChartHint } from "../market/chart-cursor";
+import { candleDomains, candleShape, candleTick } from "./candle-geometry";
 import { type Candle, gapBefore } from "./candles";
 
 const time = new Intl.DateTimeFormat("en-US", {
@@ -56,13 +58,72 @@ function CandleFill({ data }: { data: Sample[] }) {
   );
 }
 
+function CandleLayer({ rows }: { rows: Candle[] }) {
+  const x = useXAxisScale(),
+    y = useYAxisScale();
+  const area = usePlotArea();
+  if (!area?.width || !area.height || !x || !y) return null;
+  return (
+    <g pointerEvents="none" className="ohlc-bars">
+      {rows.map((row) => {
+        const shape = candleShape(row, x, y);
+        if (!shape) return null;
+        const { center, width, top, bottom, high, low, direction } = shape;
+        const color =
+          direction > 0
+            ? "var(--color-gain)"
+            : direction < 0
+              ? "var(--color-loss)"
+              : "var(--color-foreground)";
+        const stroke = Math.min(1.25, width * 0.38);
+        // Split the wick so the hollow body stays clear, even on a grid line.
+        return (
+          <g key={row.openMs} stroke={color} strokeWidth={stroke}>
+            <path d={`M${center},${high}V${top}M${center},${bottom}V${low}`} />
+            {direction === 0 ? (
+              <line
+                x1={center - width / 2}
+                x2={center + width / 2}
+                y1={top}
+                y2={top}
+                strokeWidth={1.5}
+              />
+            ) : (
+              <rect
+                x={center - width / 2}
+                y={top}
+                width={width}
+                height={bottom - top}
+                fill={direction > 0 ? "none" : color}
+              />
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 function caption(candle: Candle) {
   const status =
     candle.closed === null ? "Unconfirmed" : candle.closed ? "Closed" : "Open";
   return `${time.format(candle.openMs)} UTC · ${status}`;
 }
 
-function CandleHint({ rows }: { rows: Candle[] }) {
+function inspection(row: Candle, candles: boolean) {
+  if (!candles) return `${row.close} USDT`;
+  const change = comparePrice(row.close, row.open);
+  const direction = change > 0 ? "Up" : change < 0 ? "Down" : "Flat";
+  return [
+    `${direction} · USDT`,
+    `Open ${row.open}`,
+    `High ${row.high}`,
+    `Low ${row.low}`,
+    `Close ${row.close}`,
+  ].join("\n");
+}
+
+function CandleHint({ rows, candles }: { rows: Candle[]; candles: boolean }) {
   const area = usePlotArea();
   const x = useXAxisScale();
   const y = useYAxisScale();
@@ -92,8 +153,11 @@ function CandleHint({ rows }: { rows: Candle[] }) {
         <ChartCursor
           label="Inspect candle prices"
           count={rows.length}
+          openings={rows.map((row) => row.openMs)}
           nearest={nearest}
-          describe={(i) => `${caption(rows[i])}, ${rows[i].close} USDT`}
+          describe={(i) =>
+            `${caption(rows[i])}, ${inspection(rows[i], candles).replaceAll("\n", ", ")}`
+          }
         >
           {(i) => {
             const candle = rows[i];
@@ -105,7 +169,7 @@ function CandleHint({ rows }: { rows: Candle[] }) {
                 left={(left - area.x) / area.width}
                 top={(top - area.y) / area.height}
                 caption={caption(candle)}
-                price={`${candle.close} USDT`}
+                price={inspection(candle, candles)}
               />
             );
           }}
@@ -117,13 +181,18 @@ function CandleHint({ rows }: { rows: Candle[] }) {
 export default function Plot({
   rows,
   live,
+  candles = false,
 }: {
   rows: Candle[];
   live: boolean;
+  candles?: boolean;
 }) {
+  if (!rows.length) return <p>No candle history available.</p>;
+  const domains = candles ? candleDomains(rows) : null;
   const data = rows.flatMap((row, i) => {
     const points: Sample[] = [];
-    if (gapBefore(rows, i)) points.push({ at: row.openMs - 1, price: null });
+    if (!candles && gapBefore(rows, i))
+      points.push({ at: row.openMs - 1, price: null });
     points.push({ at: row.openMs, price: Number(row.close) });
     return points;
   });
@@ -146,7 +215,8 @@ export default function Plot({
           />
           <XAxis
             type="number"
-            domain={["dataMin", "dataMax"]}
+            domain={domains?.x ?? ["dataMin", "dataMax"]}
+            allowDataOverflow={candles}
             dataKey="at"
             axisLine={false}
             tickLine={false}
@@ -155,33 +225,42 @@ export default function Plot({
             minTickGap={28}
           />
           <YAxis
-            domain={["auto", "auto"]}
+            domain={domains?.y ?? ["auto", "auto"]}
+            tickFormatter={domains ? candleTick(domains.y) : undefined}
+            allowDataOverflow={candles}
             width="auto"
             stroke="currentColor"
             axisLine={false}
             tickLine={false}
           />
-          <CandleFill data={data} />
-          {/* Keep the line between the fill and hint in SVG paint order. */}
-          <Line
-            zIndex={0}
-            type="linear"
-            dataKey="price"
-            stroke="var(--asset)"
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            activeDot={false}
-            dot={false}
-            isAnimationActive={false}
-            connectNulls={false}
-          />
-          <CandleHint rows={rows} />
+          {candles ? (
+            <CandleLayer rows={rows} />
+          ) : (
+            <>
+              <CandleFill data={data} />
+              {/* Keep the line between the fill and hint in SVG paint order. */}
+              <Line
+                zIndex={0}
+                type="linear"
+                dataKey="price"
+                stroke="var(--asset)"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                activeDot={false}
+                dot={false}
+                isAnimationActive={false}
+                connectNulls={false}
+              />
+            </>
+          )}
+          <CandleHint rows={rows} candles={candles} />
         </LineChart>
       </div>
       <figcaption>
-        {live ? "Binance" : "Simulated"} closing prices in USDT by candle
-        opening time (UTC).
+        {live ? "Binance" : "Simulated"} {candles ? "OHLC" : "closing"} prices
+        in USDT by candle opening time (UTC).
+        {candles && " Hollow: up. Filled: down. Horizontal: unchanged."}
       </figcaption>
     </figure>
   );

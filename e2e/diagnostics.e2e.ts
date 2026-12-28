@@ -617,6 +617,179 @@ test("theme survives a silent Cookie Store write and warns if cookies are blocke
   await expect(button(page, "Light")).toHaveAttribute("aria-pressed", "true");
 });
 
+test.describe("Candle inspection", () => {
+  test("demo order book preserves 5m candles, focus and history across layouts", async ({
+    page,
+  }) => {
+    await pauseDemoClock(page);
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/klines")
+        reads.push(url.searchParams.get("interval") ?? "");
+    });
+    await page.goto("/coin/DEMO14USDT");
+    const chart = page.getByRole("tab", { name: "Chart" });
+    const offers = page.getByRole("tab", { name: "Order Book" });
+    const book = page.getByRole("region", { name: "Order book" });
+    const bars = page.locator(".ohlc-bars > g");
+    await page.getByTestId("summary").waitFor();
+    await page.clock.runFor(500);
+    await expect(chart).toHaveAttribute("aria-selected", "true");
+    const history = page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/klines?") && r.url().includes("interval=5m"),
+    );
+    await button(page, "5m").click();
+    await history;
+    await page.clock.runFor(500);
+    await button(page, "Candles").click();
+    await button(page, "Last 24 candles").click();
+    await expect(bars).toHaveCount(24);
+    const top = await chart.evaluate(
+      (el) => el.getBoundingClientRect().top + scrollY,
+    );
+    await chart.press("ArrowRight");
+    await expect(offers).toBeFocused();
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(100);
+        return book.getByRole("table").count();
+      })
+      .toBe(2);
+    await expect(book.getByRole("table")).toHaveCount(2);
+    await expect(book).toContainText("DEMO14USDT");
+    await expect(page.getByTestId("summary")).toHaveCount(0);
+    await expect(bars).toHaveCount(0);
+    await expect(button(page, "Candles")).toHaveCount(0);
+    expect(
+      await chart.evaluate((el) => el.getBoundingClientRect().top + scrollY),
+    ).toBeCloseTo(top, 0);
+    const old = await book.getByRole("table").first().innerText();
+    await page.clock.runFor(2200);
+    await expect(book.getByRole("table").first()).not.toHaveText(old);
+    await offers.press("Home");
+    await expect(chart).toBeFocused();
+    await chart.press("End");
+    await page.setViewportSize({ width: 1440, height: 926 });
+    await expect(offers).toHaveCount(0);
+    await expect(book.locator("..")).toBeFocused();
+    await page.clock.runFor(500);
+    await expect(bars).toHaveCount(24);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(offers).toHaveAttribute("aria-selected", "true");
+    await offers.press("ArrowLeft");
+    await page.clock.runFor(500);
+    await expect(chart).toBeFocused();
+    await expect(button(page, "5m")).toHaveAttribute("aria-pressed", "true");
+    await expect(bars).toHaveCount(24);
+    await button(page, "Full window · 120 candles").click();
+    await offers.tap();
+    await chart.tap();
+    await page.clock.runFor(500);
+    await expect(bars).toHaveCount(120);
+    expect(reads).toEqual(["1m", "5m"]);
+    await offers.tap();
+    // Cross the query stale time without jumping over feed heartbeats.
+    await page.clock.runFor(31000);
+    expect(reads).toEqual(["1m", "5m"]);
+    const refresh = page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/klines?") && r.url().includes("interval=5m"),
+    );
+    await chart.tap();
+    expect((await refresh).status()).toBe(200);
+    await page.clock.runFor(500);
+    await expect(bars).toHaveCount(120);
+    expect(reads).toEqual(["1m", "5m", "5m"]);
+  });
+  test.use({
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  test("narrow first entry, touch, resize and explicit full window", async ({
+    page,
+  }) => {
+    // Keep Calm's 300 ms interruption policy independent of browser load.
+    await pauseDemoClock(page);
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/api/klines?")) reads.push(request.url());
+    });
+    await page.goto("/coin/DEMO14USDT");
+    await page.getByTestId("summary").waitFor();
+    await page.clock.runFor(1000);
+    const chart = page.getByRole("slider", { name: "Inspect candle prices" });
+    const bars = page.locator(".ohlc-bars > g");
+    await expect(chart).toBeVisible();
+    await expect(button(page, "Line")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("summary")).toContainText("120 candles");
+    await button(page, "Candles").tap();
+    await page.clock.runFor(500);
+    await expect(bars).toHaveCount(24);
+    await chart.tap();
+    await expect(page.getByRole("tooltip")).toContainText("High");
+    await chart.press("End");
+    await expect(chart).toHaveAttribute("aria-valuetext", /UTC · Open, .*USDT/);
+    await chart.press("Escape");
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await expect(chart).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 926 });
+    await expect(bars).toHaveCount(24);
+    await button(page, "Full window · 120 candles").click();
+    await button(page, "Line").click();
+    await page.setViewportSize({ width: 360, height: 800 });
+    await button(page, "Candles").press("Enter");
+    await expect(button(page, "Candles")).toBeFocused();
+    await expect(bars).toHaveCount(120);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.clock.runFor(1000);
+    expect(reads).toHaveLength(1);
+    await page.clock.resume();
+    await chart.press("End");
+    await expect(page.getByRole("tooltip")).toContainText("USDT");
+    await scan(page);
+    await button(page, "Hide chart").click();
+    await expect(
+      page
+        .getByRole("region", { name: "Latest candle values" })
+        .getByRole("definition"),
+    ).toHaveCount(4);
+    await expect(page.getByTestId("summary")).toContainText("120 candles");
+  });
+
+  test("explicit 120 before first entry and UTC selection survive a rolling window", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto("/coin/DEMO14USDT");
+    await expect(page.getByTestId("summary")).toContainText("120 candles");
+    await button(page, "Full window · 120 candles").click();
+    await button(page, "Candles").click();
+    await expect(page.locator(".ohlc-bars > g")).toHaveCount(120);
+    const chart = page.getByRole("slider", { name: "Inspect candle prices" });
+    await chart.press("End");
+    await chart.press("ArrowLeft");
+    const selected = await chart.getAttribute("aria-valuetext");
+    await expect(chart).toHaveAttribute("aria-valuenow", "119");
+    await chart.dispatchEvent("pointermove", {
+      pointerType: "mouse",
+      movementX: 0,
+      movementY: 0,
+    });
+    await expect(chart).toHaveAttribute("aria-valuenow", "119");
+    await page.clock.fastForward(60000);
+    await expect(chart).toHaveAttribute("aria-valuenow", "118");
+    await expect(chart).toBeFocused();
+    expect(await chart.getAttribute("aria-valuetext")).toBe(selected);
+  });
+});
+
 test("detail shares the active feed, streams closes and preserves keyboard access", async ({
   page,
 }) => {
@@ -694,6 +867,38 @@ test("detail shares the active feed, streams closes and preserves keyboard acces
   await expect(page).toHaveURL(/coin\/DEMO1USDT/);
   await expect(summary).toContainText("USDT");
   expect(errors).toEqual([]);
+});
+test("demo book clears on disconnect, navigation and pair changes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  const book = page.getByRole("region", { name: "Order book" });
+  for (const n of [14, 18, 14]) {
+    const link = page
+      .getByRole("link", { name: `Details DEMO${n} / USDT` })
+      .first();
+    await link.click();
+    await expect(book).toContainText(`DEMO${n}USDT`);
+    await expect(book.getByRole("table")).toHaveCount(2);
+    if (n === 18) {
+      await button(page, "Disconnect").click();
+      await expect(book.getByRole("status")).toHaveText("Disconnected");
+      await expect(book.getByRole("table")).toHaveCount(0);
+      await button(page, "Reconnect").click();
+      await expect(book.getByRole("table")).toHaveCount(2);
+      await button(page, "Candles").click();
+      await scan(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("tab", { name: "Order Book" }).click();
+      await expect(book.getByRole("table")).toHaveCount(2);
+      await scan(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
+    await page.goBack();
+    await expect(link).toBeVisible();
+    await expect(book).toHaveCount(0);
+  }
 });
 test("server metadata, OG, CSP and invalid pair", async ({ page, request }) => {
   const response = await page.goto("/coin/DEMO300USDT");

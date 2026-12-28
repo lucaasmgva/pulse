@@ -22,6 +22,7 @@ test("exact market precedes substring unless a column is explicitly selected", a
   await expect(page).not.toHaveURL(/sort=/);
 });
 const connections = new WeakMap<object, number>();
+const commands = new WeakMap<object, string[]>();
 test("live alert filter distinguishes the exact pair from a substring without reconnecting", async ({
   page,
 }) => {
@@ -45,6 +46,8 @@ test("live alert filter distinguishes the exact pair from a substring without re
   expect(connections.get(page)).toBe(1);
 });
 test.beforeEach(async ({ page }) => {
+  const sent: string[] = [];
+  commands.set(page, sent);
   await page.route("https://data-api.binance.vision/**", (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/time"))
@@ -77,6 +80,7 @@ test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(/wss:\/\/data-stream\.binance\.vision/, (ws) => {
     connections.set(page, (connections.get(page) ?? 0) + 1);
     ws.onMessage((raw) => {
+      sent.push(String(raw));
       const { id, method } = JSON.parse(String(raw));
       ws.send(
         JSON.stringify({
@@ -491,6 +495,92 @@ test("watchlist keeps each overview curve and tone after reordering and reload",
   );
 });
 
+test("chart style reuses live history and subscriptions across both intervals and windows", async ({
+  page,
+}) => {
+  const reads: string[] = [];
+  await page.route("**/api/v3/klines?**", (route) => {
+    const interval = new URL(route.request().url()).searchParams.get(
+      "interval",
+    );
+    reads.push(interval ?? "");
+    const step = interval === "5m" ? 300000 : 60000;
+    return route.fulfill({
+      json: Array.from({ length: 120 }, (_, i) => [
+        i * step,
+        "101.00",
+        "102.01",
+        "96.09",
+        "99.90",
+        "1",
+        (i + 1) * step - 1,
+        "99",
+        1,
+        "1",
+        "99",
+        "0",
+      ]),
+    });
+  });
+  await page.goto("/coin/BTCUSDT");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const chart = page.getByRole("slider", { name: "Inspect candle prices" });
+  const line = page.locator("figure .recharts-line-curve");
+  const bars = page.locator(".ohlc-bars > g");
+  const sent = commands.get(page);
+  if (!sent) throw Error("Missing socket observer");
+  for (const interval of ["1m", "5m"]) {
+    if (interval === "5m") await button(interval).click();
+    await expect(page.getByTestId("summary")).toContainText("120 candles");
+    await expect
+      .poll(() =>
+        sent.some((raw) => {
+          const { method, params } = JSON.parse(raw);
+          return (
+            method === "SUBSCRIBE" &&
+            params.includes(`btcusdt@kline_${interval}`)
+          );
+        }),
+      )
+      .toBe(true);
+    expect(reads).toEqual(interval === "1m" ? ["1m"] : ["1m", "5m"]);
+    const before = [...sent];
+    for (const count of [24, 120]) {
+      await button(
+        count === 24 ? "Last 24 candles" : "Full window · 120 candles",
+      ).click();
+      await button("Candles").click();
+      await expect(page.getByRole("tab", { name: "Order Book" })).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByRole("region", { name: "Order book" }),
+      ).toHaveCount(0);
+      await expect(bars).toHaveCount(count);
+      await expect(line).toHaveCount(0);
+      await chart.press("End");
+      const stamp = interval === "1m" ? "01:59" : "09:55";
+      await expect(chart).toHaveAttribute(
+        "aria-valuetext",
+        `${stamp} UTC · Unconfirmed, Down · USDT, Open 101.00, High 102.01, Low 96.09, Close 99.90`,
+      );
+      await expect(page.getByRole("tooltip")).toHaveText(
+        `${stamp} UTC · UnconfirmedDown · USDT Open 101.00 High 102.01 Low 96.09 Close 99.90`,
+      );
+      await button("Line").click();
+      await expect(line).toBeAttached();
+      await expect(bars).toHaveCount(0);
+      await expect(page.getByTestId("summary")).toContainText(
+        `${count} candles`,
+      );
+    }
+    expect(sent).toEqual(before);
+    expect(connections.get(page)).toBe(1);
+    expect(reads).toEqual(interval === "1m" ? ["1m"] : ["1m", "5m"]);
+  }
+});
+
 test("detail leaves missing candles unshaded", async ({ page }) => {
   await page.route("**/api/v3/klines?**", (route) =>
     route.fulfill({
@@ -515,6 +605,19 @@ test("detail leaves missing candles unshaded", async ({ page }) => {
   await expect(page.locator(".candle-fill path")).toHaveAttribute(
     "d",
     /^M[^Z]+ZM[^Z]+Z$/,
+  );
+  await page.getByRole("button", { name: "Candles", exact: true }).click();
+  const cursor = page.getByRole("slider", { name: "Inspect candle prices" });
+  await cursor.hover();
+  await expect(page.getByRole("tooltip")).toContainText(
+    /00:0[14] UTC · Closed/,
+  );
+  await cursor.press("Home");
+  await cursor.press("ArrowRight");
+  await cursor.press("ArrowRight");
+  await expect(cursor).toHaveAttribute(
+    "aria-valuetext",
+    /^00:04 UTC · Closed, Up/,
   );
 });
 

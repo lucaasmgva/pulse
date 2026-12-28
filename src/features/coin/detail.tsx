@@ -6,7 +6,9 @@ import {
 } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
+  lazy,
   type ReactNode,
+  Suspense,
   useEffect,
   useMemo,
   useState,
@@ -39,7 +41,10 @@ import {
   pairFor,
   spans,
 } from "./candles";
+import { useDetailLayout } from "./detail-layout";
 import { observation } from "./fixture";
+
+const DemoPanel = lazy(() => import("../orderbook/demo-panel"));
 
 const loadPlot = () => import("./plot");
 type Chart =
@@ -69,6 +74,7 @@ type ChartSession = Session &
     | { live?: false; seed: number }
   );
 type Selection = {
+  disconnected?: boolean;
   session: ChartSession;
   symbol: string;
   paused: boolean;
@@ -125,17 +131,21 @@ async function load(
 }
 
 function Series({
+  active,
   session,
   symbol,
   interval,
   paused,
   generation,
   chart: Plot,
+  candles,
   toggle,
   short,
 }: {
   interval: Interval;
   chart: Chart;
+  active: boolean;
+  candles: boolean;
   toggle: () => void;
   short: boolean;
 } & Selection) {
@@ -164,7 +174,7 @@ function Series({
             signal,
           )
         : load(symbol, interval, session.seed, cursor, signal),
-    enabled: session.live || !paused,
+    enabled: session.live || (active && !paused),
     retry: false,
     staleTime: 30000,
     gcTime: 0,
@@ -211,6 +221,7 @@ function Series({
     last === null ? null : Math.floor((session.elapsed() - last) / 1000),
   );
   const stale = paused || age === null || age >= 4;
+  if (!active) return null;
   return (
     <section
       aria-label="Candle history"
@@ -218,7 +229,7 @@ function Series({
     >
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h2 className="text-base font-bold @md:text-xl">
-          Candle closes · USDT
+          {candles ? "Candles" : "Candle closes"} · USDT
         </h2>
         <Button
           type="button"
@@ -263,7 +274,7 @@ function Series({
         <>
           {Plot !== null &&
             (visible ? (
-              <Plot rows={windowRows} live={!!session.live} />
+              <Plot rows={windowRows} live={!!session.live} candles={candles} />
             ) : (
               <div className="grid h-80 place-items-center rounded-lg bg-background p-4 text-center text-muted-foreground @2xl:h-96">
                 {Plot === "failed" && (
@@ -394,7 +405,7 @@ export function InitialDetail({
   return (
     <section
       aria-label="Market snapshot"
-      className="detail-layout"
+      className={live ? "detail-layout" : "detail-layout demo-detail"}
       data-tone={tone}
     >
       <div className="col-span-full min-w-0">{title}</div>
@@ -438,7 +449,18 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
     setChart(typeof chart === "function" ? null : "loading");
   }
   const [interval, setIntervalValue] = useState<Interval>("1m");
-  const [short, setShort] = useState(false);
+  const layout = useDetailLayout(!!session.live);
+  const panel = layout.chart;
+  const chartPanel = layout.panel(0);
+  const bookPanel = layout.panel(1);
+  const [candles, setCandles] = useState(false);
+  // Null means the initial Line window, not an explicit choice of 120.
+  const [short, setShort] = useState<boolean | null>(null);
+  function showCandles() {
+    if (short === null)
+      setShort((panel.current?.clientWidth ?? Infinity) < 512);
+    setCandles(true);
+  }
   const select = session.view.select(symbol);
   const tick = useStore(session.view, select);
   const age = useSyncExternalStore(session.subscribeAge, () =>
@@ -455,7 +477,13 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
   return (
     <section
       aria-label="Market detail"
-      className="detail-layout"
+      ref={layout.root}
+      data-wide={!session.live && !layout.compact}
+      className={
+        session.live
+          ? "detail-layout"
+          : "detail-layout demo-detail @container/detail"
+      }
       data-tone={tone}
     >
       <div className="col-span-full flex min-w-0 items-start justify-between gap-2">
@@ -468,7 +496,7 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
           />
         )}
       </div>
-      <div className="grid min-w-0 justify-items-center gap-1 @4xl:justify-items-start">
+      <div className="detail-quote grid min-w-0 justify-items-center gap-1 @4xl:justify-items-start">
         <MarketQuote
           live={!!session.live}
           open={tick?.open}
@@ -480,8 +508,32 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
           <WatchlistWarning />
         </div>
       </div>
-      <div className="@container min-w-0 space-y-1">
-        <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-center @md:justify-start">
+      {layout.controls}
+      <div
+        ref={panel}
+        {...(!session.live && chartPanel)}
+        className="@container min-w-0 space-y-1"
+      >
+        <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-center @md:justify-start @max-lg:[&_legend]:sr-only">
+          <fieldset className="min-w-0">
+            <legend className="mb-1 text-sm font-medium">Chart type</legend>
+            <div className="chart-segments">
+              <Button
+                type="button"
+                aria-pressed={!candles}
+                onClick={() => setCandles(false)}
+              >
+                Line
+              </Button>
+              <Button
+                type="button"
+                aria-pressed={candles}
+                onClick={showCandles}
+              >
+                Candles
+              </Button>
+            </div>
+          </fieldset>
           <fieldset className="min-w-0">
             <legend className="mb-1 text-sm font-medium">
               Candle interval
@@ -493,7 +545,7 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
                   type="button"
                   aria-pressed={interval === value}
                   onClick={() => {
-                    if (interval !== value) setShort(false);
+                    if (interval !== value && !candles) setShort(null);
                     setIntervalValue(value);
                   }}
                 >
@@ -514,7 +566,7 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
                       ? "Last 24 candles"
                       : `Full window · ${cap} candles`
                   }
-                  aria-pressed={short === (size === 24)}
+                  aria-pressed={Boolean(short) === (size === 24)}
                   onClick={() => setShort(size === 24)}
                 >
                   {size}
@@ -526,14 +578,29 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
         <QueryClientProvider client={client}>
           <Series
             key={interval}
+            active={!chartPanel.hidden}
             {...props}
-            short={short}
+            short={short ?? false}
+            candles={candles}
             interval={interval}
             chart={chart}
             toggle={toggle}
           />
         </QueryClientProvider>
       </div>
+      {!session.live && (
+        <div {...bookPanel} ref={layout.book} className="min-w-0 min-h-96">
+          {!bookPanel.hidden && (
+            <Suspense fallback={<p>Loading order book…</p>}>
+              <DemoPanel
+                {...props}
+                session={session}
+                compact={layout.compact}
+              />
+            </Suspense>
+          )}
+        </div>
+      )}
     </section>
   );
 }

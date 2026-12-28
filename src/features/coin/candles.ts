@@ -50,13 +50,7 @@ export function decode(
       item.event.interval !== interval
     )
       throw Error("Invalid candle");
-    const e = item.event;
-    if (
-      Number(e.low) > Math.min(Number(e.open), Number(e.close)) ||
-      Number(e.high) < Math.max(Number(e.open), Number(e.close))
-    )
-      throw Error("Invalid range");
-    return e;
+    return item.event;
   });
 }
 // Only the demo adapter guarantees increasing revisions per opening and final REST rows.

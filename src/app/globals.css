@@ -256,14 +256,30 @@ article[data-tone] figure svg {
   @apply flex gap-1 rounded-xl bg-selection p-1;
   button {
     @apply min-h-11 min-w-11 border-transparent bg-transparent px-2 text-sm font-semibold text-foreground;
-    &[aria-pressed="true"] {
+    &[aria-pressed="true"],
+    &[aria-selected="true"] {
       @apply bg-card text-primary shadow-sm underline decoration-2 underline-offset-4;
     }
   }
 }
 @container (width >= 56rem) {
-  .detail-layout {
+  .detail-layout:not(.demo-detail) {
     grid-template-columns: minmax(16rem, 1fr) minmax(0, 2.5fr);
+  }
+}
+.demo-detail {
+  @apply gap-y-1;
+}
+@container detail (width >= 640px) {
+  .detail-quote {
+    @apply flex items-center justify-between gap-4;
+  }
+}
+.demo-detail[data-wide="true"] {
+  grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
+  @apply gap-y-3;
+  .detail-quote {
+    grid-column: 1 / -1;
   }
 }
 

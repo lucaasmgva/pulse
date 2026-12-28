@@ -144,6 +144,25 @@ function quote(
   };
 }
 
+// Compare validated decimal strings before projecting prices onto a pixel scale.
+export function comparePrice(left: string, right: string) {
+  const [a, af = ""] = left.split(".");
+  const [b, bf = ""] = right.split(".");
+  const width = Math.max(a.length, b.length);
+  const scale = Math.max(af.length, bf.length);
+  const x = a.padStart(width, "0") + af.padEnd(scale, "0");
+  const y = b.padStart(width, "0") + bf.padEnd(scale, "0");
+  return x === y ? 0 : x < y ? -1 : 1;
+}
+
+function candleQuote(catalog: Catalog, row: Parameters<typeof quote>[1]) {
+  for (const price of [row.o, row.c]) {
+    if (comparePrice(price, row.l) < 0 || comparePrice(price, row.h) > 0)
+      return "invalid";
+  }
+  return quote(catalog, row);
+}
+
 function classify(
   input: unknown,
   channel: Channel,
@@ -178,7 +197,15 @@ function classify(
     const span = channel.interval === "1m" ? 60000 : 300000;
     const [openMs, o, h, l, c, v, closeMs, q] = result.data;
     if (openMs % span !== 0 || closeMs !== openMs + span - 1) return "invalid";
-    const values = quote(catalog, { s: channel.symbol, o, h, l, c, v, q });
+    const values = candleQuote(catalog, {
+      s: channel.symbol,
+      o,
+      h,
+      l,
+      c,
+      v,
+      q,
+    });
     return typeof values === "string"
       ? values
       : {
@@ -199,7 +226,7 @@ function classify(
       return "stream-mismatch";
     const span = k.i === "1m" ? 60000 : 300000;
     if (k.t % span !== 0 || k.T !== k.t + span - 1) return "invalid";
-    const values = quote(catalog, k);
+    const values = candleQuote(catalog, k);
     return typeof values === "string"
       ? values
       : {

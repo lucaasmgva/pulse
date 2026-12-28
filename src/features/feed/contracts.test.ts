@@ -190,6 +190,20 @@ it("distinguishes updates and closes for a single UTC candle key", () => {
       ).items[0],
     ).toHaveProperty("error");
 });
+it.each([
+  { l: "99" },
+  { h: "100" },
+  { c: "105.000000000000000001" },
+  { o: "94.999999999999999999" },
+])("rejects out-of-range OHLC in history and stream: %j", (patch) => {
+  const k = { ...candle.k, ...patch };
+  const history = message(
+    [[k.t, k.o, k.h, k.l, k.c, k.v, k.T, k.q, 1, "0", "0", "0"]],
+    { type: "history", symbol: pair.symbol, interval: "1m" },
+  );
+  for (const input of [history, stream({ ...candle, k }, "bnbbtc@kline_1m")])
+    expect(decode(input).items).toEqual([{ index: 0, error: "invalid" }]);
+});
 it("isolates canonical prices with and without chart traffic", () => {
   const first = stream([tick]);
   const second = stream([

@@ -1,5 +1,55 @@
 # Decisions
 
+## 17.6 Demo detail
+
+Measure the card content box, not the viewport. At 1,440 px the card has 1,088 usable pixels, so 1,100 would hide the sidebar. At 1,056, a 24 px gap and 320 px minimum sidebar leave 712 px for the chart. Keep asks above spread and bids below in the sidebar. In tabs, mirror only when the panel's own digit and 400 px checks pass. A container query reflows the quote and alert. The last selected compact tab survives widening unless focus moves to the other panel.
+
+Keep the query observer and interval state in place because inactive queries have zero cache lifetime. While reading the book alone, keep demo observations but return no chart, disable history fetching and let the existing query reconcile on return. No preference writes. The lazy demo panel samples the published quote on the session clock, nominally once a second, without a second replay or timer. It stops on pause, hides other generations and unmounts when not visible. Uncovered pairs are unavailable. Offers never set the traded price or trigger alerts. Live keeps its original layout and transport.
+
+## 17.5 Order book panel
+
+Measure the panel content with ResizeObserver. In compact mode, mirror Bids and Asks only from 400 CSS px and when estimated digit widths fit. Otherwise stack the tables, reversing asks only for display. At 334 px the demo fits a total column. Longer numbers can wrap; move totals under amounts rather than round distinct prices together. Recheck font and width assumptions in the integrated layout.
+
+Use the same maximum for both CSS bar widths. Label best offers and spread separately; the panel never derives a traded price. Keep age and rows outside the status announcement. Retain stale offers only for the selected source, symbol and generation. The isolated component receives connection state and age, not a subscription. [Visual checks](testing.md#175-order-book-panel).
+
+## 17.4 Partial order book
+
+One combined message replaces both sides of the Top 10 window. Validate the active catalog entry, source, generation, expected lowercase depth stream and monotonic receipt timestamp supplied by the caller. Cap input at 8,192 characters and reject unsafe update IDs rather than comparing rounded numbers. Reject invalid tuples, equivalent duplicate prices, locked or crossed books and more than ten levels per side. A missing array is invalid; an empty array clears that side and makes the spread unavailable.
+
+Keep price and quantity strings. The existing 48-character decimal bound permits at most 46 fractional places. Scale to integers for exact subtraction in quote units and addition in base units. Sort bids descending and asks ascending before accumulating. Both sides use the larger total; a null scale means no bars. Reverse asks only for presentation.
+
+Sample the demo on one-second steps using the pair's simulated reference, seed and elapsed time. Supply receipt time separately. Pausing or disconnecting yields no sample; resume at the current step without replaying missed books. The generator owns neither a timer nor a connection. It cannot update the market price or alerts. No REST bootstrap, diff reconstruction or live subscription in this module.
+
+## 17.3 Chart type and inspection
+
+Keep the representation in Detail, outside the query key and subscription. Render only the selected plot. Start in Line with 120 rows. On first entry to Candles, sample the chart panel once: below 512 CSS px prefer 24 unless the user already picked a window, including 120. Resizing never changes the choice. Changing interval in Line retains its existing full-window reset; changing interval in Candles keeps the visible window. No stored preference.
+
+Use the actual nearest UTC opening, not a synthetic point in a gap. Track the selected opening across revisions and window shifts; fall back to the oldest visible row after expiry. Keep the shared cursor index-based for cards. Candle inspection uses original decimal text and exact direction, with no live region for ticks. Keep the summary and latest OHLC outside the lazy chart. At compact widths retain accessible group legends without spending two visible rows on labels.
+
+## 17.2 OHLC rendering
+
+**Correction to 17.1:** history and kline stream now share a decimal range check in `feed/contracts.ts` before paint. Use original decimals to determine direction. Only projection uses numeric coordinates. Keep the existing finality and revision rules. No additional queries, socket or cache.
+
+Use the installed Recharts 3.8.0 public plot area and axis scale hooks (verified in the package declarations). `coin/candle-geometry.ts` reserves half an interval at each edge and derives body width from one interval, never from the distance to the next record. Missing time stays empty. The price domain includes all visible wicks with padding even for a constant series. Hollow rising bodies, filled falling bodies and horizontal dojis do not depend on color alone. Very dense windows trade body detail for coverage; no artificial minimum price movement. The Storybook variant uses the existing cursor. Keep Line as the application default and defer the representation control and full inspection until separately approved.
+
+## 17.1 Detail integration audit
+
+Baseline only, `f768f45`. The [measurements](testing.md#171-detail-baseline) describe Line, not a released candle or book view. Keep the overview grid and sparklines unchanged. No trading controls, balances, order submission or account flows.
+
+### Price history and session boundaries
+
+- Demo: `feed/diagnostic-session.ts` owns replay. `coin/fixture.ts` aggregates the same two-second samples into 1m and 5m OHLC. `coin/detail.tsx` checks the local history envelope, symbol, seed, interval, cursor, duplicates and time bounds. Historical rows are closed. Visible observations update every two seconds, retaining two recent bars and finalizing the previous one on an adjacent rollover. A jump is not a synthetic fill.
+- Live: `coin/candles.ts` fetches no-store REST klines (5 s timeout, 128,000 character guard). Openings must increase; the last REST row is unconfirmed, not necessarily closed. `feed/contracts.ts` normalizes decimal strings, active catalog membership, spans and source/generation. `decode` checks the OHLC range. The socket path instead goes through `transport.ts` → `market.ts` → `live-feed.ts` → `diagnostics.tsx` → `Series`. Check range parity before relying on stream extremes; do not infer it from the REST decoder. Only fresh events for the selected symbol and interval reach the chart. Earlier openings and revisions of a closed opening are rejected. The stream closure flag is authoritative for an open row.
+- `merge` keys by UTC opening, protects closed rows, ignores older/equal non-final revisions, sorts and caps at 120. `gapBefore` treats a non-final predecessor or non-contiguous time as a break. `coin/plot.tsx` plots closes with explicit breaks, not OHLC geometry. `market/chart-cursor.tsx` uses a selected index; a rolling window can move the corresponding time. Preserve UTC identity, keyboard inspection and text fallback. Keep the header quote and alert crossings independent of candles and offers.
+- `Detail` owns the QueryClient. `Series` is keyed by interval; the query includes source, pair, interval, seed, generation and cursor. The 24/120 window is a local slice. With 30 s stale time, previous placeholder data and zero GC time, unmounting the query observer risks cache loss. Keep the observer separate from visible drawing. Check old-generation events and stale placeholder handling on reconnect. `feed/reconcile.ts` handles price snapshots, not historical candle recovery.
+
+### Transport and layout constraints
+
+- One combined socket starts with `!miniTicker@arr`. One desired/confirmed dynamic string and one pending command mean a second selection can evict the kline. Keep serialized commands, initial LIST confirmation, IDs, 400 ms pacing, 5 s ACK deadline, backoff, shutdown and generation checks. Track desired and confirmed membership by stream, reconcile after ACK, route only current confirmed messages. Separate book freshness and failures from price/candle Health. Preserve visibility checks, freeze/stop and resume. No book outside a visible eligible detail panel.
+- `src/proxy.ts` restricts demo to self and live to the existing additional hosts `data-api.binance.vision` (HTTPS) and `data-stream.binance.vision` (WSS). Keep `feed/mode.ts`, CSP and the allowlist unchanged. Existing live approval is not proof of depth coverage or redistribution rights. New public exposure remains blocked pending verification.
+- Use all three supplied crops for cumulative row bars and a shared Chart / Order Book slot only. Keep Pulse navigation, fixed summary position, tabular units, focus, light/dark/system tokens in `src/styles/tokens.css`, container rules in `src/app/globals.css` and existing `chart-segments` fieldsets with pressed buttons. Line stays default. No new dependency.
+- At 390 and 1440 CSS px, main measured 350 and 1,136 px; the current chart measured 326 and 760 px. Measure the actual panel container, not the screen. Trial 1,100 px for simultaneous chart/book (about 70/30); otherwise start on Chart with one accessible panel. A narrow sidebar needs stacked asks, spread and bids. Trial mirroring in compact mode only when the book itself has at least 400 px and four columns fit; otherwise stack. Keep distinct prices, quantities and secondary totals. These are hypotheses, not validated breakpoints.
+
 ## 15.3 Verify the deployment independently
 
 The About link conflicted with the README. Rather than follow an unconfirmed host or equate passing CI with production, match the repository, SHA, production target and alias in deployment metadata before opening the site. Then check actual source labels, stream activity and chart rendering. This requires separate access and a short authorized browser session. [Results](development-log.md#153-external-verification) establish a point-in-time observation, not availability in every region. Repeat after a deployment or alias change; hold release if the evidence disagrees.

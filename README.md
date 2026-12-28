@@ -60,6 +60,24 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**17.6 · Demo detail.** [Chart and Order Book](docs/decisions.md#176-demo-detail) share one layout. Use tabs below 1,056 content pixels rather than squeezing two panels together. Recheck that threshold if the controls or number formats change. Live depth remains out of scope.
+**In one sentence:** Keep the history session, not a hidden chart, while reading simulated offers.
+
+**17.5 · Order book panel.** The [isolated panel](docs/decisions.md#175-order-book-panel) uses available width rather than viewport size to keep exact prices readable. Recheck the 400 px minimum for mirrored tables when integrating the sidebar.
+**In one sentence:** Stack the sides when four columns would crowd the numbers.
+
+**17.4 · Partial order book.** Use [whole Top 10 snapshots](docs/decisions.md#174-partial-order-book) instead of reconstructing a full book. This bounds work but excludes deeper liquidity. The model and simulator are isolated; revisit the limit only if deeper coverage is required.
+**In one sentence:** Each update replaces both sides so the spread never combines offers from different snapshots.
+
+**17.3 · Chart type.** Switch between Line and Candles on the same history instead of opening a second feed. Narrow panels initially favor 24 candles for readability unless you picked a window. Review the cutoff if panel widths change. [Inspection checks](docs/testing.md#173-chart-inspection).
+**In one sentence:** Changing the view changes the drawing, not the data subscription.
+
+**17.2 · Candle rendering.** A closing price cannot reconstruct the high or low. The [isolated SVG variant](docs/decisions.md#172-ohlc-rendering) reuses the detail scales instead of introducing a second chart engine. Review narrow bodies at 120 candles before exposing a selector. The app still opens in Line.
+**In one sentence:** A candle draws the four observed prices, not an estimate from the line.
+
+**17.1 · Detail baseline.** A chart frame does not prove the cursor works. Keep the [E4 baseline and separate interaction checks](docs/testing.md#171-detail-baseline) rather than timing a scripted screenshot. This costs a second pass but preserves comparable timings. Recheck when the detail layout or streams change.
+**In one sentence:** Measure when the curve appears and separately verify that someone can inspect it.
+
 **Market overview and chart inspection.** The logo alone did not identify the way back to the charts. Market overview links to the existing section. Hover, touch or focus a chart and use the arrow keys, Home, End or Escape. A shared cursor selects actual observations instead of interpolating prices or loading Recharts on the dashboard. This adds a tab stop per chart. Only detail candles have opening times; revisit card timestamps if their data contract changes. Browser tests cover chart navigation and the return from detail.
 **In one sentence:** The cursor shows a recorded price, not an estimate between observations.
 
