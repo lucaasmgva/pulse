@@ -60,6 +60,10 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**Home card navigation.** The pair name was a small target. Stretch its existing link over the card instead of adding a click handler or another tab stop. Keep the watchlist button and entire chart figure above the link. This preserves keyboard order and native link actions but makes quote text harder to select. Playwright checks mouse and touch targets; revisit stacking when adding controls.
+
+In one sentence: Click the card to open the market, the star to save it, or the chart to inspect prices.
+
 **Detail navigation.** Live detail left shortcuts at the top on phones. Reuse the Home dock and safe-area spacing instead of adding route-specific CSS. Keep the low-height fallback and revisit it if shortcut labels grow. The 48 px SVG return link replaces a font-dependent arrow; its label is visible on wider screens and accessible at every width. Playwright covers touch, keyboard and resizing, not physical devices.
 
 In one sentence: Market navigation follows available screen space, not the price source.

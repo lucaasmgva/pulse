@@ -455,6 +455,30 @@ test.describe("Catalog watchlist", () => {
 });
 
 test.describe("Market shortcuts", () => {
+  test("card padding opens details but the chart and star stay independent", async ({
+    page,
+  }) => {
+    await openPopulatedDashboard(page);
+    const card = page.getByRole("article").nth(1);
+    const home = page.url();
+    const slider = card.getByRole("slider");
+    await slider.click();
+    await expect(page.getByRole("tooltip")).toContainText("USDT");
+    await card.locator("figcaption").tap();
+    const star = card.getByRole("button");
+    await star.tap();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(home);
+    const link = card.getByRole("link");
+    const target = await link.evaluate((a) => a.getAttribute("href"));
+    if (!target) throw Error("Missing detail link");
+    await button(page, "Watchlist (1)").tap();
+    const saved = page.getByRole("article");
+    await expect(saved.getByRole("link")).toHaveAttribute("href", target);
+    await saved.tap({ position: { x: 10, y: 10 } });
+    await expect(page).toHaveURL(target);
+  });
+
   test("chart inspection on featured, compact and watchlist cards", async ({
     page,
   }) => {

@@ -48,7 +48,7 @@ function Sparkline({
   const loading = history && !points && !history.unavailable;
   const graph = loading ? null : geometry(points ?? samples);
   return (
-    <figure className="min-w-0">
+    <figure className="z-2 min-w-0">
       {graph ? (
         <div className="spark relative">
           <svg
@@ -164,9 +164,9 @@ export function PriceCard({
       data-tone={highlighted ? "featured" : assetTone(pair.baseAsset)}
       className="@container h-full min-w-0 tabular-nums wrap-anywhere"
     >
-      <Card className="flex h-full flex-col gap-3 p-4 @sm:p-5">
+      <Card className="relative isolate flex h-full flex-col gap-3 p-4 @sm:p-5">
         {pair.symbol ? (
-          <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+          <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 [&>button]:z-2">
             <Monogram base={pair.baseAsset} />
             <Favorite
               symbol={pair.symbol}
@@ -181,7 +181,7 @@ export function PriceCard({
                 prefetch={false}
                 href={`/coin/${pair.symbol}`}
                 aria-label={`Details ${label}`}
-                className="flex min-h-11 flex-wrap items-center gap-x-1 rounded-lg hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex min-h-11 flex-wrap items-center gap-x-1 rounded-lg after:absolute after:inset-0 after:z-1 after:rounded-xl hover:text-primary hover:underline hover:after:ring-1 hover:after:ring-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {pair.baseAsset}{" "}
                 <span className="text-sm font-medium text-muted-foreground">

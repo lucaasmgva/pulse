@@ -171,6 +171,17 @@ test.describe("Live market navigation", () => {
   });
 });
 
+test("live card price opens its market detail", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const price = page.getByRole("article").locator(".quote-value");
+  await price.scrollIntoViewIfNeeded();
+  const box = await price.boundingBox();
+  if (!box) throw Error("Missing price");
+  await page.mouse.click(box.x + 8, box.y + box.height / 2);
+  await expect(page).toHaveURL("/coin/BTCUSDT");
+});
+
 test("production fixture without depth clearance stays chart-only", async ({
   page,
 }) => {
