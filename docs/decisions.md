@@ -1,6 +1,14 @@
 # Decisions
 
+## 17.7 Independent subscriptions
+
+Keep one socket and one outstanding command, spaced at least 400 ms apart. Confirm the price stream first. Reconcile each chart/book target by stream and selection version after every acknowledgement; retire obsolete subscriptions before reuse, including A → B → A. A late acknowledgement may require cleanup but cannot activate the old selection. Discard frames outside the confirmed selection and socket generation. The protocol has no per-selection tag inside a snapshot; the unsubscribe and subscribe acknowledgements form the ordering boundary.
+
+Unlike a socket failure, a depth subscription rejection marks only the book unavailable. On a missing acknowledgement after five seconds, request removal of the uncertain subscription. Retry failed removals with capped backoff while ignoring those frames; physical removal needs an acknowledgement or socket closure. A new panel mount can retry. The panel supplies its decoder lazily and owns its reading, outside the price store and dashboard report. [Local depth policy](live-data.md#local-depth).
+
 ## 17.6 Demo detail
+
+Correction after CI #52: the content width can shrink before the observer updates `data-wide`. Keep the 320 px minimum on wide cards, cap it at half the available width and span both columns below 1,056 px until the tabs take over. Check the first narrow resize event as well as the final 120-candle layout. Do not clip the page or delay the original assertion.
 
 Measure the card content box, not the viewport. At 1,440 px the card has 1,088 usable pixels, so 1,100 would hide the sidebar. At 1,056, a 24 px gap and 320 px minimum sidebar leave 712 px for the chart. Keep asks above spread and bids below in the sidebar. In tabs, mirror only when the panel's own digit and 400 px checks pass. A container query reflows the quote and alert. The last selected compact tab survives widening unless focus moves to the other panel.
 

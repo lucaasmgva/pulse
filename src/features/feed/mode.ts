@@ -1,3 +1,12 @@
+// Existing redistribution clearance does not cover depth.
+export function localDepth(host: string | null) {
+  return (
+    !process.env.VERCEL &&
+    process.env.PULSE_LOCAL_DEPTH === "true" &&
+    localLive(host)
+  );
+}
+
 export function interceptedTransport(headers: Pick<Headers, "get">) {
   return (
     !process.env.VERCEL &&

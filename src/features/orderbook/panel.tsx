@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { OrderBook } from "./decode";
 import { limit, type Selection } from "./model";
 import {
@@ -18,7 +18,7 @@ type Props = {
   compact?: boolean;
 };
 
-function Levels({
+const Levels = memo(function Levels({
   book,
   side,
   layout,
@@ -95,7 +95,7 @@ function Levels({
       </tbody>
     </table>
   );
-}
+});
 
 export function OrderBookPanel({
   active,

@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { pairFor } from "../coin/candles";
 import { readDashboard } from "./dashboard-server";
-import { interceptedTransport, localLive } from "./mode";
+import { interceptedTransport, localDepth, localLive } from "./mode";
 
 export const bootstrap = cache(async () => {
   const h = await headers();
@@ -18,7 +18,13 @@ export const bootstrap = cache(async () => {
         "USDT",
       ).catch(() => null)
     : await readDashboard("calm", false, AbortSignal.timeout(2500));
-  return { snapshot, intercepted, available, live };
+  return {
+    snapshot,
+    intercepted,
+    available,
+    live,
+    depth: live && localDepth(h.get("host")),
+  };
 });
 
 export async function marketPair(symbol: string) {

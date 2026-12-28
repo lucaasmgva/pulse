@@ -20,7 +20,7 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   const theme = await readTheme();
-  const { snapshot, intercepted, available, live } = await bootstrap();
+  const { snapshot, intercepted, available, live, depth } = await bootstrap();
   return (
     <html
       lang="en"
@@ -29,6 +29,7 @@ export default async function RootLayout({
     >
       <body className="flex min-h-dvh flex-col bg-mobile px-4 min-[390px]:px-5 md:bg-background md:px-8 rail:pl-[calc(var(--spacing-rail)+2rem)] min-[90rem]:pr-10 min-[90rem]:pl-[calc(var(--spacing-rail)+2.5rem)]">
         <Diagnostics
+          depth={depth}
           snapshot={snapshot}
           intercepted={intercepted}
           available={available}

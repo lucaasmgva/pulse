@@ -26,7 +26,22 @@ export default defineConfig({
       command: "node e2e/live-server.cjs",
       port: 31726,
       reuseExistingServer: false,
-      env: { PULSE_MODE: "live", PULSE_E2E: "0", NEXT_TELEMETRY_DISABLED: "1" },
+      env: {
+        PULSE_MODE: "live",
+        PULSE_E2E: "0",
+        PULSE_LOCAL_DEPTH: "false",
+        NEXT_TELEMETRY_DISABLED: "1",
+      },
+    },
+    {
+      command: "node e2e/live-server.cjs --depth",
+      port: 31737,
+      reuseExistingServer: false,
+      env: {
+        PULSE_MODE: "live",
+        PULSE_LOCAL_DEPTH: "true",
+        NEXT_TELEMETRY_DISABLED: "1",
+      },
     },
   ],
 });

@@ -406,6 +406,7 @@ function liveSession(
   controller.start();
   return {
     live: true as const,
+    watchDepth: controller.watchDepth,
     trackCards(keys: readonly string[]) {
       for (const key of samples.keys())
         if (!keys.includes(key)) samples.delete(key);
@@ -444,7 +445,7 @@ function liveSession(
     },
   };
 }
-function Live({ snapshot, shell }: SessionProps) {
+function Live({ snapshot, shell, depth }: SessionProps & { depth: boolean }) {
   const path = usePathname();
   const pair = snapshot.catalog.find(
     (p) => path === `/coin/${encodeURIComponent(p.symbol)}`,
@@ -511,6 +512,9 @@ function Live({ snapshot, shell }: SessionProps) {
           key={pair.symbol}
           symbol={pair.symbol}
           session={session}
+          watchDepth={
+            depth && pair.status === "TRADING" ? session.watchDepth : undefined
+          }
           paused={!!reading.paused}
           generation={reading.epoch ?? 0}
         />
@@ -643,10 +647,12 @@ function Intercepted({ shell }: { shell: ShellSlots }) {
 }
 
 export function Diagnostics({
+  depth,
   intercepted,
   snapshot,
   ...shell
 }: ShellSlots & {
+  depth: boolean;
   intercepted: boolean;
   snapshot: Dashboard | null;
 }) {
@@ -658,7 +664,7 @@ export function Diagnostics({
           {snapshot.source === "demo" ? (
             <Demo snapshot={snapshot} shell={shell} />
           ) : (
-            <Live snapshot={snapshot} shell={shell} />
+            <Live snapshot={snapshot} shell={shell} depth={depth} />
           )}
         </AlertShortcuts>
       </WatchlistProvider>

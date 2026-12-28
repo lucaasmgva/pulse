@@ -9,7 +9,19 @@ export type Socket = Pick<WebSocket, "send" | "close"> & {
   onmessage: ((event: MessageEvent) => void) | null;
 };
 type Status = "connecting" | "connected" | "reconnecting" | "disconnected";
+function slot() {
+  return { desired: "", subscribed: "", version: 0, confirmedVersion: -1 };
+}
+type Slot = ReturnType<typeof slot>;
+function active(target: Slot) {
+  return target.version === target.confirmedVersion &&
+    target.desired === target.subscribed
+    ? target.subscribed
+    : "";
+}
 type Command = {
+  target?: Slot;
+  version?: number;
   id: number;
   method: "LIST_SUBSCRIPTIONS" | "SUBSCRIBE" | "UNSUBSCRIBE";
   stream: string;
@@ -23,6 +35,8 @@ type Options = {
   onGeneration: (generation: number) => void;
   onActive: (stream: string, generation: number) => void;
   onMessage: (message: Message) => void;
+  onDepth?: (message: Message) => void;
+  onDepthFailure?: () => void;
 };
 
 export function createTransport(options: Options) {
@@ -33,8 +47,11 @@ export function createTransport(options: Options) {
     failures = 0;
   let running = false,
     confirmed = false;
-  let desired = "",
-    subscribed = "";
+  const candle = slot(),
+    depth = slot();
+  const slots = [candle, depth];
+  let cleanupAfter = 0,
+    cleanupFailures = 0;
   let lastMessageMs: number | undefined;
   let socket: Socket | undefined;
   let command: Command | undefined;
@@ -53,7 +70,8 @@ export function createTransport(options: Options) {
     clearTimeout(stable);
     command = undefined;
     confirmed = false;
-    subscribed = "";
+    for (const target of slots) target.subscribed = "";
+    cleanupAfter = cleanupFailures = 0;
     const old = socket;
     socket = undefined;
     if (old) {
@@ -75,11 +93,46 @@ export function createTransport(options: Options) {
     );
     if (running) retry = setTimeout(connect, delay);
   }
-  // A single outstanding command keeps rapid chart changes bounded.
+  function choose(target: Slot, stream: string) {
+    if (stream === target.desired) return;
+    target.desired = stream;
+    target.version++;
+    sync();
+  }
+  // A missing depth ACK leaves server ownership uncertain. Drain that stream
+  // before reuse, without disconnecting healthy price and candle consumers.
+  function failedCommand(rejected = false) {
+    if (!command || command.target !== depth) return reconnect();
+    const { method, stream, version } = command;
+    clearTimeout(deadline);
+    command = undefined;
+    if (method === "SUBSCRIBE") {
+      if (!rejected) depth.subscribed = stream;
+      if (depth.version === version) {
+        depth.desired = "";
+        depth.version++;
+        options.onDepthFailure?.();
+      }
+    } else {
+      cleanupAfter =
+        now() + Math.min(30000, 1000 * 2 ** Math.min(5, cleanupFailures++));
+    }
+    sync();
+  }
+  // One command in flight. A stale ACK changes wire ownership only.
   function sync() {
     if (!socket || status !== "connected" || command) return;
-    if (confirmed && desired === subscribed) return;
     clearTimeout(throttle);
+    const ready = slots.filter((s) => s !== depth || now() >= cleanupAfter);
+    const target = confirmed
+      ? (ready.find((s) => s.subscribed && !active(s)) ??
+        ready.find((s) => s.desired && !s.subscribed))
+      : undefined;
+    if (confirmed && !target) {
+      if (depth.subscribed && cleanupAfter > now())
+        throttle = setTimeout(sync, Math.ceil(cleanupAfter - now()));
+      return;
+    }
     const wait = nextSend - now();
     if (wait > 0) {
       throttle = setTimeout(sync, Math.ceil(wait));
@@ -87,13 +140,19 @@ export function createTransport(options: Options) {
     }
     const method = !confirmed
       ? "LIST_SUBSCRIPTIONS"
-      : subscribed
+      : target?.subscribed
         ? "UNSUBSCRIBE"
         : "SUBSCRIBE";
-    const stream = !confirmed ? prices : subscribed || desired;
-    command = { id: ++sequence, method, stream };
+    const stream = target ? target.subscribed || target.desired : prices;
+    command = {
+      id: ++sequence,
+      method,
+      stream,
+      target,
+      version: target?.version,
+    };
     nextSend = now() + 400;
-    deadline = setTimeout(reconnect, 5000);
+    deadline = setTimeout(() => failedCommand(), 5000);
     try {
       socket.send(
         JSON.stringify({
@@ -121,13 +180,15 @@ export function createTransport(options: Options) {
       return;
     }
     if (!data || typeof data !== "object") return;
-    if ("id" in data) {
+    if ("id" in data && !("stream" in data)) {
       if (!command || data.id !== command.id) return;
-      const { method, stream } = command;
-      if (!("result" in data) || "code" in data) {
-        reconnect();
-        return;
-      }
+      const { method, stream, target, version } = command;
+      if (
+        !("result" in data) ||
+        "code" in data ||
+        (target && data.result !== null)
+      )
+        return failedCommand("code" in data);
       clearTimeout(deadline);
       command = undefined;
       if (method === "LIST_SUBSCRIPTIONS") {
@@ -140,14 +201,11 @@ export function createTransport(options: Options) {
           failures = 0;
         }, 30000);
         options.onActive(prices, generation);
-      } else {
-        if (data.result !== null) {
-          reconnect();
-          return;
-        }
-        subscribed = method === "SUBSCRIBE" ? stream : "";
-        if (subscribed && desired === subscribed)
-          options.onActive(stream, generation);
+      } else if (target && version !== undefined) {
+        target.subscribed = method === "SUBSCRIBE" ? stream : "";
+        target.confirmedVersion = version;
+        if (target === depth) cleanupAfter = cleanupFailures = 0;
+        if (active(target)) options.onActive(stream, generation);
       }
       sync();
       return;
@@ -164,15 +222,14 @@ export function createTransport(options: Options) {
       reconnect();
       return;
     }
-    if (
-      data.stream !== prices &&
-      (!subscribed ||
-        data.stream !== subscribed ||
-        desired !== subscribed ||
-        command?.method === "UNSUBSCRIBE")
-    )
-      return;
-    options.onMessage({
+    if (!confirmed || !data.stream) return;
+    const deliver =
+      data.stream === prices || data.stream === active(candle)
+        ? options.onMessage
+        : data.stream === active(depth)
+          ? options.onDepth
+          : undefined;
+    deliver?.({
       source: "binance",
       generation,
       receivedMs,
@@ -235,19 +292,29 @@ export function createTransport(options: Options) {
         options.catalog.get(symbol)?.status !== "TRADING"
       )
         throw new RangeError("Invalid candle symbol");
-      desired =
-        symbol === undefined ? "" : `${symbol.toLowerCase()}@kline_${interval}`;
-      sync();
+      choose(
+        candle,
+        symbol === undefined ? "" : `${symbol.toLowerCase()}@kline_${interval}`,
+      );
+    },
+    depth(symbol?: string) {
+      if (
+        symbol !== undefined &&
+        options.catalog.get(symbol)?.status !== "TRADING"
+      )
+        throw new RangeError("Invalid depth symbol");
+      choose(
+        depth,
+        symbol === undefined ? "" : `${symbol.toLowerCase()}@depth10`,
+      );
     },
     state: () => ({
       status,
       generation,
       confirmed,
       lastMessageMs,
-      candle:
-        desired === subscribed && command?.method !== "UNSUBSCRIBE"
-          ? subscribed
-          : "",
+      candle: active(candle),
+      depth: active(depth),
     }),
   };
 }

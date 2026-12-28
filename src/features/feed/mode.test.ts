@@ -1,5 +1,23 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { interceptedTransport, localLive } from "./mode";
+import { interceptedTransport, localDepth, localLive } from "./mode";
+
+it("keeps depth opt-in on loopback and outside all Vercel deployments", () => {
+  vi.stubEnv("VERCEL", undefined);
+  vi.stubEnv("PULSE_MODE", "live");
+  vi.stubEnv("PULSE_LOCAL_DEPTH", undefined);
+  expect(localDepth("localhost")).toBe(false);
+  vi.stubEnv("PULSE_LOCAL_DEPTH", "true");
+  expect(localDepth("127.0.0.1:31727")).toBe(true);
+  expect(localDepth("localhost.example.org")).toBe(false);
+  vi.stubEnv("PULSE_MODE", "demo");
+  expect(localDepth("localhost")).toBe(false);
+  vi.stubEnv("PULSE_MODE", "live");
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", "true");
+  expect(localDepth("localhost")).toBe(false);
+  expect(localDepth("pulse.vercel.app")).toBe(false);
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();

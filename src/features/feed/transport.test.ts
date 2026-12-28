@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { type BookReading, liveBook } from "../orderbook/live";
 import { createLiveFeed } from "./live-feed";
 import { createTransport, prices, type Socket } from "./transport";
 
@@ -273,6 +274,168 @@ function live(comparable = true) {
     health: () => feed.health("ABTC"),
   };
 }
+function snapshot(id: number, bid = "100", stream = "abtc@depth10") {
+  return {
+    stream,
+    data: { lastUpdateId: id, bids: [[bid, "2"]], asks: [["101", "3"]] },
+  };
+}
+it("shares the socket but never forwards depth to prices, candles or alerts", () => {
+  const { feed, s, tick, candle, health, sockets, onCandle } = live();
+  const report = vi.fn<(r: BookReading) => void>();
+  feed.chart("ABTC");
+  const close = feed.watchDepth("ABTC", report, liveBook);
+  vi.advanceTimersByTime(400);
+  s.ack(null);
+  vi.advanceTimersByTime(400);
+  s.emit(snapshot(8));
+  expect(report.mock.lastCall?.[0].book).toBeUndefined();
+  s.ack(null);
+  tick("99");
+  candle();
+  s.emit(snapshot(9));
+  expect(health()).toMatchObject({
+    depth: "abtc@depth10",
+    candle: "abtc@kline_1m",
+    price: "fresh",
+    candleFreshness: "fresh",
+  });
+  expect(report.mock.lastCall?.[0].book?.spread).toBe("1");
+  const count = report.mock.calls.length;
+  s.emit(snapshot(12, "100.0"));
+  s.emit(snapshot(11, "99"));
+  for (const data of [
+    snapshot(9),
+    snapshot(9, "98"),
+    snapshot(8),
+    snapshot(10, "102"),
+    snapshot(11, "98", "bbtc@depth10"),
+    { stream: "abtc@depth10", data: null },
+  ])
+    s.emit(data);
+  expect(report).toHaveBeenCalledTimes(count);
+  vi.advanceTimersByTime(2600);
+  s.emit(snapshot(15, "99"));
+  expect(report.mock.lastCall?.[0].book?.spread).toBe("2");
+  expect(health()).toMatchObject({ priceSilent: true, candleSilent: true });
+  expect(onCandle).toHaveBeenCalledOnce();
+  expect(feed.alerts()[0].state).not.toBe("triggered");
+  feed.chart("ABTC", "5m");
+  s.ack(null);
+  vi.advanceTimersByTime(400);
+  s.ack(null);
+  expect(health().depth).toBe("abtc@depth10");
+  expect(
+    s.commands.filter((c) => c.params?.includes("abtc@depth10")),
+  ).toHaveLength(1);
+  close();
+  vi.advanceTimersByTime(400);
+  s.ack(null);
+  expect(health()).toMatchObject({ depth: "", candle: "abtc@kline_5m" });
+  expect(sockets).toHaveLength(1);
+  feed.dispose();
+  expect(vi.getTimerCount()).toBe(0);
+});
+it("drains stale A acknowledgements even after A to B to A, then resets on reconnect", () => {
+  const { feed, s, sockets, health } = live();
+  const report = vi.fn<(r: BookReading) => void>();
+  const old = feed.watchDepth("ABTC", report, liveBook);
+  vi.advanceTimersByTime(400);
+  feed.watchDepth("BBTC", report, liveBook);
+  const close = feed.watchDepth("ABTC", report, liveBook);
+  old();
+  s.ack(null);
+  s.emit(snapshot(90));
+  expect(health().depth).toBe("");
+  vi.advanceTimersByTime(400);
+  expect(s.commands.at(-1)?.method).toBe("UNSUBSCRIBE");
+  s.ack(null);
+  vi.advanceTimersByTime(400);
+  s.ack(null);
+  s.emit(snapshot(12));
+  expect(report.mock.lastCall?.[0].book?.lastUpdateId).toBe(12);
+  vi.advanceTimersByTime(4000);
+  expect(report.mock.lastCall?.[0].phase).toBe("Delayed");
+  s.emit(snapshot(12));
+  expect(report.mock.lastCall?.[0].phase).toBe("Current");
+  s.emit({ stream: "!serverShutdown", data: { e: "serverShutdown" } });
+  expect(report.mock.lastCall?.[0]).toEqual({
+    generation: 1,
+    phase: "Disconnected",
+  });
+  vi.advanceTimersByTime(1000);
+  const next = sockets[1];
+  next.open();
+  next.ack();
+  vi.advanceTimersByTime(400);
+  next.ack(null);
+  expect(report.mock.lastCall?.[0]).toEqual({
+    generation: 2,
+    phase: "Loading",
+  });
+  next.emit(snapshot(1));
+  expect(report.mock.lastCall?.[0].book?.lastUpdateId).toBe(1);
+  close();
+  feed.dispose();
+});
+it.each(["timeout", "rejection"])(
+  "isolates depth %s and ignores late ACKs",
+  (failure) => {
+    const { feed, s, health, tick } = live();
+    const report = vi.fn<(r: BookReading) => void>();
+    feed.chart("ABTC");
+    vi.advanceTimersByTime(400);
+    s.ack(null);
+    const close = feed.watchDepth("ABTC", report, liveBook);
+    vi.advanceTimersByTime(400);
+    const id = s.commands.at(-1)?.id;
+    if (failure === "timeout") vi.advanceTimersByTime(5000);
+    else s.emit({ id, code: 2, msg: "Rejected" });
+    s.emit({ id, result: null });
+    s.emit(snapshot(1));
+    expect(report.mock.lastCall?.[0].phase).toBe("Unavailable");
+    if (failure === "timeout") {
+      expect(s.commands.at(-1)?.method).toBe("UNSUBSCRIBE");
+      s.ack(null);
+    }
+    tick("99");
+    tick("101");
+    expect(feed.alerts()[0].state).toBe("triggered");
+    expect(health()).toMatchObject({
+      depth: "",
+      candle: "abtc@kline_1m",
+      status: "connected",
+    });
+    close();
+    feed.dispose();
+  },
+);
+it("retries rejected cleanup without accepting stale data or blocking chart changes", () => {
+  const { feed, s, health } = live();
+  const report = vi.fn();
+  const close = feed.watchDepth("ABTC", report, liveBook);
+  vi.advanceTimersByTime(400);
+  s.ack(null);
+  s.emit(snapshot(1));
+  close();
+  vi.advanceTimersByTime(400);
+  s.emit({ id: s.commands.at(-1)?.id, code: 2 });
+  report.mockClear();
+  s.emit(snapshot(2));
+  expect(report).not.toHaveBeenCalled();
+  feed.chart("ABTC");
+  vi.advanceTimersByTime(400);
+  s.ack(null);
+  vi.advanceTimersByTime(600);
+  expect(s.commands.at(-1)).toMatchObject({
+    method: "UNSUBSCRIBE",
+    params: ["abtc@depth10"],
+  });
+  s.ack(null);
+  expect(health()).toMatchObject({ candle: "abtc@kline_1m", depth: "" });
+  feed.dispose();
+  expect(vi.getTimerCount()).toBe(0);
+});
 it("distinguishes a recent receipt from event expiry and broken continuity", () => {
   const { feed, tick, health, s } = live();
   expect(health().feedFreshness).toBe("unknown");

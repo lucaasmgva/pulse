@@ -1,5 +1,13 @@
 # Live data: Binance Spot
 
+## Local depth
+
+17.7: the existing quote/chart clearance is not treated as depth approval. Depth is off by default. The server requires live selection, a loopback host, no Vercel environment and `PULSE_LOCAL_DEPTH=true`. Bind only to loopback. The demo cookie still wins. No production or preview activation. Revisit only after separate approval of source coverage, applicable rights and release. No new CSP host, REST book request or API key.
+
+Checked the [Spot stream specification](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams), [partial book payload](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md#partial-book-depth) and [market-only host](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md). The combined stream uses the lower-case symbol plus `@depth10` (nominally 1 second). Validate the stream name, generation, safe `lastUpdateId` and both decimal sides. At most ten levels per side; amounts and cumulative totals in base units, prices and spread in quote units. No inferred trades, alert inputs or continuous sequence requirement.
+
+Age is local monotonic time since the last valid receipt, not exchange event time. After three seconds (one cadence plus two seconds of margin), report delayed on the next health sample, including when the first snapshot is missing after acknowledgement. Identical levels refresh receipt time without changing rows. Smaller IDs and conflicting duplicates do not refresh. Connection loss clears the book immediately; reactivation waits for a new snapshot. Hiding the panel withdraws depth only. Existing visibility and freeze/resume policy still applies.
+
 ## Decision and scope
 
 **2026-12-19 — project owner:** confirmed that redistribution requirements were met for the existing public Pulse dashboard. The [original decision record](https://github.com/lucaasmgva/pulse/blob/45492ee52b6853014a9bc5dc00e6bf37b5f4d1fa/README.md#L59) supersedes earlier pending notes. This covers the recorded display of Spot quotes and charts, not a license for downstream reuse, resale or another product. No private documents are included.

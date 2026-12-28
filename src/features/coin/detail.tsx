@@ -29,6 +29,7 @@ import { Movement } from "../market/movement";
 import type { Session } from "../market/screen";
 import { formatPrice } from "../market/series";
 import { highlights } from "../market/watchlist";
+import type { WatchDepth } from "../orderbook/live-panel";
 import {
   type Candle,
   cap,
@@ -45,6 +46,7 @@ import { useDetailLayout } from "./detail-layout";
 import { observation } from "./fixture";
 
 const DemoPanel = lazy(() => import("../orderbook/demo-panel"));
+const LivePanel = lazy(() => import("../orderbook/live-panel"));
 
 const loadPlot = () => import("./plot");
 type Chart =
@@ -426,7 +428,11 @@ export function InitialDetail({
   );
 }
 
-export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
+export function Detail({
+  title,
+  watchDepth,
+  ...props
+}: Selection & { title: ReactNode; watchDepth?: WatchDepth }) {
   const { session, symbol } = props;
   const [client] = useState(() => new QueryClient());
   const [chart, setChart] = useState<Chart>("loading");
@@ -449,7 +455,8 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
     setChart(typeof chart === "function" ? null : "loading");
   }
   const [interval, setIntervalValue] = useState<Interval>("1m");
-  const layout = useDetailLayout(!!session.live);
+  const chartOnly = !!session.live && !watchDepth;
+  const layout = useDetailLayout(chartOnly);
   const panel = layout.chart;
   const chartPanel = layout.panel(0);
   const bookPanel = layout.panel(1);
@@ -478,9 +485,9 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
     <section
       aria-label="Market detail"
       ref={layout.root}
-      data-wide={!session.live && !layout.compact}
+      data-wide={!chartOnly && !layout.compact}
       className={
-        session.live
+        chartOnly
           ? "detail-layout"
           : "detail-layout demo-detail @container/detail"
       }
@@ -511,7 +518,7 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
       {layout.controls}
       <div
         ref={panel}
-        {...(!session.live && chartPanel)}
+        {...(!chartOnly && chartPanel)}
         className="@container min-w-0 space-y-1"
       >
         <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-center @md:justify-start @max-lg:[&_legend]:sr-only">
@@ -588,15 +595,25 @@ export function Detail({ title, ...props }: Selection & { title: ReactNode }) {
           />
         </QueryClientProvider>
       </div>
-      {!session.live && (
+      {!chartOnly && (
         <div {...bookPanel} ref={layout.book} className="min-w-0 min-h-96">
           {!bookPanel.hidden && (
             <Suspense fallback={<p>Loading order book…</p>}>
-              <DemoPanel
-                {...props}
-                session={session}
-                compact={layout.compact}
-              />
+              {session.live ? (
+                watchDepth && (
+                  <LivePanel
+                    symbol={symbol}
+                    compact={layout.compact}
+                    watch={watchDepth}
+                  />
+                )
+              ) : (
+                <DemoPanel
+                  {...props}
+                  session={session}
+                  compact={layout.compact}
+                />
+              )}
             </Suspense>
           )}
         </div>

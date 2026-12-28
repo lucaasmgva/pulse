@@ -1,3 +1,4 @@
+import type { BookReading, liveBook } from "../orderbook/live";
 import type { Catalog, FeedEvent } from "./contracts";
 import { createMarket } from "./market";
 import { reconciliation } from "./reconcile";
@@ -52,6 +53,7 @@ export function createLiveFeed(options: Options) {
   let suspect = false,
     uncertain = false;
   let currentGeneration = 0;
+  let depth: ReturnType<typeof liveBook> | undefined;
   let selected: string | undefined;
   let interval: Candle["interval"] = "1m";
   let running = false,
@@ -124,6 +126,7 @@ export function createLiveFeed(options: Options) {
     for (const stamp of records.values()) stamp.valid = false;
   }
   function gap() {
+    depth?.reset(currentGeneration, "Disconnected");
     losePrices();
     lastPriceTraffic = undefined;
     lastCandleTraffic = undefined;
@@ -148,9 +151,14 @@ export function createLiveFeed(options: Options) {
     onGap: gap,
     onGeneration(generation) {
       currentGeneration = generation;
+      depth?.reset(generation, "Loading");
       market.nextGeneration(generation);
     },
     onActive(stream, generation) {
+      if (stream.endsWith("@depth10")) {
+        depth?.confirmed(generation);
+        return;
+      }
       if (stream === prices) {
         priceSince = now();
         void sync?.activate({ source: "binance", generation }).then((keys) => {
@@ -160,6 +168,8 @@ export function createLiveFeed(options: Options) {
       } else candleSince = now();
       options.onActive?.(stream, generation);
     },
+    onDepth: (message) => depth?.receive(message),
+    onDepthFailure: () => depth?.reset(currentGeneration, "Unavailable"),
     onMessage(message) {
       if (uncertain) return;
       check();
@@ -229,7 +239,10 @@ export function createLiveFeed(options: Options) {
         visibility.addEventListener("freeze", suspend);
         visibility.addEventListener("resume", resume);
         timer = setInterval(
-          check,
+          () => {
+            check();
+            depth?.sample();
+          },
           Math.min(1000, Math.max(100, Math.floor(limits.priceGapMs / 2))),
         );
         transport.start();
@@ -237,6 +250,29 @@ export function createLiveFeed(options: Options) {
       return stop;
     },
     stop,
+    watchDepth(
+      symbol: string,
+      notify: (reading: BookReading) => void,
+      createBook: typeof liveBook,
+    ) {
+      if (disposed || catalog.get(symbol)?.status !== "TRADING")
+        throw new RangeError("Invalid depth session");
+      if (depth) transport.depth();
+      const next = createBook(symbol, catalog, now, notify);
+      depth = next;
+      next.reset(
+        currentGeneration,
+        transport.state().status === "reconnecting" || uncertain
+          ? "Disconnected"
+          : "Loading",
+      );
+      transport.depth(symbol);
+      return () => {
+        if (depth !== next) return;
+        depth = undefined;
+        transport.depth();
+      };
+    },
     chart(symbol?: string, next: Candle["interval"] = "1m") {
       if (symbol === selected && interval === next) return;
       transport.chart(symbol, next);
@@ -268,6 +304,8 @@ export function createLiveFeed(options: Options) {
       };
     },
     dispose() {
+      depth = undefined;
+      transport.depth();
       stop();
       disposed = true;
       records.clear();

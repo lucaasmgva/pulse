@@ -2,9 +2,12 @@
 const original = global.fetch;
 const { AsyncLocalStorage } = require("node:async_hooks");
 const cases = new AsyncLocalStorage();
+const depthFixture = process.argv.includes("--depth");
+let requests = 0;
 global.fetch = async (url, options) => {
   const target = String(url);
   if (!target.includes("binance.vision")) return original(url, options);
+  requests++;
   const path = new URL(target);
   const scenario = cases.getStore();
   const assets =
@@ -70,6 +73,10 @@ http.createServer = function (...args) {
   const emit = server.emit;
   server.emit = function (event, ...values) {
     if (event !== "request") return emit.call(this, event, ...values);
+    if (depthFixture && values[0].url === "/fixture-count") {
+      values[1].end(String(requests));
+      return true;
+    }
     return cases.run(values[0].headers["x-live-case"], () =>
       emit.call(this, event, ...values),
     );
@@ -83,6 +90,6 @@ process.argv = [
   "-H",
   "127.0.0.1",
   "-p",
-  "31726",
+  depthFixture ? "31737" : "31726",
 ];
 require("next/dist/bin/next");

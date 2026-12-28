@@ -41,7 +41,15 @@ After `pnpm build`, start the demo with `pnpm start -H 127.0.0.1 -p 31851`. Use 
 
 Use Playwright page and locator screenshots without animations. The sequence is reproducible, not the exact clock or tick in each image. Refresh the [gallery](architecture.md#demo-gallery) when the interface changes.
 
+## 17.7 Local live depth
+
+Windows, Node 26.14.0, pnpm 12.26.0, `2380cd5` plus local changes, production build `ERzLbs8PZEJzBzSGj86i2`. Frozen install, audit (no known vulnerabilities), typecheck, lint (133 files), `pnpm test` (160 tests including 15 transport tests), application and Storybook builds passed. Controlled timers cover stale ACKs, A → B → A, timeout, rejected cleanup, gaps, duplicates, reconnection and independent price, candle and depth health. No market connection required.
+
+`pnpm e2e --project=<browser> --max-failures=1 --reporter=list` passed 65 each in Chromium, Firefox and WebKit. Correction: the first Chromium run stopped after 12 passes because the new fixture occupied the isolation runner's port 31727. Moved only the new fixture to 31737, preserving the one-request positive control. Playwright starts the ordinary local live fixture without depth and the separate opt-in loopback fixture with depth. The latter verifies one socket, independent 1m/5m and depth commands, delayed data, compact axe, Home cleanup and no additional browser or server provider requests after demo reload and book navigation (default seed 42). Real endpoint availability, public clearance, CI and deployment unverified. Logs: `%TEMP%/pulse177-2380cd5/`.
+
 ## 17.6 Demo detail
+
+Correction after CI #52: on Windows with local 17.7 changes, WebKit 27.2, demo Calm seed 42, paused clock, DEMO14USDT, 390 → 1440 → 360 px, the first narrow resize measured 372 px document width and zero chart width in 5/5 cycles before the CSS fix (`ERzLbs8PZEJzBzSGj86i2`), versus 360 and 304 px in 5/5 after (`BdhRNyygz2zxdMEedNn2w`). The local probe reproduced the transient overflow, not the exact timing of the Linux assertion. `pnpm e2e --project=webkit --max-failures=1 --repeat-each=5 -g 'narrow first entry'` passed 5/5 with the first resize and original 120-candle check. Local probe: `node "$env:TEMP/pulse-ci52/resize.cjs"` from the repository root with port 31725 free.
 
 Windows, Node 26.14.0, pnpm 12.26.0, local 17.1–17.6 on `f768f45`, production build `TV6Y5VPEKPNcoUXWIXCap`. Frozen install, audit (no known vulnerabilities), typecheck, lint (131 files), 154 Vitest tests, application and Storybook builds passed. `pnpm e2e --project=<browser> --max-failures=1 --reporter=list` passed 64 each in WebKit, Chromium and Firefox. Includes axe on the compact book and simultaneous candles/book, A → B → A via Home, disconnect/reconnect and live fixture exclusions. Controlled demo time: one 1m and one 5m history read across fresh switches, no hidden refresh during 31 seconds, one 5m refresh on return. This does not resolve the earlier real-time startup observation.
 

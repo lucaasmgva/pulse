@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
-export function useDetailLayout(live: boolean) {
+export function useDetailLayout(chartOnly: boolean) {
   const id = useId();
   const root = useRef<HTMLElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
@@ -9,10 +9,10 @@ export function useDetailLayout(live: boolean) {
   const book = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
   const [selected, select] = useState(0);
-  const compact = !live && !wide;
+  const compact = !chartOnly && !wide;
   useLayoutEffect(() => {
     const node = root.current;
-    if (live || !node) return;
+    if (chartOnly || !node) return;
     const observer = new ResizeObserver(([entry]) => {
       const next = entry.contentRect.width >= 1056;
       if (next && tabs.current?.contains(document.activeElement)) {
@@ -25,7 +25,7 @@ export function useDetailLayout(live: boolean) {
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [live, selected, wide]);
+  }, [chartOnly, selected, wide]);
   function panel(index: number) {
     return {
       id: `${id}-panel-${index}`,
