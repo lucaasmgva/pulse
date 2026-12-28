@@ -739,6 +739,20 @@ test.describe("Candle inspection", () => {
     await expect(bars).toHaveCount(24);
     await button(page, "Full window · 120 candles").click();
     await button(page, "Line").click();
+    // Measure the first narrow layout, before the tab observer can catch up.
+    await expect(
+      page.getByRole("region", { name: "Market detail" }),
+    ).toHaveAttribute("data-wide", "true");
+    await page.evaluate(() => {
+      const measure = () => {
+        if (innerWidth !== 360) return;
+        window.removeEventListener("resize", measure);
+        document.documentElement.dataset.resizeWidth = String(
+          document.documentElement.scrollWidth,
+        );
+      };
+      window.addEventListener("resize", measure);
+    });
     await page.setViewportSize({ width: 360, height: 800 });
     await button(page, "Candles").press("Enter");
     await expect(button(page, "Candles")).toBeFocused();
@@ -748,6 +762,15 @@ test.describe("Candle inspection", () => {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-resize-width",
+      "360",
+    );
+    await expect(page.getByRole("tab", { name: "Chart" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(chart).toBeVisible();
     await page.clock.runFor(1000);
     expect(reads).toHaveLength(1);
     await page.clock.resume();

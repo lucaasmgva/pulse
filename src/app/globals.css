@@ -276,9 +276,16 @@ article[data-tone] figure svg {
   }
 }
 .demo-detail[data-wide="true"] {
-  grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
+  grid-template-columns: minmax(0, 7fr) minmax(min(320px, 50%), 3fr);
   @apply gap-y-3;
   .detail-quote {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The grid must fit even before ResizeObserver switches to tabs. */
+@container detail (width < 1056px) {
+  .demo-detail[data-wide="true"] > div {
     grid-column: 1 / -1;
   }
 }
