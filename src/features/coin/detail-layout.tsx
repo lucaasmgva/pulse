@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
+const wideThreshold = 1056;
+
 export function useDetailLayout(chartOnly: boolean) {
   const id = useId();
   const root = useRef<HTMLElement>(null);
@@ -10,11 +12,21 @@ export function useDetailLayout(chartOnly: boolean) {
   const [wide, setWide] = useState(false);
   const [selected, select] = useState(0);
   const compact = !chartOnly && !wide;
+  // Reserve the book column before the first paint, not one observer frame later.
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (chartOnly || !node) return;
+    const style = getComputedStyle(node);
+    const padding =
+      Number.parseFloat(style.paddingLeft) +
+      Number.parseFloat(style.paddingRight);
+    setWide(node.clientWidth - padding >= wideThreshold);
+  }, [chartOnly]);
   useLayoutEffect(() => {
     const node = root.current;
     if (chartOnly || !node) return;
     const observer = new ResizeObserver(([entry]) => {
-      const next = entry.contentRect.width >= 1056;
+      const next = entry.contentRect.width >= wideThreshold;
       if (next && tabs.current?.contains(document.activeElement)) {
         (selected ? book : chart).current?.focus({ preventScroll: true });
       } else if (!next && wide) {

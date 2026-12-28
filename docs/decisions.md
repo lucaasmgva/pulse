@@ -1,5 +1,11 @@
 # Decisions
 
+## 17.8 Reserve space before paint
+
+At 1280 px the hydrated chart briefly used 1,168 px before shrinking to 801 px. The observer-only layout showed tabs for one frame. Measure the initial content width (client width less horizontal padding) in a layout effect, then keep ResizeObserver for later changes, including fractional widths. This costs one synchronous measurement when the layout becomes eligible. Do not duplicate panel trees, hide shifts with clipping or infer the layout from the viewport. Keep the 1,056 px breakpoint and the narrow transition guard. Check the first frame in Playwright, separately from [E4 and the keyboard probe](testing.md#178-integrated-review).
+
+On compact charts only, tighten wrapped control and history gaps from 8 to 4 px. Retain 44 px targets, units, status and the original WebKit assertion. Revisit with changes to text length, chart sizing or the mobile dock.
+
 ## 17.7.1 Production depth remains off by default
 
 Do not reuse quote clearance or the loopback switch for public depth. Separate server-side approval from rollout so a depth-only rollback can keep approved charts available. This adds two configuration checks but no new client control, endpoint or socket. Local fixtures cover both outcomes, not a deployed environment. Revisit the [release conditions](live-data.md#production-depth) before any activation.

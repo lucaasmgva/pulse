@@ -227,7 +227,7 @@ function Series({
   return (
     <section
       aria-label="Candle history"
-      className="min-h-48 min-w-0 space-y-2 tabular-nums wrap-anywhere"
+      className="min-h-48 min-w-0 space-y-1 tabular-nums wrap-anywhere @md:space-y-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h2 className="text-base font-bold @md:text-xl">
@@ -521,7 +521,7 @@ export function Detail({
         {...(!chartOnly && chartPanel)}
         className="@container min-w-0 space-y-1"
       >
-        <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-center @md:justify-start @max-lg:[&_legend]:sr-only">
+        <div className="flex flex-wrap justify-center gap-x-5 gap-y-1 text-center @md:justify-start @md:gap-y-2 @max-lg:[&_legend]:sr-only">
           <fieldset className="min-w-0">
             <legend className="mb-1 text-sm font-medium">Chart type</legend>
             <div className="chart-segments">

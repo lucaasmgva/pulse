@@ -2,6 +2,8 @@
 
 ## Local depth
 
+The local rules below describe the original 17.7 path. For the separate hosted policy see [Production depth](#production-depth). In 17.8 all live tests used local doubles: E4 deliberately keeps depth off, while the depth fixtures exercise price, kline and visible book subscriptions on one socket. No exchange or hosted latency was measured. The last traded price is not the best bid, best ask, midpoint or spread. Demo offers are simulated, never Binance orders.
+
 17.7: the existing quote/chart clearance is not treated as depth approval. Depth is off by default. The server requires live selection, a loopback host, no Vercel environment and `PULSE_LOCAL_DEPTH=true`. Bind only to loopback. The demo cookie still wins. No production or preview activation. Revisit only after separate approval of source coverage, applicable rights and release. No new CSP host, REST book request or API key.
 
 Checked the [Spot stream specification](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams), [partial book payload](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md#partial-book-depth) and [market-only host](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md). The combined stream uses the lower-case symbol plus `@depth10` (nominally 1 second). Validate the stream name, generation, safe `lastUpdateId` and both decimal sides. At most ten levels per side; amounts and cumulative totals in base units, prices and spread in quote units. No inferred trades, alert inputs or continuous sequence requirement.

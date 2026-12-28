@@ -1,5 +1,30 @@
 import { expect, test } from "@playwright/test";
 
+test("wide demo detail reserves the book column on its first frame", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    function inspect() {
+      const detail = document.querySelector('[aria-label="Market detail"]');
+      if (!detail) return requestAnimationFrame(inspect);
+      Reflect.set(window, "firstDetail", {
+        wide: detail.getAttribute("data-wide"),
+        tabs: !!detail.querySelector('[role="tablist"]'),
+      });
+    }
+    requestAnimationFrame(inspect);
+  });
+  await page.goto("/coin/DEMO14USDT");
+  await page.getByRole("region", { name: "Order book" }).waitFor();
+  expect(await page.evaluate(() => Reflect.get(window, "firstDetail"))).toEqual(
+    {
+      wide: "true",
+      tabs: false,
+    },
+  );
+});
+
 for (const live of [false, true]) {
   for (const detail of [false, true]) {
     test(`paint live=${live} detail=${detail}`, async ({ page }) => {

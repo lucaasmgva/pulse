@@ -41,6 +41,60 @@ After `pnpm build`, start the demo with `pnpm start -H 127.0.0.1 -p 31851`. Use 
 
 Use Playwright page and locator screenshots without animations. The sequence is reproducible, not the exact clock or tick in each image. Refresh the [gallery](architecture.md#demo-gallery) when the interface changes.
 
+## 17.8 Integrated review
+
+Local only: `c50ceca` plus the uncommitted first-frame and compact spacing fixes and regression test. Build `mISIYiwGxJpQk3BJ7WtSt`, Windows 10.0.26300 x64, i7-1355U, Node 26.14.0, pnpm 12.26.0, Chromium 160.0.8195.19. No hosted request, CI or deployment check for these edits. The runner clock differs from the IDE date; identify runs by build and UUID.
+
+| Checkpoint    | Local result and evidence                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 17.1          | Pass: 38 baseline hashes verified, `f768f45`, matched E4 and capture protocols below.                                                                                                             |
+| 17.2          | Pass: SVG shares Recharts scales and UTC cursor; geometry, gaps, doji and closed revisions covered by unit tests.                                                                                 |
+| 17.3          | Pass: `diagnostics.e2e.ts` and `live.e2e.ts`, 1m/5m, 24/120, pointer, touch, keyboard, rolling inspection and no style-only refetch.                                                              |
+| 17.4          | Pass: exact decimal model, invalid input, deterministic book and replay; see model evidence below.                                                                                                |
+| 17.5          | Pass: 72 story captures, long values, empty sides and failure states, 48 scoped axe checks.                                                                                                       |
+| 17.6          | Pass after corrections: first-frame and narrow transitions, tabs, focus, resizing, favorites, alerts, search and return.                                                                          |
+| 17.7 / 17.7.1 | Pass with doubles: stale ACKs, rejection, timeout, rapid selection, reconnect, independent health, no residual depth, positive and negative deployment fixtures and demo isolation on both sides. |
+| 17.8          | Local checks passed. Review findings below are not field measurements or release approval.                                                                                                        |
+
+Frozen install and audit (no known vulnerabilities), `pnpm typecheck`, `pnpm lint` (133 files), `pnpm test` (161), `pnpm exec vitest run bench --testTimeout=5000` (15, not added to the unit total), demo `pnpm build`, `pnpm e2e --project=<browser> --max-failures=1 --reporter=list` (68 each in WebKit, Chromium and Firefox), `pnpm storybook:build`. No threshold changes. The local metadataBase warning remains.
+
+### Matched measurements
+
+Repeat the [17.1 protocol](#171-detail-baseline) unchanged, including the demo Burst exception. Final E4 `160aab98-27ac-4cb4-b111-4bed2c7798ef`, 5 batches, 40 valid trials, no failed rows, calibration 16.6–16.7 ms. Calm/Burst seed 42, separate demo and simulated live, no depth on the ordinary live double. Demo Calm medians in ms (five each); cold/warm refer to browser cache. Readiness proxy is the later of 120 rows and curve frame, not keyboard readiness or INP.
+
+| Width | Cold / warm / link    | Change from 17.1 (ms)    | CLS Home / cold / warm      |
+| ----- | --------------------- | ------------------------ | --------------------------- |
+| 360   | 361.4 / 181.1 / 103.9 | −151.1 / −135.0 / −107.7 | 0.00869 / 0.02800 / 0.03252 |
+| 1280  | 326.2 / 178.7 / 103.5 | −142.4 / −201.5 / −59.1  | 0.01238 / 0.01828 / 0.01828 |
+
+Link frames above 200 ms: 0/40 vs 19/40 before. No sample frame p95 above 25 ms (140 samples). Do not infer a sustained speedup: the two earlier builds had 1 and 3 slow links. Separate real-clock headless keyboard test (five per width): 390 median 289.9 [257.5, 615.3] ms (+3.6); 1440 median 306.6 [265.6, 318.4] (+31.0). Includes polling. Simulated live Calm 360 cold and warm CLS still 0.15950 vs 0.16869 before. Investigate mobile shifts, keyboard tails and byte costs in M18.
+
+JS transfer / decoded bytes: Home 316,870 / 1,108,651 (+1,439 / +3,978); cold detail 417,323 / 1,445,881 without the extra demo book chunk, 422,390 / 1,456,152 with it. Chart chunk 100,453 / 337,230. Warm external script transfer zero. All three byte review budgets were already exceeded. Home includes detail controls and depth transport markers in a shared chunk, but not the SVG plot or book table chunks. No Home depth subscription. Marker checks cannot assign all shared bytes to a feature.
+
+### Additional views and recovery
+
+Five rotated trials per row, four Home → DEMO14 → Home cycles per fresh context. Same paused Calm seed 42 clock as captures, Dark, reduced motion. Chromium CDP task and layout + style time during selection and 2.5 simulated seconds, not React-only cost. Nearest-rank median per trial then across trials. Heap is the median paired fourth minus first return after forced GC. One history read per entry, no extra style reads or sockets over 100 demo cycles.
+
+| Width and view      | Task ms | Layout + style ms | Heap change KiB |
+| ------------------- | ------: | ----------------: | --------------: |
+| 390 Line control    |   12.40 |              0.79 |        +1867.68 |
+| 390 Candles         |   28.96 |              2.98 |        +1781.18 |
+| 390 book only       |   14.02 |              1.93 |        +1771.20 |
+| 1440 Line + book    |   15.72 |              1.13 |        +1829.75 |
+| 1440 Candles + book |   37.74 |              3.72 |        +1767.26 |
+
+Heap grew in controls too. Four returns cannot establish a leak or a plateau; extend the run and inspect retained objects in M18. No historical baseline for new views. Earlier paused-clock script counters read zero and were discarded; final panel traces use CDP network events, not E4 byte accounting.
+
+The first local build `0dGGoDFeHKZHPQb5yT-ls` showed 1280 demo Calm cold CLS 0.21207 vs 0.01193 in 17.1. The chart shrank from 1,168 to 801 px after tabs appeared. A layout effect now reserves the column before paint. Intermediate build `TUDvTDQblbmKeu23pFNGs` measured 0.01866. WebKit then reported chart top 709 px against the existing <700 test (also 1/5 repeats); the trace showed stale text, not proof of a cause. Compact gaps now save 12 px. Original test passed 10/10 on the final build; ten separate probes measured 669 px. An early capture hit connection refused; the rerun waited for listening ports, not a longer measurement window.
+
+### Evidence and limits
+
+Local artifacts under `%TEMP%/pulse178-c50ceca`: root and `final/` are diagnostic builds, **`review/` is the accepted build**. `review/report.txt` retains 1.5 IQR flags; `comparison.json` pairs mode/profile/width/path with median, minimum, maximum, nearest-rank p95 and signed median difference in original units. Raw `entry-*.jsonl`, `usable.jsonl`, `panels.jsonl` and logs stay local. From the repository root run the saved `probe-ready.cjs`, `usable-ready.cjs`, `panels.cjs`, `ui/visual.cjs`, `zoom/visual.cjs` and `stories/visual.cjs` with Node sequentially in fresh evidence directories, not over originals. `compare.cjs` and `summarize.cjs` read the resulting files. Compare `demo-{390,1440}-{light,dark}-{home,detail}.png` with `%TEMP%/pulse171-f768f45` at 390 × 844 and 1440 × 926.
+
+Light/Dark/System: 360, 390, 768, 844 × 390 landscape, 1280 and 1440, 30 integrated captures, nine scoped axe scans. CSS zoom 200% at 1280/1440 adds 12 scans. No reported violations or horizontal document overflow. Emulation and CSS zoom are not physical devices or native browser zoom; manual screen-reader testing is unverified. The fixed dock can overlay content in tall mobile element screenshots; scroll to inspect the full plot and spread. Recheck on devices in M18.
+
+[Demo: 1440 px simultaneous candles and book](images/m17-demo-1440-candles.png) · [Demo: 768 px mirrored book](images/m17-demo-768-book.png). The two captures are different observations, not synchronized quotes.
+
 ## 17.7.1 Production depth policy
 
 Windows, Node 26.14.0, pnpm 12.26.0, `f6403cb` plus local changes, build `W2BZ8LxjbtutphdSTWagn`. Frozen install, audit (no known vulnerabilities), typecheck, lint, 161 Vitest tests, production and Storybook builds passed. One `pnpm e2e --project=<browser> --max-failures=1` run per browser: Chromium, Firefox and WebKit each passed 67/67. Loopback fixtures emulate production with depth approval (31738) and without it (31739), holding quote clearance and rollout on. The approved case repeats the local lifecycle and demo isolation checks. The other keeps candles working without depth commands or book UI. Unit tests independently omit and corrupt each gate.

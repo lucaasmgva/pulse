@@ -60,6 +60,9 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**17.8 · First paint.** Measure card content before paint rather than waiting for the first resize callback. One synchronous layout read avoids a full-width chart shrinking into two columns. Recheck [layout shifts and keyboard readiness](docs/testing.md#178-integrated-review) when sizing changes.
+**In one sentence:** Reserve space for the book before drawing the chart.
+
 **17.7 · Local live depth.** [Partial Top 10](docs/live-data.md#local-depth) shares the price socket instead of opening another connection. This bounds traffic but requires independent acknowledgements and freshness. Local fixtures exercise both modes. This first version was local only.
 
 **In one sentence:** A fresh order book says nothing about the age of a trade.
