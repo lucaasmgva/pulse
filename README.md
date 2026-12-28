@@ -2,15 +2,79 @@
 
 Track crypto markets, save pairs and catch price crossings in your browser, using Binance Spot data or a repeatable simulation.
 
-[Open Pulse](https://pulse-lyart-ten.vercel.app/) · [Demo gallery](docs/architecture.md#demo-gallery) · [Run locally](#run-locally) · [![Pulse checks on main](https://github.com/lucaasmgva/pulse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lucaasmgva/pulse/actions/workflows/ci.yml)
-
-![Pulse in dark mode with six simulated markets, prices, 24-hour changes and recent price traces](docs/images/dashboard.png)
-
-_Local demo · Calm · seed 42. Informational only, not investment advice._
+[Open Pulse](https://pulse-lyart-ten.vercel.app/) · [Charts & market views](#charts--market-views) · [Demo gallery](docs/architecture.md#demo-gallery) · [Run locally](#run-locally) · [![Pulse checks on main](https://github.com/lucaasmgva/pulse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lucaasmgva/pulse/actions/workflows/ci.yml)
 
 - Search the [screener](docs/architecture.md#screener), star a pair and open its [1m or 5m chart](docs/architecture.md#market-detail).
 - Check the age of each quote, even when the connection looks healthy.
 - Set a browser-local alert or switch to Burst to explore 300 simulated markets.
+
+## Charts & market views
+
+Local demo · Calm · seed 42 · DEMO14 / USDT. Simulated data, not investment advice.
+Select any screenshot to open it at full size. Desktop (1440 × 900) is on the left and mobile (390 × 844) on the right.
+
+### Dark mode
+
+**Market overview.** Each sparkline traces recent observations from this session. Select a card to open the pair, or inspect its sparkline without leaving the overview.
+
+<p>
+  <a href="docs/images/overview-desktop-dark.webp"><img width="76%" src="docs/images/overview-desktop-dark.webp" alt="Dark desktop overview with sparklines for six simulated markets"></a>
+  <a href="docs/images/overview-mobile-dark.webp"><img width="22%" src="docs/images/overview-mobile-dark.webp" alt="Dark mobile overview with the featured DEMO14 sparkline above the bottom navigation"></a>
+</p>
+
+**Line.** Follow closing prices across 120 one-minute intervals. The horizontal axis shows time in UTC.
+
+<p>
+  <a href="docs/images/line-desktop-dark.webp"><img width="76%" src="docs/images/line-desktop-dark.webp" alt="Dark desktop line chart of DEMO14 closes in USDT beside the order book"></a>
+  <a href="docs/images/line-mobile-dark.webp"><img width="22%" src="docs/images/line-mobile-dark.webp" alt="Dark mobile Chart tab showing 120 one-minute closes and a text summary"></a>
+</p>
+
+**Candles.** Inspect a candle to see its open, high, low and close. Both views show the last 24 one-minute candles.
+
+<p>
+  <a href="docs/images/candles-desktop-dark.webp"><img width="76%" src="docs/images/candles-desktop-dark.webp" alt="Dark desktop candlestick chart with a selected candle and its four prices"></a>
+  <a href="docs/images/candles-mobile-dark.webp"><img width="22%" src="docs/images/candles-mobile-dark.webp" alt="Dark mobile chart with 24 candles and a price tooltip"></a>
+</p>
+
+**Order Book.** Compare the ten best asks and bids on either side of the spread. The book sits beside the chart on wide screens and has its own tab on mobile.
+
+<p>
+  <a href="docs/images/book-desktop-dark.webp"><img width="76%" src="docs/images/book-desktop-dark.webp" alt="Dark desktop order book with asks, spread and bids beside five-minute candles"></a>
+  <a href="docs/images/book-mobile-dark.webp"><img width="22%" src="docs/images/book-mobile-dark.webp" alt="Dark mobile Order Book tab with simulated asks above the spread and bids below"></a>
+</p>
+
+<details>
+<summary><strong>Light mode · compare all four views</strong></summary>
+
+**Market overview**
+
+<p>
+  <a href="docs/images/overview-desktop-light.webp"><img width="76%" src="docs/images/overview-desktop-light.webp" alt="Light desktop overview with sparklines for six simulated markets"></a>
+  <a href="docs/images/overview-mobile-light.webp"><img width="22%" src="docs/images/overview-mobile-light.webp" alt="Light mobile overview with the featured DEMO14 sparkline above the bottom navigation"></a>
+</p>
+
+**Line**
+
+<p>
+  <a href="docs/images/line-desktop-light.webp"><img width="76%" src="docs/images/line-desktop-light.webp" alt="Light desktop line chart of DEMO14 closes in USDT beside the order book"></a>
+  <a href="docs/images/line-mobile-light.webp"><img width="22%" src="docs/images/line-mobile-light.webp" alt="Light mobile Chart tab showing 120 one-minute closes and a text summary"></a>
+</p>
+
+**Candles**
+
+<p>
+  <a href="docs/images/candles-desktop-light.webp"><img width="76%" src="docs/images/candles-desktop-light.webp" alt="Light desktop candlestick chart with a selected candle and its four prices"></a>
+  <a href="docs/images/candles-mobile-light.webp"><img width="22%" src="docs/images/candles-mobile-light.webp" alt="Light mobile chart with 24 candles and a price tooltip"></a>
+</p>
+
+**Order Book**
+
+<p>
+  <a href="docs/images/book-desktop-light.webp"><img width="76%" src="docs/images/book-desktop-light.webp" alt="Light desktop order book with asks, spread and bids beside five-minute candles"></a>
+  <a href="docs/images/book-mobile-light.webp"><img width="22%" src="docs/images/book-mobile-light.webp" alt="Light mobile Order Book tab with simulated asks above the spread and bids below"></a>
+</p>
+
+</details>
 
 ## Why the last price is not enough
 
@@ -59,6 +123,10 @@ pnpm start -H 127.0.0.1
 Open http://127.0.0.1:3000. Stop the server before running checks. See [tests and browser setup](docs/testing.md) and [demo vs live configuration](docs/architecture.md#source-selection).
 
 ## Decisions
+
+**Market gallery.** A single desktop screenshot hid the mobile tabs and chart controls. Pair lossless WebP captures by view and collapse the light set to keep the page shorter. The previews are small on phones, so each links to the original. Refresh the captures when the charts or navigation change.
+
+In one sentence: Compare layouts side by side and expand the same demo in light mode.
 
 **Home card navigation.** The pair name was a small target. Stretch its existing link over the card instead of adding a click handler or another tab stop. Keep the watchlist button and entire chart figure above the link. This preserves keyboard order and native link actions but makes quote text harder to select. Playwright checks mouse and touch targets; revisit stacking when adding controls.
 
@@ -120,7 +188,7 @@ In one sentence: Market navigation follows available screen space, not the price
 
 **16.2 · Market prices and history.** A rising ticker can have a falling sparkline. The signed badge compares the rolling 24h prices, while the line shows only the labelled observations or minute candles. A single blue SVG avoids implying that both windows agree and keeps Recharts off the overview. The detail shows the latest candle’s exact OHLC separately from the market quote. The DifferentWindows story illustrates the distinction. Revisit the labels if the history source or window changes. In one sentence: the badge, line and candle describe different measurements.
 
-**16.1 · Responsive overview.** Six equal panels pushed market search below the first desktop viewport. The overview now emphasizes the first visible pair in saved or editorial order and gives the sixth a full row on wide screens. CSS adapts one set of cards and shortcuts instead of mounting separate mobile and desktop trees. The 66rem table keeps the full width until the tools can fit beside it. Recheck this trade-off if the table columns or the six-card history budget change. The gallery above records the earlier layout.
+**16.1 · Responsive overview.** Six equal panels pushed market search below the first desktop viewport. The overview now emphasizes the first visible pair in saved or editorial order and gives the sixth a full row on wide screens. CSS adapts one set of cards and shortcuts instead of mounting separate mobile and desktop trees. The 66rem table keeps the full width until the tools can fit beside it. Recheck this trade-off if the table columns or the six-card history budget change. Compare the [earlier layout](docs/images/dashboard.png) with the [current overview](#dark-mode).
 
 **In one sentence:** Change the space each pair gets, not which pairs receive data.
 
