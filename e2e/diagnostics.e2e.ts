@@ -573,6 +573,9 @@ test.describe("Market shortcuts", () => {
     await page.getByRole("link", { name: "Details DEMO14 / USDT" }).tap();
     await expect(page.getByTestId("summary")).toBeVisible();
     await expect(jump("Screener")).toHaveCount(0);
+    await expect(
+      header.getByRole("navigation", { name: "Market shortcuts" }),
+    ).toHaveCSS("bottom", "0px");
     const chart = page.getByRole("slider", { name: "Inspect candle prices" });
     await chart.tap();
     await expect(page.getByRole("tooltip")).toContainText("UTC");

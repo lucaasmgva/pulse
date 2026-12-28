@@ -60,6 +60,10 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**Detail navigation.** Live detail left shortcuts at the top on phones. Reuse the Home dock and safe-area spacing instead of adding route-specific CSS. Keep the low-height fallback and revisit it if shortcut labels grow. The 48 px SVG return link replaces a font-dependent arrow; its label is visible on wider screens and accessible at every width. Playwright covers touch, keyboard and resizing, not physical devices.
+
+In one sentence: Market navigation follows available screen space, not the price source.
+
 **17.8 · First paint.** Measure card content before paint rather than waiting for the first resize callback. One synchronous layout read avoids a full-width chart shrinking into two columns. Recheck [layout shifts and keyboard readiness](docs/testing.md#178-integrated-review) when sizing changes.
 **In one sentence:** Reserve space for the book before drawing the chart.
 

@@ -128,7 +128,7 @@ export function MarketShell({
               <nav
                 aria-label="Market shortcuts"
                 className="market-links"
-                data-dock={demo || !!overview}
+                data-dock={mode !== "test" || !!overview}
               >
                 {destinations.map(([id, name, path]) => {
                   const home = id === "overview";

@@ -135,6 +135,42 @@ test.beforeEach(async ({ page }) => {
     });
   });
 });
+test.describe("Live market navigation", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("detail keeps the mobile dock and links back to markets", async ({
+    page,
+  }) => {
+    const home = "http://127.0.0.1:31738/";
+    const dock = page.getByRole("navigation", { name: "Market shortcuts" });
+    const back = page.getByRole("link", { name: "All markets", exact: true });
+    const checkDock = async () => {
+      await expect(dock).toHaveCSS("position", "fixed");
+      await expect(dock).toBeInViewport({ ratio: 1 });
+      await expect(dock).toHaveCSS("bottom", "0px");
+    };
+    await page.goto(`${home}coin/BTCUSDT`);
+    await checkDock();
+    await expect(back).toHaveCSS("width", "48px");
+    await expect(back).toHaveCSS("height", "48px");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(back.getByText("All markets")).toBeVisible();
+    await expect(dock).not.toHaveCSS("position", "fixed");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await dock.getByRole("link", { name: "Health" }).tap();
+    await expect(page.locator("#health")).toBeInViewport();
+    await checkDock();
+    await back.tap();
+    await expect(page).toHaveURL(home);
+    await checkDock();
+    await page
+      .getByRole("link", { name: /Details BTC/ })
+      .first()
+      .click();
+    await back.press("Enter");
+    await expect(page).toHaveURL(home);
+  });
+});
+
 test("production fixture without depth clearance stays chart-only", async ({
   page,
 }) => {

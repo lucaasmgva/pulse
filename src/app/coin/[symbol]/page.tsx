@@ -29,10 +29,21 @@ export default async function Coin(props: Props) {
       <Link
         tabIndex={0}
         href="/"
-        aria-label="← All markets"
-        className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-primary hover:underline focus-visible:outline-2"
+        aria-label="All markets"
+        className="inline-flex items-center rounded-xl bg-selection text-sm font-semibold text-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pr-3"
       >
-        <span className="grid size-11 place-items-center text-2xl">←</span>
+        <svg
+          aria-hidden="true"
+          className="size-12 p-2"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M20 12H4m7-7-7 7 7 7" />
+        </svg>
         <span className="hidden sm:inline">All markets</span>
       </Link>
       <p className="col-span-2 row-start-2 text-center text-xs text-muted-foreground sm:text-left">
