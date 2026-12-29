@@ -5,6 +5,10 @@ const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const text = (page: Page, value: string) =>
   page.getByText(value, { exact: true });
+async function openAdvanced(page: Page) {
+  const summary = page.getByText("Advanced simulation controls");
+  if (await summary.isVisible()) await summary.click();
+}
 async function scan(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
@@ -32,6 +36,7 @@ test("local demo recovers from silence, invalid data and disconnect without sock
   await expect(text(page, "Demo")).toBeVisible();
   await expect(text(page, "Local simulator")).toBeVisible();
   await expect(text(page, "Fresh")).toBeVisible();
+  await openAdvanced(page);
   await button(page, "Send invalid data").click();
   await expect(page.getByText(/Invalid messages: 1/)).toBeVisible();
   await button(page, "Simulate silence").click();
@@ -176,6 +181,7 @@ test("price card uses observed samples, preserves the last price and respects re
     `url(#${gradient})`,
   );
   await expect(card).toContainText("60 samples");
+  await openAdvanced(page);
   await button(page, "Disconnect").click();
   await expect(card).toContainText("Last known price");
   await expect(card).toContainText(/\d+\.\d{2} USDT/);
@@ -293,6 +299,7 @@ test("keyboard focus order and theme activation", async ({ page }) => {
     "Calm",
     "Burst",
     "Next seed",
+    "Advanced simulation controls",
     "Disconnect",
     "Simulate silence",
     "Send invalid data",
@@ -329,7 +336,9 @@ test("keyboard focus order and theme activation", async ({ page }) => {
             ? page.getByRole("searchbox")
             : name === "Movement"
               ? page.getByRole("combobox", { name: "Movement" })
-              : button(page, name);
+              : name === "Advanced simulation controls"
+                ? page.getByText(name)
+                : button(page, name);
     // Keep strict role/name resolution and sample both properties on the same node.
     await expect
       .poll(
@@ -348,6 +357,9 @@ test("keyboard focus order and theme activation", async ({ page }) => {
         "data-theme",
         name.toLowerCase(),
       );
+    }
+    if (name === "Advanced simulation controls") {
+      await page.keyboard.press("Enter");
     }
   }
   await page.emulateMedia({ colorScheme: "dark" });
@@ -506,6 +518,7 @@ test.describe("Market shortcuts", () => {
     const overview = page.getByRole("link", { name: "Market overview" });
     const cards = page.getByRole("article");
     const tip = page.getByRole("tooltip");
+    await openAdvanced(page);
     await button(page, "Disconnect").click();
     for (const [i, width] of [320, 360, 768, 1280, 1536].entries()) {
       await page.setViewportSize({ width, height: 800 });
@@ -564,6 +577,7 @@ test.describe("Market shortcuts", () => {
     await jump("Simulator").tap();
     await expect(page.locator("#controls")).toBeInViewport();
     await button(page, "Next seed").tap();
+    await openAdvanced(page);
     await button(page, "Disconnect").tap();
     await expect(header).toContainText("Demo · Disconnected");
     await jump("Health").tap();
@@ -923,6 +937,7 @@ test("detail shares the active feed, streams closes and preserves keyboard acces
   await expect(page.locator("figure path.recharts-line-curve")).toBeVisible();
   const old = await summary.innerText();
   await expect(summary).not.toHaveText(old, { timeout: 6000 });
+  await openAdvanced(page);
   await button(page, "Disconnect").click();
   await expect(page.getByText(/5m · No recent updates/)).toBeVisible();
   await button(page, "Reconnect").click();
@@ -956,6 +971,7 @@ test("demo book clears on disconnect, navigation and pair changes", async ({
     await expect(book).toContainText(`DEMO${n}USDT`);
     await expect(book.getByRole("table")).toHaveCount(2);
     if (n === 18) {
+      await openAdvanced(page);
       await button(page, "Disconnect").click();
       await expect(book.getByRole("status")).toHaveText("Disconnected");
       await expect(book.getByRole("table")).toHaveCount(0);
@@ -991,6 +1007,49 @@ test("server metadata, OG, CSP and invalid pair", async ({ page, request }) => {
   await expect(
     page.getByRole("heading", { name: "Demo market not found" }),
   ).toBeVisible();
+});
+test("mobile chart stays in place through history loading and feed silence", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pauseDemoClock(page);
+  const gate = Promise.withResolvers<void>();
+  await page.route("http://127.0.0.1:31725/api/klines?*", async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  const plot = page.locator(".recharts-wrapper");
+  const top = () =>
+    plot.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const loading = text(page, "Loading history…");
+  const banner = page.getByRole("banner");
+  let pendingTop: number;
+  try {
+    await page.goto("/coin/DEMO14USDT");
+    await expect(loading).toBeVisible();
+    await expect(plot).toBeVisible();
+    await expect(banner).not.toContainText("No recent updates");
+    pendingTop = await top();
+    expect(pendingTop).toBeLessThan(700);
+  } finally {
+    gate.resolve();
+  }
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(16);
+      return page.getByTestId("summary").textContent();
+    })
+    .toContain("120 candles");
+  await expect(loading).toBeHidden();
+  await expect(banner).toContainText("Demo · Connected");
+  await expect(banner).not.toContainText("No recent updates");
+  expect(await top()).toBe(pendingTop);
+  await openAdvanced(page);
+  await button(page, "Simulate silence").click();
+  await page.clock.runFor(600);
+  await expect(banner).toContainText("No recent updates");
+  await expect(plot).toBeVisible();
+  expect(await top()).toBe(pendingTop);
 });
 test("late history, failure and interval recovery", async ({ page }) => {
   await pauseDemoClock(page);
@@ -1219,6 +1278,7 @@ test("catalog, keyboard scrolling and stable order under burst", async ({
   expect(await clock.getAttribute("datetime")).toBe(fixedAt);
   await expect(first.locator("th")).toHaveText(id);
   await expect(price).toBeFocused();
+  await openAdvanced(page);
   await button(page, "Disconnect").click();
   await expect(first).toContainText("Stale");
   await scan(page);

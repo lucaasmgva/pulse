@@ -277,8 +277,10 @@ export function PriceCard({
             >
               {status[state]} ·{" "}
               {data.ageSeconds === null
-                ? "Unknown age"
-                : `Received ${data.ageSeconds}s ago`}
+                ? "Age unknown"
+                : data.ageSeconds < 1
+                  ? "Just received"
+                  : `Received ${data.ageSeconds}s ago`}
             </span>
           )}
         </footer>

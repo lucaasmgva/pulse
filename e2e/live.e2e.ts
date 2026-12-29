@@ -275,7 +275,7 @@ for (const [mode, port] of [
       .toEqual(["SUBSCRIBE", "UNSUBSCRIBE"]);
     expect(connections.get(page)).toBe(1);
     expect(reads.length).toBeGreaterThan(0);
-    await page.getByRole("button", { name: "Return to demo" }).click();
+    await page.getByRole("button", { name: "Try demo" }).click();
     await expect(page.getByText("Demo controls")).toBeVisible();
     const baseline = await count();
     const browserReads = reads.length;
@@ -319,7 +319,7 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
     "Live · Binance · Connected",
   );
   await expect(
-    page.getByRole("button", { name: "Return to demo" }),
+    page.getByRole("button", { name: "Try demo" }),
   ).toHaveAccessibleDescription(/simulated prices.*watchlist and alerts/);
   await page.getByRole("button", { name: "Watchlist BTC / USDT" }).click();
   await expect(
@@ -331,7 +331,7 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await expect(page.locator("figcaption")).toContainText(
     "Binance closing prices",
   );
-  await page.getByRole("button", { name: "Return to demo" }).click();
+  await page.getByRole("button", { name: "Try demo" }).click();
   await expect(page.getByText("Demo controls")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Try Binance" }),
@@ -599,7 +599,7 @@ test("snapshot age is not tick age; hidden minutes and a 429 do not cause replay
   });
   const card = page.getByRole("article");
   await expect(card.getByRole("img")).toBeVisible();
-  await expect(card).toContainText("Unknown age");
+  await expect(card).toContainText("Age unknown");
   const visible = (show: boolean) =>
     page.evaluate((show) => {
       Object.defineProperty(document, "visibilityState", {
@@ -715,7 +715,7 @@ test("filtering cancels pending card history and demo does not resume it", async
   } finally {
     release();
   }
-  await page.getByRole("button", { name: "Return to demo" }).click();
+  await page.getByRole("button", { name: "Try demo" }).click();
   await expect(page.getByRole("article")).toHaveCount(6);
   expect(count).toBe(1);
 });
@@ -1025,9 +1025,7 @@ for (const scenario of ["missing", "malformed", "network", "timeout"]) {
       "Live · Binance · Unavailable",
     );
     await expect(page.getByRole("navigation")).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Return to demo" }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try demo" })).toBeVisible();
     await page.setExtraHTTPHeaders({});
     await page.getByRole("button", { name: "Retry Binance" }).click();
     await expect(page.getByRole("article")).toContainText("101.00");

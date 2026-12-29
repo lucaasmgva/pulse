@@ -221,6 +221,8 @@ test("demo crosses once away from the watchlist across routes and intervals", as
   await expect(panel.getByText(/3\/3 items accepted/)).toBeVisible();
   await expect(button("Run crossing")).toBeDisabled();
   await expect(panel.getByText(/Triggered/)).toHaveCount(1);
+  const advanced = page.getByText("Advanced simulation controls");
+  if (await advanced.isVisible()) await advanced.click();
   await button("Disconnect").click();
   await expect(panel.getByText(/Triggered/)).toBeVisible();
   await button("Reconnect").click();
@@ -254,6 +256,8 @@ test("demo crosses once away from the watchlist across routes and intervals", as
     .selectOption("below");
   await button("Save changes").click();
   await expect(panel.getByText(/≤ 90.50 USDT/)).toBeVisible();
+  const adv2 = page.getByText("Advanced simulation controls");
+  if (await adv2.isVisible()) await adv2.click();
   await button("Disconnect").click();
   await expect(panel.getByText(/Pending/)).toBeVisible();
   await button("Remove").click();

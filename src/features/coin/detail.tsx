@@ -234,9 +234,12 @@ function Series({
       className="min-h-48 min-w-0 space-y-1 tabular-nums wrap-anywhere @md:space-y-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-1">
-        <h2 className="text-base font-bold @md:text-xl">
-          {candles ? "Candles" : "Candle closes"} · USDT
-        </h2>
+        <div className="flex min-h-11 flex-col justify-center @md:min-h-12">
+          <h2 className="text-base font-bold @md:text-xl">
+            {candles ? "Candles" : "Candle closes"} · USDT
+          </h2>
+          {history.isFetching && <p className="leading-5">Loading history…</p>}
+        </div>
         <Button
           type="button"
           className="min-h-11 border-transparent bg-transparent px-2 text-sm text-primary"
@@ -253,7 +256,6 @@ function Series({
                 : "Show chart"}
         </Button>
       </div>
-      {history.isFetching && <p>Loading history…</p>}
       {history.isError && (
         <div>
           <p>History unavailable. Displaying observed candles only.</p>
@@ -279,7 +281,7 @@ function Series({
       <p className="text-sm text-muted-foreground">
         {session.live ? "Binance candles" : "Simulated candles"} · {interval} ·{" "}
         {stale ? "No recent updates" : "Streaming"} ·{" "}
-        {age === null ? "Unknown age" : `${age}s since observation`}
+        {age === null ? "Age unknown" : `${age}s since observation`}
       </p>
       {first && latest ? (
         <>
@@ -415,7 +417,7 @@ export function InitialDetail({
         live={live}
         open={row?.open}
         close={row?.close}
-        age={row ? "Snapshot · Unknown age" : "Waiting for price data"}
+        age={row ? "Snapshot · Age unknown" : "Waiting for price data"}
       />
       <div>
         <p>Loading market detail…</p>

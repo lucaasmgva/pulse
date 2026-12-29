@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "@/components/ui/button";
+import type { Dashboard } from "./dashboard-data";
 import type { Reading } from "./diagnostic-session";
 
 export type ShellSlots = {
@@ -14,6 +15,8 @@ export type ShellSlots = {
   children: ReactNode;
   available: boolean;
 };
+
+export type SessionProps = { snapshot: Dashboard; shell: ShellSlots };
 
 type Props = Omit<ShellSlots, "children"> & {
   title: ReactNode;
@@ -60,7 +63,7 @@ function SourceSwitch({ demo }: { demo: boolean }) {
           location.assign("/");
         }}
       >
-        {demo ? "Try Binance" : "Return to demo"}
+        {demo ? "Try Binance" : "Try demo"}
       </Button>
       <p
         id="switch-help"
@@ -213,11 +216,11 @@ export function MarketShell({
             )}
           </div>
           <p
-            className={
+            className={`max-sm:flex-[1_1_9rem] max-sm:text-end ${
               connection === "Connected" && !quiet
                 ? "text-sm font-medium text-muted-foreground"
                 : "text-sm font-medium text-caution"
-            }
+            }`}
           >
             {source} · {connection}
             {quiet ? " · No recent updates" : ""}

@@ -114,9 +114,6 @@ body {
       &:not([data-watchlist]) > :first-child:nth-last-child(n + 5) {
         grid-row: span 2;
       }
-      &:not([data-watchlist]) > :nth-child(6) {
-        grid-column: 1 / -1;
-      }
     }
   }
 }
