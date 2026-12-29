@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { bootstrap } from "@/features/feed/bootstrap";
-import { Diagnostics } from "@/features/feed/diagnostics";
+import { MarketSessionRoot } from "@/features/feed/market-session-root";
 import { readTheme } from "./theme";
 import { ThemePicker } from "./theme-picker";
 import "./globals.css";
@@ -28,7 +28,7 @@ export default async function RootLayout({
       className="bg-background text-foreground"
     >
       <body className="flex min-h-dvh flex-col bg-mobile px-4 min-[390px]:px-5 md:bg-background md:px-8 rail:pl-[calc(var(--spacing-rail)+2rem)] min-[90rem]:pr-10 min-[90rem]:pl-[calc(var(--spacing-rail)+2.5rem)]">
-        <Diagnostics
+        <MarketSessionRoot
           depth={depth}
           snapshot={snapshot}
           intercepted={intercepted}
@@ -36,7 +36,7 @@ export default async function RootLayout({
           appearance={<ThemePicker initial={theme} />}
         >
           {children}
-        </Diagnostics>
+        </MarketSessionRoot>
         <footer className="mt-auto space-y-1 border-t border-border py-6 text-center text-sm text-muted-foreground">
           <p>Informational only, not investment advice</p>
           <p>

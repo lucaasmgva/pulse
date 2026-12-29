@@ -294,11 +294,11 @@ export function startDemo(
     },
     freshness(key: string) {
       const stamp = stamps.get(key);
-      if (!stamp) return "Unknown age";
+      if (!stamp) return "Age unknown";
       if (stamp.snapshot)
         return stamp.epoch === epoch
-          ? "Snapshot · Unknown age"
-          : "Snapshot · Stale · Unknown age";
+          ? "Snapshot · Age unknown"
+          : "Snapshot · Stale · Age unknown";
       const elapsed = Math.max(0, sampledAt - stamp.at);
       const state =
         stamp.epoch !== epoch
@@ -306,7 +306,11 @@ export function startDemo(
           : elapsed > 10000
             ? "No recent updates"
             : "Fresh";
-      return `Feed · ${state} · Received ${Math.floor(elapsed / 1000)}s ago`;
+      const age =
+        elapsed < 1000
+          ? "Just received"
+          : `Received ${Math.floor(elapsed / 1000)}s ago`;
+      return `Feed · ${state} · ${age}`;
     },
     view: market.view,
     hydrate(snapshot: Dashboard) {

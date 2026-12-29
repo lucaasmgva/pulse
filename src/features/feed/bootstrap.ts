@@ -2,12 +2,12 @@ import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { pairFor } from "../coin/candles";
 import { readDashboard } from "./dashboard-server";
-import { depthEnabled, interceptedTransport, localLive } from "./mode";
+import { depthEnabled, interceptedTransport, liveEnabled } from "./mode";
 
 export const bootstrap = cache(async () => {
   const h = await headers();
   const intercepted = interceptedTransport(h);
-  const available = !intercepted && localLive(h.get("host"));
+  const available = !intercepted && liveEnabled(h.get("host"));
   const live = available && (await cookies()).get("pulse-demo")?.value !== "1";
   const snapshot = live
     ? await readDashboard(

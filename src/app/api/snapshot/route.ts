@@ -3,13 +3,13 @@ import {
   marketText,
   readDashboard,
 } from "../../../features/feed/dashboard-server";
-import { localLive } from "../../../features/feed/mode";
+import { liveEnabled } from "../../../features/feed/mode";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const profile = params.get("profile");
   if (
-    localLive(request.headers.get("host")) &&
+    liveEnabled(request.headers.get("host")) &&
     !/(?:^|;\s*)pulse-demo=1(?:;|$)/.test(request.headers.get("cookie") ?? "")
   ) {
     if (params.size !== 1 || profile !== "calm")

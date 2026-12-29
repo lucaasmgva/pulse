@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { interceptedTransport, localLive } from "./features/feed/mode";
+import { interceptedTransport, liveEnabled } from "./features/feed/mode";
 
 const binanceWs = "wss://data-stream.binance.vision";
 const binanceRest = "https://data-api.binance.vision";
@@ -8,7 +8,7 @@ export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
   const live =
-    localLive(request.headers.get("host")) &&
+    liveEnabled(request.headers.get("host")) &&
     request.cookies.get("pulse-demo")?.value !== "1";
   const test = interceptedTransport(request.headers);
 

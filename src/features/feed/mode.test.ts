@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { depthEnabled, interceptedTransport, localLive } from "./mode";
+import { depthEnabled, interceptedTransport, liveEnabled } from "./mode";
 
 it("keeps local depth opt-in on loopback and ignores it on Vercel", () => {
   vi.stubEnv("PULSE_PUBLIC_DEPTH", undefined);
@@ -47,7 +47,7 @@ it("requires live mode, both approvals and an explicit production release", () =
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("VERCEL_URL", host);
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "preview/binance-live");
-  expect(localLive(host)).toBe(true);
+  expect(liveEnabled(host)).toBe(true);
   expect(depthEnabled(host)).toBe(false);
   vi.stubEnv("VERCEL", undefined);
   expect(depthEnabled("localhost")).toBe(false);
@@ -82,7 +82,7 @@ it("limits non-hosted live mode to explicit loopback hosts", () => {
   vi.stubEnv("VERCEL", undefined);
   vi.stubEnv("PULSE_MODE", "live");
   for (const host of ["localhost", "127.0.0.1:31725", "[::1]:3000"]) {
-    expect(localLive(host)).toBe(true);
+    expect(liveEnabled(host)).toBe(true);
   }
   for (const host of [
     null,
@@ -90,10 +90,10 @@ it("limits non-hosted live mode to explicit loopback hosts", () => {
     "127.0.0.1.example",
     "example.org",
   ]) {
-    expect(localLive(host)).toBe(false);
+    expect(liveEnabled(host)).toBe(false);
   }
   vi.stubEnv("PULSE_MODE", undefined);
-  expect(localLive("localhost")).toBe(false);
+  expect(liveEnabled("localhost")).toBe(false);
 });
 
 it("rejects malformed approvals and unknown hosted environments", () => {
@@ -102,14 +102,14 @@ it("rejects malformed approvals and unknown hosted environments", () => {
   vi.stubEnv("PULSE_MODE", "live");
   for (const value of ["", "1", "TRUE", "true "]) {
     vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", value);
-    expect(localLive("example.org")).toBe(false);
+    expect(liveEnabled("example.org")).toBe(false);
   }
   vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", "true");
   for (const env of [undefined, "development", "preview"]) {
     vi.stubEnv("VERCEL_ENV", env);
     vi.stubEnv("VERCEL_GIT_COMMIT_REF", "preview/binance-live");
     vi.stubEnv("VERCEL_URL", "example.org");
-    expect(localLive("example.org")).toBe(false);
+    expect(liveEnabled("example.org")).toBe(false);
   }
 });
 
@@ -121,18 +121,18 @@ it("restricts previews to the designated branch and deployment", () => {
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "preview/binance-live");
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("PULSE_MODE", "live");
-  expect(localLive(host)).toBe(true);
-  expect(localLive("example.com")).toBe(false);
-  expect(localLive("localhost")).toBe(false);
+  expect(liveEnabled(host)).toBe(true);
+  expect(liveEnabled("example.com")).toBe(false);
+  expect(liveEnabled("localhost")).toBe(false);
   vi.stubEnv("PULSE_MODE", "demo");
-  expect(localLive(host)).toBe(false);
+  expect(liveEnabled(host)).toBe(false);
   vi.stubEnv("PULSE_MODE", "live");
   vi.stubEnv("VERCEL_ENV", "production");
-  expect(localLive(host)).toBe(false);
+  expect(liveEnabled(host)).toBe(false);
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "main");
   vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", "true");
-  expect(localLive(host)).toBe(false);
+  expect(liveEnabled(host)).toBe(false);
 });
 
 it("requires both live selection and redistribution clearance in production", () => {
@@ -141,13 +141,13 @@ it("requires both live selection and redistribution clearance in production", ()
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("PULSE_MODE", "live");
   vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", undefined);
-  expect(localLive(host)).toBe(false);
+  expect(liveEnabled(host)).toBe(false);
   vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", "false");
-  expect(localLive(host)).toBe(false);
+  expect(liveEnabled(host)).toBe(false);
   vi.stubEnv("PULSE_REDISTRIBUTION_APPROVED", "true");
-  expect(localLive(host)).toBe(true);
+  expect(liveEnabled(host)).toBe(true);
   vi.stubEnv("PULSE_MODE", "demo");
-  expect(localLive(host)).toBe(false);
+  expect(liveEnabled(host)).toBe(false);
   vi.stubEnv("PULSE_MODE", undefined);
-  expect(localLive(host)).toBe(false);
+  expect(liveEnabled(host)).toBe(false);
 });

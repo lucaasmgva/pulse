@@ -1,5 +1,5 @@
 export function depthEnabled(host: string | null) {
-  if (!localLive(host)) return false;
+  if (!liveEnabled(host)) return false;
   if (!process.env.VERCEL) return process.env.PULSE_LOCAL_DEPTH === "true";
   // Quote clearance alone never grants depth. Keep previews chart-only.
   return (
@@ -20,7 +20,7 @@ export function interceptedTransport(headers: Pick<Headers, "get">) {
   );
 }
 
-export function localLive(host: string | null) {
+export function liveEnabled(host: string | null) {
   if (process.env.PULSE_MODE !== "live") return false;
   if (process.env.VERCEL) {
     if (process.env.VERCEL_ENV === "production") {
