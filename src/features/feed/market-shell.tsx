@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   type ReactNode,
   useEffect,
@@ -6,9 +7,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { ErrorBoundary } from "@/components/error-boundary";
 import { Button } from "@/components/ui/button";
 import type { Dashboard } from "./dashboard-data";
 import type { Reading } from "./diagnostic-session";
+import { ScreenFallback } from "./session-fallback";
 
 export type ShellSlots = {
   appearance: ReactNode;
@@ -87,6 +90,7 @@ export function MarketShell({
   ready,
 }: Props) {
   const demo = mode === "demo";
+  const path = usePathname();
   const [search, setSearch] = useState("");
   const previousOverview = useRef(overview);
   const rowOrigin = useRef<string | null>(null);
@@ -242,7 +246,9 @@ export function MarketShell({
         className="@container grid min-w-0 grid-cols-1 gap-section py-section"
       >
         {title}
-        {children}
+        <ErrorBoundary resetKey={path} fallback={ScreenFallback}>
+          {children}
+        </ErrorBoundary>
       </main>
     </>
   );

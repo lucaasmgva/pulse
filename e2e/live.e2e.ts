@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { checkSixCards } from "./market-grid";
 
 test.use({ baseURL: "http://127.0.0.1:31726" });
 test("exact market precedes substring unless a column is explicitly selected", async ({
@@ -351,6 +352,15 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await expect(page.getByText("Demo controls")).toHaveCount(0);
   expect(violations).toEqual([]);
 });
+test("six cards form two desktop rows in Live", async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-live-case": "six" });
+  await page.goto("/?controlled=1");
+  await page.locator("#screener").waitFor();
+  await expect(page.locator(".market-grid")).not.toContainText(
+    "Loading Binance candles",
+  );
+  await checkSixCards(page);
+});
 test("paging A to B to A preserves the accepted tick without a new observation", async ({
   page,
 }) => {
@@ -600,6 +610,9 @@ test("snapshot age is not tick age; hidden minutes and a 429 do not cause replay
   const card = page.getByRole("article");
   await expect(card.getByRole("img")).toBeVisible();
   await expect(card).toContainText("Age unknown");
+  await expect(card.locator("footer span:last-child")).toHaveText(
+    "Age unknown",
+  );
   const visible = (show: boolean) =>
     page.evaluate((show) => {
       Object.defineProperty(document, "visibilityState", {
@@ -756,10 +769,16 @@ test("watchlist keeps each overview curve and tone after reordering and reload",
   const blue = await color(0);
   const violet = await color(1);
   expect(violet).not.toBe(blue);
-  const priceSize = await cards
-    .first()
-    .locator(".quote-value")
-    .evaluate((el) => getComputedStyle(el).fontSize);
+  const firstPriceSize = () =>
+    cards
+      .first()
+      .locator(".quote-value")
+      .evaluate((el) => getComputedStyle(el).fontSize);
+  const compactSize = await firstPriceSize();
+  await expect(cards.nth(1).locator(".quote-value")).toHaveCSS(
+    "font-size",
+    compactSize,
+  );
   const points = (slot: number) =>
     cards.nth(slot).locator("polyline").getAttribute("points");
   const btc = await points(0);
@@ -774,6 +793,10 @@ test("watchlist keeps each overview curve and tone after reordering and reload",
   await watchlist.click();
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toHaveAccessibleName("ETH / USDT");
+  const priceSize = await firstPriceSize();
+  expect(Number.parseFloat(priceSize)).toBeGreaterThan(
+    Number.parseFloat(compactSize),
+  );
   for (const [index, card] of (await cards.all()).entries()) {
     const tone = index === 0 ? violet : blue;
     await expect(card.locator("polyline")).toHaveCSS("stroke", tone);
@@ -787,6 +810,7 @@ test("watchlist keeps each overview curve and tone after reordering and reload",
   }
   await page.getByRole("button", { name: "Show all pairs" }).click();
   await expect(cards).toHaveCount(6);
+  expect(await firstPriceSize()).toBe(compactSize);
   expect(await color(1)).toBe(violet);
   await watchlist.click();
   async function expectDetailTone(tone: string) {
@@ -962,7 +986,7 @@ test("local curve starts over after reconnect without losing the last known quot
   if (!socket) throw Error("No fixture socket");
   socket.tick();
   socket.tick();
-  await expect(card).toContainText("2 observed");
+  await expect(card).toContainText("History unavailable · 2 session samples");
   await expect(card.getByRole("img")).toBeVisible();
   socket.drop();
   await expect(card).toContainText("Last known price");
@@ -970,10 +994,10 @@ test("local curve starts over after reconnect without losing the last known quot
   await expect(card).toContainText("Binance feed");
   await expect.poll(() => controlled.get(page) !== socket).toBe(true);
   controlled.get(page)?.tick();
-  await expect(card).toContainText("1 observed");
+  await expect(card).toContainText("History unavailable · 1 session sample");
   await expect(card.getByRole("img")).toHaveCount(0);
   controlled.get(page)?.tick();
-  await expect(card).toContainText("2 observed");
+  await expect(card).toContainText("History unavailable · 2 session samples");
   await expect(card.getByRole("img")).toBeVisible();
 });
 test("history gaps fall back to session prices without mixing series", async ({

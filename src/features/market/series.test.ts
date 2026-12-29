@@ -1,5 +1,23 @@
 import { expect, it } from "vitest";
-import { append, change, formatPrice, geometry, limit } from "./series";
+import {
+  append,
+  change,
+  formatPrice,
+  geometry,
+  limit,
+  sessionLabel,
+} from "./series";
+
+it("labels only the displayed session window and retains history failures", () => {
+  expect(sessionLabel(0, false)).toBe("Waiting for samples");
+  expect(sessionLabel(1, false)).toBe("1 session sample");
+  expect(sessionLabel(15, false)).toBe("15 session samples");
+  expect(sessionLabel(limit, false)).toBe("60 session samples");
+  expect(sessionLabel(limit + 1, false)).toBe("60 session samples");
+  expect(sessionLabel(15, true)).toBe(
+    "History unavailable · 15 session samples",
+  );
+});
 
 it("preserves small quotes and formats native magnitudes without a dollar sign", () => {
   expect(formatPrice(0.00000000123)).toBe("0.00000000123");

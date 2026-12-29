@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { checkSixCards } from "./market-grid";
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
@@ -135,13 +136,13 @@ test("returning before another tick keeps the quote source without keeping its c
   await page.goto("/");
   await page.locator("#screener").waitFor();
   const card = page.getByRole("article", { name: "DEMO14 / USDT" });
-  await expect(card).toContainText("1 observed");
+  await expect(card.locator("figcaption")).toHaveText("1 session sample");
   const price = await card.locator(".quote-value").innerText();
   await button(page, "Watchlist (0)").click();
   await expect(card).toHaveCount(0);
   await button(page, "Show all pairs").click();
   await page.clock.runFor(1000);
-  await expect(card).toContainText("0 observed");
+  await expect(card.locator("figcaption")).toHaveText("Waiting for samples");
   expect(await card.locator(".quote-value").innerText()).toBe(price);
   await expect(card).toContainText("Simulated feed");
   await expect(card).toContainText("Received 1s ago");
@@ -169,9 +170,9 @@ test("price card uses observed samples, preserves the last price and respects re
   await expect(favorite).toHaveAttribute("aria-pressed", "false");
   await expect(card).toContainText("Rolling 24h");
   // Calm seed 42 delivers DEMO14 at 0 and 1,400 ms. Run every intervening tick.
-  await expect(card).toContainText("1 observed");
+  await expect(card.locator("figcaption")).toHaveText("1 session sample");
   await page.clock.runFor(1600);
-  await expect(card).toContainText("2 observed");
+  await expect(card.locator("figcaption")).toHaveText("2 session samples");
   await expect(card.getByRole("img")).toBeVisible({ timeout: 8000 });
   const chart = card.getByRole("img");
   const gradient = await chart.locator("linearGradient").getAttribute("id");
@@ -180,7 +181,7 @@ test("price card uses observed samples, preserves the last price and respects re
     "fill",
     `url(#${gradient})`,
   );
-  await expect(card).toContainText("60 samples");
+  await expect(chart).toHaveAccessibleName(/across 2 observations\./);
   await openAdvanced(page);
   await button(page, "Disconnect").click();
   await expect(card).toContainText("Last known price");
@@ -252,6 +253,30 @@ async function openPopulatedDashboard(page: Page) {
   await expect(page.getByRole("article").getByRole("slider")).toHaveCount(6);
   await page.clock.resume();
 }
+
+test("card age follows elapsed whole seconds without another observation", async ({
+  page,
+}) => {
+  await pauseDemoClock(page);
+  await page.goto("/");
+  const card = page.getByRole("article", { name: "DEMO14 / USDT" });
+  await expect(card).toContainText("1 session sample");
+  await openAdvanced(page);
+  await button(page, "Simulate silence").click();
+  const age = card.locator("footer");
+  await expect(age).toContainText("Just received");
+  await page.clock.runFor(999);
+  await expect(age).toContainText("Just received");
+  await page.clock.runFor(1);
+  await expect(age).toContainText("Received 1s ago");
+  await page.clock.runFor(4000);
+  await expect(age).toContainText("Last known price · Received 5s ago");
+});
+
+test("six cards form two desktop rows in Demo", async ({ page }) => {
+  await openPopulatedDashboard(page);
+  await checkSixCards(page);
+});
 
 test("keyboard focus order and theme activation", async ({ page }) => {
   const errors: string[] = [];
@@ -1041,12 +1066,34 @@ test("mobile chart stays in place through history loading and feed silence", asy
     })
     .toContain("120 candles");
   await expect(loading).toBeHidden();
+  const visibleHeight = await plot.evaluate((wrapper) => {
+    const svg = wrapper.querySelector("svg");
+    const clip = svg?.querySelector("clipPath rect");
+    const dock = document.querySelector(".market-links");
+    if (!svg || !clip || !dock) throw Error("Missing plot or navigation");
+    const y = svg.getBoundingClientRect().top + Number(clip.getAttribute("y"));
+    let top = Math.max(y, 0);
+    let bottom = Math.min(
+      innerHeight,
+      dock.getBoundingClientRect().top,
+      y + Number(clip.getAttribute("height")),
+    );
+    for (let el: Element | null = wrapper; el; el = el.parentElement) {
+      if (getComputedStyle(el).overflowY === "visible") continue;
+      const bounds = el.getBoundingClientRect();
+      top = Math.max(top, bounds.top);
+      bottom = Math.min(bottom, bounds.bottom);
+    }
+    return bottom - top;
+  });
+  expect(visibleHeight).toBeGreaterThanOrEqual(160);
   await expect(banner).toContainText("Demo · Connected");
   await expect(banner).not.toContainText("No recent updates");
   expect(await top()).toBe(pendingTop);
   await openAdvanced(page);
   await button(page, "Simulate silence").click();
-  await page.clock.runFor(600);
+  // Exceed the 3 s silence limit and allow the next 200 ms health sample.
+  await page.clock.runFor(3000 + 2 * 200);
   await expect(banner).toContainText("No recent updates");
   await expect(plot).toBeVisible();
   expect(await top()).toBe(pendingTop);

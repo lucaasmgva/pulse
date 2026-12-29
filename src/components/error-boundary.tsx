@@ -4,6 +4,7 @@ import { Component, type ComponentType, type ReactNode } from "react";
 
 type Props = {
   children: ReactNode;
+  resetKey?: string;
   fallback: ComponentType<{ reset: () => void }>;
 };
 
@@ -14,6 +15,16 @@ export class ErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(error: Error): State {
     return { error };
+  }
+
+  componentDidUpdate(previous: Props, state: State) {
+    if (
+      state.error &&
+      this.state.error &&
+      previous.resetKey !== this.props.resetKey
+    ) {
+      this.setState({ error: null });
+    }
   }
 
   render() {

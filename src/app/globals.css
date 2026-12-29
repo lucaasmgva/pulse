@@ -111,7 +111,7 @@ body {
       > * {
         grid-column: span 4;
       }
-      &:not([data-watchlist]) > :first-child:nth-last-child(n + 5) {
+      &:not([data-watchlist])[data-count="5"] > :first-child {
         grid-row: span 2;
       }
     }
@@ -235,15 +235,41 @@ article[data-tone] figure svg {
     }
   }
 }
-@media (width >= 75rem) {
-  @container (width >= 57rem) {
-    .market-grid:not([data-watchlist]) > :nth-child(6) [data-slot="card"] {
-      @apply grid items-center gap-x-5;
-      grid-template-columns: 1fr 2fr 1fr;
-      footer {
-        @apply flex-col border-0 pt-0;
-      }
+/* Query the board, not the individual article around each quote. */
+main:has(.market-grid) {
+  container-name: board;
+}
+@container board (width >= 44rem) {
+  .market-grid[data-count="6"]:not([data-watchlist]) > :first-child {
+    .spark {
+      margin-inline: 0;
+      width: 100%;
     }
+    .quote-body {
+      @apply min-h-0 gap-2;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    .quote-value {
+      @apply text-xl;
+    }
+    figure :is(svg, div) {
+      @apply h-auto min-h-12;
+    }
+    figure svg,
+    figure > [aria-hidden] {
+      @apply h-12;
+    }
+  }
+}
+@media (width < 40rem) {
+  body:has(.detail-layout) > header {
+    @apply py-1;
+  }
+  main:has(.detail-layout) {
+    @apply pt-2;
+  }
+  .detail-layout .detail-quote {
+    @apply flex flex-wrap items-center justify-evenly;
   }
 }
 .detail-layout {

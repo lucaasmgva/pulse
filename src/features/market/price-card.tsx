@@ -7,7 +7,7 @@ import { assetTone, Monogram, QuoteDigits } from "./asset";
 import { ChartCursor, ChartHint } from "./chart-cursor";
 import { Favorite } from "./favorite";
 import { Movement } from "./movement";
-import { formatPrice, geometry, limit } from "./series";
+import { formatPrice, geometry, sessionLabel } from "./series";
 
 type Quote = {
   close: number;
@@ -129,16 +129,17 @@ function Sparkline({
           aria-hidden="true"
         />
       ) : (
-        <div className="grid min-h-28 place-items-center rounded-lg bg-muted-foreground/5 px-1 text-center text-xs text-muted-foreground">
-          {history ? "Waiting for session prices" : "Not enough observations"}
-        </div>
+        <div
+          aria-hidden="true"
+          className="min-h-28 rounded-lg bg-muted-foreground/5"
+        />
       )}
       <figcaption className="mt-1 min-h-8 text-xs text-muted-foreground">
         {loading
           ? "Loading Binance candles…"
           : points
             ? `Binance · ${points.length} candles · 1m${history.unavailable ? " · Refresh unavailable" : ""}`
-            : `${history ? "History unavailable · " : ""}Session · ${Math.min(samples.length, limit)} observed · Last ${limit} samples`}
+            : sessionLabel(samples.length, !!history)}
         {recovery && (
           <span className="flex flex-wrap items-center gap-x-2">
             <span id={reason}>{recovery.message}</span>
@@ -275,7 +276,8 @@ export function PriceCard({
                 state === "fresh" ? "text-muted-foreground" : "text-caution"
               }
             >
-              {status[state]} ·{" "}
+              {(state !== "unknown" || data.ageSeconds !== null) &&
+                `${status[state]} · `}
               {data.ageSeconds === null
                 ? "Age unknown"
                 : data.ageSeconds < 1

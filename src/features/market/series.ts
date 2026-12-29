@@ -1,4 +1,12 @@
 export const limit = 60;
+export function sessionLabel(length: number, unavailable: boolean) {
+  const count = Math.min(length, limit);
+  const label =
+    count === 0
+      ? "Waiting for samples"
+      : `${count} session sample${count === 1 ? "" : "s"}`;
+  return unavailable ? `History unavailable · ${label}` : label;
+}
 const integer = new Intl.NumberFormat("en-US");
 // Validated unsigned decimals: never round the fraction through a float.
 export function displayDecimal(value: string, minimum = 0) {

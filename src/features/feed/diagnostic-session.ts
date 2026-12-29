@@ -62,7 +62,9 @@ export function startDemo(
   if (!catalog) throw new Error("Invalid demo catalog");
   const now = () => performance.now();
   const startedAt = now();
-  const gap = profile === "calm" ? 300 : 3000;
+  // Allow scheduling delays between deliveries, not older price references.
+  const maxAgeMs = profile === "calm" ? 300 : 3000;
+  const silenceMs = 3000;
   let tracked = new Set(featured);
   const history = new Map<
     string,
@@ -99,8 +101,8 @@ export function startDemo(
     symbols: [...catalog.keys()],
     visibility: document,
     now,
-    maxAgeMs: gap,
-    silenceMs: gap,
+    maxAgeMs,
+    silenceMs,
     assess: () => ({ accepted: true, freshness: "fresh" }),
     onPrice(event, at) {
       const key = event.market.symbol;
@@ -138,7 +140,7 @@ export function startDemo(
     sampledAt = now();
     for (const notify of listeners) notify();
     const age = arrival === null ? null : now() - arrival;
-    const stale = age !== null && (disconnected || awaiting || age > gap);
+    const stale = age !== null && (disconnected || awaiting || age > silenceMs);
     if (stale && !awaiting) {
       interrupt();
       awaiting = true;
@@ -193,7 +195,11 @@ export function startDemo(
   }
   function receive(message: Message) {
     if (disconnected || silent || signal.aborted) return;
-    if (arrival !== null && message.receivedMs - arrival > gap && !awaiting)
+    if (
+      arrival !== null &&
+      message.receivedMs - arrival > silenceMs &&
+      !awaiting
+    )
       interrupt();
     const result = market.ingest(message);
     if (result.error) invalid++;
