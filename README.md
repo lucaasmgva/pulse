@@ -133,6 +133,10 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**Mobile layout.** In [CI #61](https://github.com/lucaasmgva/pulse/actions/runs/52516159641), Firefox never reached the position check because the first chart was not ready. Advance the Demo clock instead of increasing the timeout. This checks layout with populated cards, not how fast the chart appears. Revisit if sampling changes. [Test notes](docs/decisions.md#mobile-hydration-and-demo-time).
+
+**In one sentence:** Compare the second card before and after the charts fill in, without racing the next price update.
+
 **Chart inspection.** [CI #60](https://github.com/lucaasmgva/pulse/actions/runs/52511440024) reported the last sample instead of the first in WebKit. After touch navigation, verify mouse inspection on the card before moving to its left edge. This adds a hover rather than relaxing the expected value or timeout. The failure did not recur locally; revisit with a pointer trace if it returns. [Test notes](docs/decisions.md#card-inspection-after-touch-navigation).
 
 **In one sentence:** Check that the chart is responding to the mouse before checking which price it selects.

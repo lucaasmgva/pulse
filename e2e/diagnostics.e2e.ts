@@ -1320,7 +1320,7 @@ test("mobile demo keeps the second card in place across hydration", async ({
     const before = await server.locator("article").nth(1).boundingBox();
     if (!before) throw Error("Missing server card");
     await page.setViewportSize(viewport);
-    await page.goto("/");
+    await openPopulatedDashboard(page);
     await expect(
       page.locator("article").first().locator("polyline"),
     ).toBeAttached();

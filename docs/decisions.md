@@ -1,5 +1,11 @@
 # Decisions
 
+## Mobile hydration and Demo time
+
+**Correction to the 18.6 Firefox observation.** [CI #61](https://github.com/lucaasmgva/pulse/actions/runs/52516159641/job/162473765321) failed before measuring the second card. On Windows, Firefox reproduced the missing first polyline on `6cfb836`, build `qjDeSsx_4ioxBwm30tOR-`, with `pnpm e2e --project=firefox --grep=across.hydration --repeat-each=10 --max-failures=1`. The local failure snapshot showed Demo connected and DEMO14 with only one observation. A curve needs two. The remote observation count is unknown.
+
+Keep the JavaScript-disabled reference at 360 × 800. On the hydrated page, reuse `openPopulatedDashboard` to advance eight seconds of Demo time and require six chart sliders. Still require the first polyline and loaded fonts before comparing the second card's vertical position within 2 px. This tests populated layout, not elapsed time to the first curve or transient shifts. Revisit the simulated interval if Calm sampling or the default seed changes.
+
 ## Card inspection after touch navigation
 
 [CI #60](https://github.com/lucaasmgva/pulse/actions/runs/52511440024/job/162457943478) on `dd3c23f` reported sample 5 of 5 instead of 1 after a left-edge hover in WebKit. An inactive cursor also reports the last sample, so that value alone cannot distinguish an inactive chart from a selection at the right edge. No trace was uploaded. The original test passed ten local WebKit repeats on Windows (Playwright 1.66.0, build `XGCKGBzrJL95OHB0lL1OG`). A separate Demo probe observed the first sample at all five widths on three direct and three two-step passes. Neither identifies the remote cause.
