@@ -134,7 +134,18 @@ export const HistoryFallback = story({
   mode: "Live",
   source: "Offline fixture",
   state: "quiet",
-  data: { ...quote, ageSeconds: 43, history: { unavailable: true } },
+  data: {
+    ...quote,
+    ageSeconds: 43,
+    history: {
+      unavailable: true,
+      recovery: {
+        message: "Service unavailable",
+        disabled: false,
+        retry: () => {},
+      },
+    },
+  },
 });
 export const RefreshFailed = story({
   ...demo,
@@ -145,6 +156,10 @@ export const RefreshFailed = story({
   data: {
     ...quote,
     ageSeconds: 58,
-    history: { points: quote.samples, unavailable: true },
+    history: {
+      points: quote.samples,
+      unavailable: true,
+      recovery: { message: "Requests paused", disabled: true, retry: () => {} },
+    },
   },
 });

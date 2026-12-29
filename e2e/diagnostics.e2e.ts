@@ -123,6 +123,26 @@ test("asset colors and candle values remain readable across layouts", async ({
   ).toBe(4);
 });
 
+test("returning before another tick keeps the quote source without keeping its curve", async ({
+  page,
+}) => {
+  await pauseDemoClock(page);
+  await page.goto("/");
+  await page.locator("#screener").waitFor();
+  const card = page.getByRole("article", { name: "DEMO14 / USDT" });
+  await expect(card).toContainText("1 observed");
+  const price = await card.locator(".quote-value").innerText();
+  await button(page, "Watchlist (0)").click();
+  await expect(card).toHaveCount(0);
+  await button(page, "Show all pairs").click();
+  await page.clock.runFor(1000);
+  await expect(card).toContainText("0 observed");
+  expect(await card.locator(".quote-value").innerText()).toBe(price);
+  await expect(card).toContainText("Simulated feed");
+  await expect(card).toContainText("Received 1s ago");
+  await expect(card.getByRole("img")).toHaveCount(0);
+});
+
 test("price card uses observed samples, preserves the last price and respects reduced motion", async ({
   page,
 }) => {
@@ -1048,6 +1068,8 @@ for (const profile of ["Calm", "Burst"]) {
     await expect(input).toHaveValue("demo2");
     await expect(button(page, profile)).toHaveAttribute("aria-pressed", "true");
     await expect(link).toBeVisible();
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport();
     await input.fill("missing");
     await expect(page.getByText(/No matching markets/)).toBeVisible();
     await input.clear();

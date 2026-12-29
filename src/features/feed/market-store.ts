@@ -3,9 +3,7 @@ import { createStore } from "zustand/vanilla";
 import type { FeedEvent } from "./contracts";
 
 type Price = Extract<FeedEvent, { kind: "price" | "snapshot" }>;
-type Row = Readonly<
-  Omit<Price, "market" | "eventMs" | "kind"> & { quoteAsset: string }
->;
+type Row = Readonly<Omit<Price, "market" | "eventMs"> & { quoteAsset: string }>;
 type Page = ReadonlyArray<Row | undefined>;
 const width = 64;
 
@@ -36,6 +34,7 @@ export function marketStore(symbols: Iterable<string>, copied?: CopyProbe) {
       let row: Row | undefined;
       if (price) {
         const {
+          kind,
           open,
           close,
           high,
@@ -46,6 +45,7 @@ export function marketStore(symbols: Iterable<string>, copied?: CopyProbe) {
         } = price;
         if (
           old &&
+          old.kind === kind &&
           old.close === close &&
           old.open === open &&
           old.high === high &&
@@ -56,6 +56,7 @@ export function marketStore(symbols: Iterable<string>, copied?: CopyProbe) {
         )
           continue;
         row = Object.freeze({
+          kind,
           open,
           close,
           high,

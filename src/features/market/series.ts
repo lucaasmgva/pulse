@@ -1,4 +1,12 @@
 export const limit = 60;
+const integer = new Intl.NumberFormat("en-US");
+// Validated unsigned decimals: never round the fraction through a float.
+export function displayDecimal(value: string, minimum = 0) {
+  const [whole, fraction = ""] = value.split(".");
+  const digits = fraction.replace(/0+$/, "").padEnd(minimum, "0");
+  const grouped = integer.format(BigInt(whole));
+  return digits ? `${grouped}.${digits}` : grouped;
+}
 const price = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 8,

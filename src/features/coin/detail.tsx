@@ -18,6 +18,7 @@ import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { z } from "../../lib/validation";
 import { AlertShortcut } from "../alerts/shortcut";
+import { comparePrice } from "../feed/contracts";
 import {
   type Dashboard,
   decodeSnapshot,
@@ -27,7 +28,7 @@ import { assetTone, QuoteDigits } from "../market/asset";
 import { Favorite, WatchlistWarning } from "../market/favorite";
 import { Movement } from "../market/movement";
 import type { Session } from "../market/screen";
-import { formatPrice } from "../market/series";
+import { displayDecimal } from "../market/series";
 import { highlights } from "../market/watchlist";
 import type { WatchDepth } from "../orderbook/live-panel";
 import {
@@ -44,6 +45,7 @@ import {
 } from "./candles";
 import { useDetailLayout } from "./detail-layout";
 import { observation } from "./fixture";
+import { HistoryFailure, watchAccess } from "./history-access";
 
 const DemoPanel = lazy(() => import("../orderbook/demo-panel"));
 const LivePanel = lazy(() => import("../orderbook/live-panel"));
@@ -51,10 +53,6 @@ const LivePanel = lazy(() => import("../orderbook/live-panel"));
 const loadPlot = () => import("./plot");
 type Chart =
   Awaited<ReturnType<typeof loadPlot>>["default"] | "loading" | "failed" | null;
-const price = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 const time = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   month: "short",
@@ -158,6 +156,11 @@ function Series({
   );
   const [events, setEvents] = useState<Candle[]>([]);
   const [last, setLast] = useState<number | null>(null);
+  const [blocked, setBlocked] = useState("");
+  useEffect(
+    () => (session.live ? watchAccess(setBlocked) : undefined),
+    [session],
+  );
   const history = useQuery({
     queryKey: [
       session.live ? "binance" : "demo",
@@ -218,6 +221,7 @@ function Series({
   );
   const first = windowRows[0],
     latest = windowRows.at(-1);
+  const trend = first && latest ? comparePrice(latest.close, first.close) : 0;
   const gaps = rows.some((_, i) => gapBefore(rows, i));
   const age = useSyncExternalStore(session.subscribeAge, () =>
     last === null ? null : Math.floor((session.elapsed() - last) / 1000),
@@ -253,13 +257,18 @@ function Series({
       {history.isError && (
         <div>
           <p>History unavailable. Displaying observed candles only.</p>
-          <Button
-            type="button"
-            disabled={paused}
-            onClick={() => void history.refetch()}
-          >
-            Retry history
-          </Button>
+          {session.live && blocked && <p>{blocked}</p>}
+          {(!session.live || history.error instanceof HistoryFailure) && (
+            <Button
+              type="button"
+              disabled={
+                paused || history.isFetching || (session.live && !!blocked)
+              }
+              onClick={() => void history.refetch({ cancelRefetch: false })}
+            >
+              Retry history
+            </Button>
+          )}
         </div>
       )}
       {gaps && (
@@ -294,17 +303,8 @@ function Series({
               : latest.closed
                 ? "Closed"
                 : "Open"}{" "}
-            candle close{" "}
-            {session.live
-              ? formatPrice(Number(latest.close))
-              : price.format(Number(latest.close))}{" "}
-            USDT ·{" "}
-            {Number(latest.close) > Number(first.close)
-              ? "Up"
-              : Number(latest.close) < Number(first.close)
-                ? "Down"
-                : "Flat"}{" "}
-            from first close
+            candle close {displayDecimal(latest.close, 2)} USDT ·{" "}
+            {trend > 0 ? "Up" : trend < 0 ? "Down" : "Flat"} from first close
           </p>
           <section aria-label="Latest candle values" className="space-y-3 pt-3">
             <h3 className="font-semibold">Latest candle values · USDT</h3>
@@ -317,7 +317,11 @@ function Series({
               ].map(([name, value, tone]) => (
                 <div key={name} className="min-w-0">
                   <dt className="text-sm text-muted-foreground">{name}</dt>
-                  <dd className={`mt-1 text-lg font-bold ${tone}`}>{value}</dd>
+                  <dd
+                    className={`mt-1 text-lg font-bold tabular-nums wrap-anywhere ${tone}`}
+                  >
+                    {displayDecimal(value, 2)}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -353,11 +357,7 @@ function MarketQuote({
       <p className="text-5xl font-bold tracking-tight">
         {close ? (
           <>
-            <QuoteDigits
-              formatted={
-                live ? formatPrice(Number(close)) : price.format(Number(close))
-              }
-            />{" "}
+            <QuoteDigits formatted={displayDecimal(close, 2)} />{" "}
             <span className="text-base text-muted-foreground">USDT</span>
           </>
         ) : (

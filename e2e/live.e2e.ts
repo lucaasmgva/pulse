@@ -23,6 +23,10 @@ test("exact market precedes substring unless a column is explicitly selected", a
   await expect(page).not.toHaveURL(/sort=/);
 });
 const connections = new WeakMap<object, number>();
+const controlled = new WeakMap<
+  object,
+  { tick: () => void; drop: () => void }
+>();
 const commands = new WeakMap<object, string[]>();
 test("live alert filter distinguishes the exact pair from a substring without reconnecting", async ({
   page,
@@ -95,8 +99,8 @@ test.beforeEach(async ({ page }) => {
             stream: params[0],
             data: {
               lastUpdateId: 31,
-              bids: [["98.99", "0.15"]],
-              asks: [["99.01", "0.24"]],
+              bids: [["98.99000000", "0.15000000"]],
+              asks: [["99.01000000", "0.24000000"]],
             },
           }),
         );
@@ -130,6 +134,10 @@ test.beforeEach(async ({ page }) => {
             ],
           }),
         );
+      if (page.url().includes("controlled")) {
+        controlled.set(page, { tick: send, drop: () => ws.close() });
+        return;
+      }
       const timer = setInterval(send, 500);
       ws.onClose(() => clearInterval(timer));
     });
@@ -233,6 +241,10 @@ for (const [mode, port] of [
     await expect(book).toContainText("0.02 USDT");
     await expect(book).toContainText("BTCUSDT · Binance");
     await expect(book).toContainText("98.99");
+    await expect(book).not.toContainText("98.99000000");
+    await expect(
+      book.getByRole("table", { name: "Bids" }).locator("tbody td"),
+    ).toHaveText(["98.99Best bid", "0.15", "0.15"]);
     await expect.poll(() => actions("btcusdt@kline_1m")).toEqual(["SUBSCRIBE"]);
     await page.getByRole("button", { name: "5m", exact: true }).click();
     await expect.poll(() => actions("btcusdt@kline_5m")).toEqual(["SUBSCRIBE"]);
@@ -339,6 +351,29 @@ test("live SSR, refresh, prices, candles and demo isolation", async ({
   await expect(page.getByText("Demo controls")).toHaveCount(0);
   expect(violations).toEqual([]);
 });
+test("paging A to B to A preserves the accepted tick without a new observation", async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ "x-live-case": "seven" });
+  await page.goto("/?controlled=1");
+  const card = page.getByRole("article", { name: "BTC / USDT" });
+  await expect(card).toContainText("Binance snapshot");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  for (const key of ["BTC", "ETH", "BNB", "SOL", "XRP", "ADA", "DOT"])
+    await click(`Favorite ${key} / USDT`);
+  await click("Watchlist (7)");
+  controlled.get(page)?.tick();
+  await expect(card).toContainText("Binance feed");
+  await click("Next page");
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("article")).toContainText("Binance snapshot");
+  await click("Previous page");
+  await expect(card).toContainText("101.00");
+  await expect(card).toContainText(/Received [1-9]\d*s ago/);
+  await expect(card).toContainText("Binance feed");
+  expect(connections.get(page)).toBe(1);
+});
 test("catalog watchlist requests history only for the visible page and reuses the feed", async ({
   page,
 }) => {
@@ -392,6 +427,131 @@ test("catalog watchlist requests history only for the visible page and reuses th
   expect(connections.get(page)).toBe(1);
 });
 
+test("keyboard return from detail focuses the market overview", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const link = page.getByRole("link", { name: /Details BTC/ });
+  await link.press("Enter");
+  await page
+    .getByRole("link", { name: "All markets", exact: true })
+    .press("Enter");
+  await expect(page.locator("#overview")).toBeFocused();
+  await link.press("Enter");
+  await page.getByRole("region", { name: "Market detail" }).waitFor();
+  await page.goBack();
+  await expect(page.locator("#overview")).toBeFocused();
+});
+
+test("manual history recovery deduplicates clicks and restores minute refresh", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const reads: string[] = [];
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v3/klines?**", async (route) => {
+    const p = new URL(route.request().url()).searchParams;
+    reads.push([p.get("symbol"), p.get("interval"), p.get("limit")].join(":"));
+    if (reads.length === 1) return route.fulfill({ status: 503 });
+    if (reads.length === 2) await pending;
+    return route.fallback();
+  });
+  await page.goto("/?silent=1");
+  const card = page.getByRole("article");
+  const retry = card.getByRole("button", { name: "Retry history" });
+  await expect(card).toContainText("History unavailable");
+  await page.clock.fastForward(121000);
+  expect(reads).toHaveLength(1);
+  await expect(retry).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).include("article").analyze()).violations,
+  ).toEqual([]);
+  await expect(card.locator("a button,button a")).toHaveCount(0);
+  try {
+    await retry.press("Enter");
+    await expect.poll(() => reads.length).toBe(2);
+    await expect(retry).toBeDisabled();
+    await retry.dispatchEvent("click");
+    await expect(card).toContainText("History unavailable");
+  } finally {
+    release();
+  }
+  await expect(card.getByRole("img")).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(card.getByRole("figure")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Watchlist (0)" }),
+  ).toBeVisible();
+  expect(reads).toHaveLength(2);
+  await page.clock.fastForward(61000);
+  await expect.poll(() => reads).toEqual(Array(3).fill("BTCUSDT:1m:60"));
+});
+test("offline history waits for explicit recovery and permanent failures stop", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let reads = 0;
+  await page.route("**/api/v3/klines?**", (route) =>
+    ++reads === 1 ? route.abort() : route.fulfill({ status: 400 }),
+  );
+  await page.goto("/?silent=1");
+  const card = page.getByRole("article");
+  const retry = card.getByRole("button", { name: "Retry history" });
+  await expect(card).toContainText("History unavailable");
+  const connectivity = (online: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value });
+      window.dispatchEvent(new Event(value ? "online" : "offline"));
+    }, online);
+  await connectivity(false);
+  await expect(retry).toBeDisabled();
+  await connectivity(true);
+  await expect(retry).toBeEnabled();
+  expect(reads).toBe(1);
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(card).toContainText("History unavailable");
+  await page.clock.fastForward(121000);
+  expect(reads).toBe(2);
+});
+test("history limit blocks other keys and expires without a replay", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setExtraHTTPHeaders({ "x-live-case": "six" });
+  const reads: string[] = [];
+  await page.route("**/api/v3/klines?**", (route) => {
+    reads.push(new URL(route.request().url()).searchParams.get("symbol") ?? "");
+    return reads.length === 1
+      ? route.fulfill({
+          status: 429,
+          headers: {
+            "Retry-After": "30",
+            "Access-Control-Expose-Headers": "Retry-After",
+          },
+        })
+      : route.fallback();
+  });
+  await page.goto("/?silent=1");
+  const first = page.getByRole("article", { name: "BTC / USDT" });
+  await expect(first).toContainText("History unavailable");
+  await page.clock.runFor(2000);
+  expect(reads).toEqual(["BTCUSDT"]);
+  const retries = page
+    .getByRole("article")
+    .getByRole("button", { name: "Retry history" });
+  await expect(retries).toHaveCount(6);
+  await expect(retries.first()).toBeDisabled();
+  await page.clock.fastForward(31000);
+  await expect(retries.first()).toBeEnabled();
+  expect(reads).toHaveLength(1);
+  await first.getByRole("button", { name: "Retry history" }).click();
+  await expect(first.getByRole("img")).toBeVisible();
+  expect(reads).toEqual(["BTCUSDT", "BTCUSDT"]);
+});
 test("card history is cached while filtering and refreshes without ticks", async ({
   page,
 }) => {
@@ -463,6 +623,14 @@ test("snapshot age is not tick age; hidden minutes and a 429 do not cause replay
   await page.clock.fastForward(10000);
   await expect(card.getByRole("img")).toBeVisible();
   expect(count).toBe(2);
+  const retry = card.getByRole("button", { name: "Retry history" });
+  await expect(retry).toBeDisabled();
+  await page.clock.fastForward(111000);
+  await expect(retry).toBeEnabled();
+  expect(count).toBe(2);
+  await retry.click();
+  await expect.poll(() => count).toBe(3);
+  await expect(card.getByRole("img")).toBeVisible();
 });
 test("six visible pairs share one history request per key and resume in slots", async ({
   page,
@@ -779,6 +947,35 @@ test("detail leaves missing candles unshaded", async ({ page }) => {
   );
 });
 
+test("local curve starts over after reconnect without losing the last known quote", async ({
+  page,
+}) => {
+  await page.route("**/api/v3/klines?**", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await page.goto("/?controlled=1");
+  const card = page.getByRole("article");
+  await expect(card).toContainText("History unavailable");
+  await expect(card).toContainText("Binance snapshot");
+  await expect.poll(() => controlled.has(page)).toBe(true);
+  const socket = controlled.get(page);
+  if (!socket) throw Error("No fixture socket");
+  socket.tick();
+  socket.tick();
+  await expect(card).toContainText("2 observed");
+  await expect(card.getByRole("img")).toBeVisible();
+  socket.drop();
+  await expect(card).toContainText("Last known price");
+  await expect(card).toContainText("101.00");
+  await expect(card).toContainText("Binance feed");
+  await expect.poll(() => controlled.get(page) !== socket).toBe(true);
+  controlled.get(page)?.tick();
+  await expect(card).toContainText("1 observed");
+  await expect(card.getByRole("img")).toHaveCount(0);
+  controlled.get(page)?.tick();
+  await expect(card).toContainText("2 observed");
+  await expect(card.getByRole("img")).toBeVisible();
+});
 test("history gaps fall back to session prices without mixing series", async ({
   page,
 }) => {

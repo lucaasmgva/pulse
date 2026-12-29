@@ -184,7 +184,7 @@ it("rotates before 24 hours and resubscribes the desired chart", () => {
 class Visibility extends EventTarget {
   hidden = false;
 }
-function live(comparable = true) {
+function live(comparable = true, onPriceGap?: () => void) {
   const sockets: FakeSocket[] = [];
   const visibility = new Visibility();
   const onCandle = vi.fn();
@@ -206,6 +206,7 @@ function live(comparable = true) {
       candleGapMs: 2400,
     },
     originAgeMs: comparable ? (ms) => Date.now() - ms : undefined,
+    onPriceGap,
     onCandle,
   });
   feed.start()();
@@ -317,7 +318,12 @@ it("shares the socket but never forwards depth to prices, candles or alerts", ()
   vi.advanceTimersByTime(2600);
   s.emit(snapshot(15, "99"));
   expect(report.mock.lastCall?.[0].book?.spread).toBe("2");
-  expect(health()).toMatchObject({ priceSilent: true, candleSilent: true });
+  expect(health()).toMatchObject({
+    priceSilent: true,
+    candleSilent: true,
+    price: "stale",
+    ageMs: 2600,
+  });
   expect(onCandle).toHaveBeenCalledOnce();
   expect(feed.alerts()[0].state).not.toBe("triggered");
   feed.chart("ABTC", "5m");
@@ -435,6 +441,21 @@ it("retries rejected cleanup without accepting stale data or blocking chart chan
   expect(health()).toMatchObject({ candle: "abtc@kline_1m", depth: "" });
   feed.dispose();
   expect(vi.getTimerCount()).toBe(0);
+});
+it("breaks the visual window on global silence, not on a quiet pair", () => {
+  const gap = vi.fn();
+  const { feed, tick, health } = live(true, gap);
+  gap.mockClear();
+  tick("99");
+  vi.advanceTimersByTime(900);
+  tick("99", "BBTC");
+  expect(health().price).toBe("stale");
+  expect(gap).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1501);
+  tick("101");
+  expect(gap).toHaveBeenCalledOnce();
+  expect(feed.alerts()[0].state).toBe("beyond");
+  feed.dispose();
 });
 it("distinguishes a recent receipt from event expiry and broken continuity", () => {
   const { feed, tick, health, s } = live();

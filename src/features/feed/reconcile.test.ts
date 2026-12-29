@@ -74,6 +74,25 @@ function setup() {
     });
   return { m, read, tick };
 }
+it("publishes identical values with their accepted source, not late REST or rejected ticks", () => {
+  const { m, tick } = setup();
+  const select = m.view.select(a);
+  const row = () => select(m.view.getState());
+  const close = vi.fn();
+  const off = m.view.subscribe((s) => select(s)?.close, close);
+  const finish = m.beginSnapshot();
+  expect(row()).toMatchObject({ kind: "snapshot", close: "99" });
+  tick("99");
+  const observed = row();
+  expect(observed).toMatchObject({ kind: "price", close: "99" });
+  tick("101", 0);
+  tick("bad");
+  expect(finish(snapshot("102"), 1)).toEqual([b]);
+  expect(row()).toBe(observed);
+  expect(close).not.toHaveBeenCalled();
+  off();
+  m.dispose();
+});
 it("corrects a silent key only on proven post-activation data without arming alerts", () => {
   const { m, read } = setup();
   m.beginSnapshot()(snapshot("101"), null);

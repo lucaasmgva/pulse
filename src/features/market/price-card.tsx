@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
 import { Card } from "@/components/ui/card";
 import { assetTone, Monogram, QuoteDigits } from "./asset";
 import { ChartCursor, ChartHint } from "./chart-cursor";
@@ -13,7 +13,11 @@ type Quote = {
   close: number;
   open: number;
   samples: readonly number[];
-  history?: { points?: readonly number[]; unavailable: boolean };
+  history?: {
+    points?: readonly number[];
+    unavailable: boolean;
+    recovery?: { retry: () => void; disabled: boolean; message: string };
+  };
   ageSeconds: number | null;
 };
 export type PriceCardProps = {
@@ -45,10 +49,24 @@ function Sparkline({
 }: Pick<Quote, "samples" | "history"> & { quote: string; label: string }) {
   const gradient = useId();
   const points = history?.points;
+  const recovery = history?.recovery;
+  const reason = useId();
+  const figure = useRef<HTMLElement>(null);
+  const retryRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      if (document.activeElement === button)
+        figure.current?.focus({ preventScroll: true });
+    };
+  }, []);
   const loading = history && !points && !history.unavailable;
   const graph = loading ? null : geometry(points ?? samples);
   return (
-    <figure className="z-2 min-w-0">
+    <figure
+      ref={figure}
+      tabIndex={-1}
+      className="z-2 min-w-0 focus-visible:outline-2 focus-visible:outline-ring"
+    >
       {graph ? (
         <div className="spark relative">
           <svg
@@ -121,6 +139,23 @@ function Sparkline({
           : points
             ? `Binance · ${points.length} candles · 1m${history.unavailable ? " · Refresh unavailable" : ""}`
             : `${history ? "History unavailable · " : ""}Session · ${Math.min(samples.length, limit)} observed · Last ${limit} samples`}
+        {recovery && (
+          <span className="flex flex-wrap items-center gap-x-2">
+            <span id={reason}>{recovery.message}</span>
+            <button
+              type="button"
+              className="min-h-11 rounded-md px-1 font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:text-muted-foreground"
+              aria-describedby={reason}
+              ref={retryRef}
+              aria-disabled={recovery.disabled}
+              onClick={() => {
+                if (!recovery.disabled) recovery.retry();
+              }}
+            >
+              Retry history
+            </button>
+          </span>
+        )}
       </figcaption>
     </figure>
   );
@@ -231,13 +266,7 @@ export function PriceCard({
           </div>
         )}
         <footer className="flex min-h-14 flex-col flex-wrap justify-between gap-1 border-t border-border pt-3 text-sm text-muted-foreground @lg:flex-row">
-          <span
-            className={
-              source === "Simulated feed" || source === "Binance feed"
-                ? "sr-only"
-                : undefined
-            }
-          >
+          <span>
             {mode} · {source}
           </span>
           {data && (

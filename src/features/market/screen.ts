@@ -2,7 +2,7 @@ import type { startDemo } from "../feed/diagnostic-session";
 export type Session = Pick<
   ReturnType<typeof startDemo>,
   "catalog" | "view" | "freshness" | "subscribeAge" | "elapsed" | "trackCards"
-> & { live?: boolean };
+> & { live?: boolean; signal?: AbortSignal };
 export type Pair = Session["catalog"][number];
 export type Sort = "pair" | "price" | "change";
 export type Screen = {

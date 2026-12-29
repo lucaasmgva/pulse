@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "@/components/ui/button";
 import type { Reading } from "./diagnostic-session";
 
@@ -79,6 +85,33 @@ export function MarketShell({
 }: Props) {
   const demo = mode === "demo";
   const [search, setSearch] = useState("");
+  const previousOverview = useRef(overview);
+  const rowOrigin = useRef<string | null>(null);
+  useEffect(() => {
+    const returning = previousOverview.current === false && overview;
+    previousOverview.current = overview;
+    if (!returning) return;
+    const href = rowOrigin.current;
+    rowOrigin.current = null;
+    if (document.activeElement !== document.body) return;
+    if (location.hash && location.hash !== "#overview") return;
+    if (!href || location.hash) {
+      document.getElementById("overview")?.focus();
+      return;
+    }
+    // Let the virtual table measure its viewport before looking up the row.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement !== document.body || location.hash) return;
+      const row = document.querySelector<HTMLAnchorElement>(
+        `main tbody a[href="${CSS.escape(href)}"]`,
+      );
+      const search = document.querySelector<HTMLInputElement>(
+        'main input[type="search"]',
+      );
+      (row ?? search)?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [overview]);
   const fragment = useSyncExternalStore(
     onFragmentChange,
     () => location.hash,
@@ -195,12 +228,13 @@ export function MarketShell({
       </header>
       <main
         onClickCapture={(event) => {
-          if (
-            overview &&
-            event.target instanceof Element &&
-            event.target.closest('a[href^="/coin/"]')
-          )
-            setSearch(location.search);
+          if (!overview || !(event.target instanceof Element)) return;
+          const link = event.target.closest('a[href^="/coin/"]');
+          if (!link) return;
+          rowOrigin.current = link.closest("tbody")
+            ? link.getAttribute("href")
+            : null;
+          setSearch(location.search);
         }}
         className="@container grid min-w-0 grid-cols-1 gap-section py-section"
       >

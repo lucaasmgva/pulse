@@ -29,6 +29,7 @@ type Options = {
   initialText?: string;
   onSync?: (count: number) => void;
   onPrice?: (symbol: string, close: string) => void;
+  onPriceGap?: () => void;
   onCandle?: (event: Candle) => void;
 };
 type Stamp = {
@@ -120,6 +121,7 @@ export function createLiveFeed(options: Options) {
   const sync =
     options.snapshot && reconciliation(market, now, options.snapshot);
   function losePrices() {
+    options.onPriceGap?.();
     if (lastPrice) lastPrice.valid = false;
     sync?.cancel();
     market.interrupt();

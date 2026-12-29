@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import { comparePrice } from "../feed/contracts";
 import { ChartCursor, ChartHint } from "../market/chart-cursor";
+import { displayDecimal } from "../market/series";
 import { candleDomains, candleShape, candleTick } from "./candle-geometry";
 import { type Candle, gapBefore } from "./candles";
 
@@ -111,15 +112,15 @@ function caption(candle: Candle) {
 }
 
 function inspection(row: Candle, candles: boolean) {
-  if (!candles) return `${row.close} USDT`;
+  if (!candles) return `${displayDecimal(row.close, 2)} USDT`;
   const change = comparePrice(row.close, row.open);
   const direction = change > 0 ? "Up" : change < 0 ? "Down" : "Flat";
   return [
     `${direction} · USDT`,
-    `Open ${row.open}`,
-    `High ${row.high}`,
-    `Low ${row.low}`,
-    `Close ${row.close}`,
+    `Open ${displayDecimal(row.open, 2)}`,
+    `High ${displayDecimal(row.high, 2)}`,
+    `Low ${displayDecimal(row.low, 2)}`,
+    `Close ${displayDecimal(row.close, 2)}`,
   ].join("\n");
 }
 

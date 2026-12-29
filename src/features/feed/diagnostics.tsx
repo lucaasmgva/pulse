@@ -10,6 +10,7 @@ import { alertPreferences } from "../alerts/preferences";
 import { AlertShortcuts } from "../alerts/shortcut";
 import { type Candle, type Interval, pairFor } from "../coin/candles";
 import { Detail, InitialDetail } from "../coin/detail";
+import { respectLimit, restDeadline } from "../coin/history-access";
 import { Board } from "../market/dashboard";
 import { WatchlistProvider } from "../market/favorite";
 import { Screener } from "../market/screener";
@@ -298,6 +299,7 @@ function liveSession(
   let clock: { server: number; sent: number; received: number } | undefined;
   const abort = new AbortController();
   async function calibrate(retry = true) {
+    if (restDeadline() > Date.now()) return;
     const sent = performance.now();
     try {
       const response = await fetch(
@@ -308,6 +310,7 @@ function liveSession(
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(3500)]),
         },
       );
+      respectLimit(response);
       if (!response.ok || Number(response.headers.get("age") ?? 0) !== 0)
         return;
       const body = await response.json();
@@ -328,7 +331,7 @@ function liveSession(
     symbols,
     visibility: document,
     initialText: snapshot.text,
-    rules: preferences.bind(delivery.send),
+    rules: preferences.bind(delivery.send, catalog),
     originAgeMs(event) {
       const now = performance.now();
       if (!clock || now - clock.received > 310000) return undefined;
@@ -354,6 +357,10 @@ function liveSession(
     onPrice(symbol, close) {
       const values = samples.get(symbol);
       if (values) samples.set(symbol, append(values, Number(close)));
+    },
+    onPriceGap() {
+      // Keep visible keys and the last quote, never bridge a coverage gap.
+      for (const symbol of samples.keys()) samples.set(symbol, []);
     },
     onCandle(event) {
       candle?.(event);
@@ -406,6 +413,7 @@ function liveSession(
   controller.start();
   return {
     live: true as const,
+    signal: abort.signal,
     watchDepth: controller.watchDepth,
     trackCards(keys: readonly string[]) {
       for (const key of samples.keys())

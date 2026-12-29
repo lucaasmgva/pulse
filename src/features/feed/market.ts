@@ -124,6 +124,7 @@ export function createMarket(options: Options) {
       if (
         alert.mode === mode &&
         alert.state !== "triggered" &&
+        alert.state !== "suspended" &&
         catalog.get(alert.symbol)?.status === "TRADING"
       )
         watched.add(alert.symbol);

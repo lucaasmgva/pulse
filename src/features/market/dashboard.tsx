@@ -7,6 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { liveHistory, spans } from "../coin/candles";
+import { HistoryFailure, watchAccess } from "../coin/history-access";
 import {
   type Dashboard,
   decodeSnapshot,
@@ -30,6 +31,7 @@ function labels(live: boolean) {
     : ({ mode: "Demo", source: "Simulated feed" } as const);
 }
 function Current({
+  blocked,
   live,
   price,
   pair,
@@ -40,6 +42,7 @@ function Current({
   onRemove,
 }: {
   pair: Pair;
+  blocked: string;
   slot: number;
   highlighted: boolean;
   live: boolean;
@@ -55,6 +58,7 @@ function Current({
     session ? select(s)?.close : price?.close,
   );
   const open = useStore(view, (s) => (session ? select(s)?.open : price?.open));
+  const kind = useStore(view, (s) => (session ? select(s)?.kind : "snapshot"));
   const [foreground, setForeground] = useState(false);
   useEffect(() => {
     if (!session?.live) return;
@@ -71,13 +75,21 @@ function Current({
       document.removeEventListener("visibilitychange", schedule);
     };
   }, [session?.live, slot]);
+  const eligible = !!session?.live && foreground && !!close && !!open;
   const history = useQuery<number[]>({
     queryKey: ["binance", pair.symbol, "1m", limit],
-    enabled: (query) =>
-      !!session?.live && foreground && !!close && !!open && !query.state.error,
+    enabled: (query) => eligible && !query.state.error,
+    // Do not enqueue a paused retry to be replayed by the online manager.
+    networkMode: "always",
+    refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
-      const rows = await liveHistory(pair, "1m", signal, limit);
+      if (!session?.live || document.hidden)
+        throw new HistoryFailure("Requests paused");
+      const active = session.signal
+        ? AbortSignal.any([signal, session.signal])
+        : signal;
+      const rows = await liveHistory(pair, "1m", active, limit);
       if (
         rows.length < 2 ||
         rows.some(
@@ -92,6 +104,15 @@ function Current({
     gcTime: 2 * spans["1m"],
     refetchInterval: (query) => (query.state.error ? false : spans["1m"]),
   });
+  const retrying =
+    history.isFetching && !history.data && history.errorUpdateCount > 0;
+  const recoverable = history.error instanceof HistoryFailure || retrying;
+  const disabled = !eligible || !!blocked || history.isFetching;
+  function recover() {
+    if (disabled || !recoverable || document.hidden || session?.signal?.aborted)
+      return;
+    void history.refetch({ cancelRefetch: false });
+  }
   if (!close || !open)
     return (
       <PriceCard {...common} pair={pair} onRemove={onRemove} state="empty" />
@@ -101,10 +122,10 @@ function Current({
       {...common}
       source={
         live
-          ? card?.samples.length
+          ? kind === "price"
             ? "Binance feed"
             : "Binance snapshot"
-          : card?.samples.length
+          : kind === "price"
             ? "Simulated feed"
             : "Simulated snapshot"
       }
@@ -118,7 +139,20 @@ function Current({
         history: live
           ? {
               points: history.data,
-              unavailable: history.isError || history.isPaused,
+              unavailable: history.isError || retrying,
+              recovery: recoverable
+                ? {
+                    retry: recover,
+                    disabled,
+                    message: history.isFetching
+                      ? "Retrying…"
+                      : blocked ||
+                        (history.error instanceof HistoryFailure &&
+                        history.error.reason !== "Requests paused"
+                          ? history.error.reason
+                          : "Ready to retry"),
+                  }
+                : undefined,
             }
           : undefined,
         ageSeconds: card?.ageSeconds ?? null,
@@ -137,6 +171,11 @@ export function Board({
 }) {
   const [client] = useState(() => new QueryClient());
   const live = snapshot.source === "binance";
+  const [blocked, setBlocked] = useState("");
+  useEffect(
+    () => (session?.live ? watchAccess(setBlocked) : undefined),
+    [session],
+  );
   const catalog = session?.catalog ?? snapshot.catalog;
   const eligible = useMemo(
     () =>
@@ -265,6 +304,7 @@ export function Board({
             const actions = { pair, onRemove: only ? removed : undefined };
             return (
               <Current
+                blocked={blocked}
                 key={symbol}
                 live={live}
                 price={price}

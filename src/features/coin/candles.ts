@@ -1,5 +1,6 @@
 import { type FeedEvent, normalize } from "../feed/contracts";
 import { profiles } from "../feed/demo";
+import { HistoryFailure, respectLimit, restDeadline } from "./history-access";
 
 export type Candle = Extract<FeedEvent, { kind: "candle" }>;
 export type Interval = Candle["interval"];
@@ -90,17 +91,41 @@ export async function liveHistory(
     interval,
     limit: String(count),
   });
-  const response = await fetch(
-    `https://data-api.binance.vision/api/v3/klines?${params}`,
-    {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-      cache: "no-store",
-      redirect: "error",
-    },
-  );
-  if (!response.ok || Number(response.headers.get("Age") ?? 0) !== 0)
-    throw Error("History unavailable");
-  const text = await response.text();
+  signal.throwIfAborted();
+  if (restDeadline() > Date.now()) throw new HistoryFailure("Requests paused");
+  if (navigator.onLine === false)
+    throw new HistoryFailure("Network unavailable");
+  const timeout = AbortSignal.timeout(5000);
+  let text: string;
+  try {
+    const response = await fetch(
+      `https://data-api.binance.vision/api/v3/klines?${params}`,
+      {
+        signal: AbortSignal.any([signal, timeout]),
+        cache: "no-store",
+        redirect: "error",
+      },
+    );
+    respectLimit(response);
+    if (response.status === 429 || response.status === 418)
+      throw new HistoryFailure("Requests paused");
+    if (response.status === 408) throw new HistoryFailure("Request timed out");
+    if (response.status >= 500) throw new HistoryFailure("Service unavailable");
+    if (!response.ok || Number(response.headers.get("Age") ?? 0) !== 0)
+      throw Error("History unavailable");
+    text = await response.text();
+    signal.throwIfAborted();
+  } catch (error) {
+    signal.throwIfAborted();
+    if (
+      timeout.aborted ||
+      (error instanceof Error && error.name === "TimeoutError")
+    )
+      throw new HistoryFailure("Request timed out");
+    if (error instanceof TypeError)
+      throw new HistoryFailure("Network unavailable");
+    throw error;
+  }
   if (text.length > 128000) throw Error("History too large");
   const rows = decode(pair.symbol, interval, text, false, pair);
   if (
