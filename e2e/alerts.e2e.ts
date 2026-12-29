@@ -324,6 +324,114 @@ test("Burst-only alert survives profile change and is not promoted by a snapshot
   await page.reload();
   await expect(page.getByText(/Saved alerts could not/)).toBeVisible();
 });
+test("a stale tab cannot overwrite a newer edit or a suspended rule", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Alert pair").waitFor();
+  const key = "pulse:demo:alerts";
+  await page.evaluate((k) => {
+    const a = {
+      id: "A",
+      mode: "demo",
+      symbol: "DEMO1USDT",
+      quoteAsset: "USDT",
+      direction: "above",
+      threshold: "500",
+    };
+    localStorage.setItem(
+      k,
+      JSON.stringify({
+        version: 1,
+        state: { records: [a, { ...a, id: "B", symbol: "DEMO999USDT" }] },
+      }),
+    );
+  }, key);
+  await page.reload();
+  await expect(page.getByText(/Suspended ·/)).toBeVisible();
+  const writer = await context.newPage();
+  await writer.goto("/");
+  await writer
+    .getByRole("button", { name: "Edit", exact: true })
+    .first()
+    .click();
+  await writer.getByLabel("Threshold (USDT)").fill("550");
+  await writer.getByRole("button", { name: "Save changes" }).click();
+  const read = () => page.evaluate((k) => localStorage.getItem(k), key);
+  const saved = await read();
+  expect(JSON.parse(saved ?? "null").state.records).toMatchObject([
+    { id: "A", threshold: "550" },
+    { id: "B", suspended: true },
+  ]);
+  await writer.close();
+  await page.getByLabel("Threshold (USDT)").fill("600");
+  await page.getByRole("button", { name: "Create alert" }).click();
+  await expect(page.getByText(/Alerts changed in another tab/)).toBeVisible();
+  expect(await read()).toBe(saved);
+});
+test("unavailable alerts survive a crossing and removal; resume requires review", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.getByLabel("Alert pair").waitFor();
+  const key = "pulse:demo:alerts";
+  await page.evaluate((k) => {
+    const b = {
+      id: "B",
+      mode: "demo",
+      symbol: "DEMO999USDT",
+      quoteAsset: "USDT",
+      direction: "above",
+      threshold: "500",
+    };
+    localStorage.setItem(
+      k,
+      JSON.stringify({
+        version: 1,
+        state: {
+          records: [b, { ...b, id: "E", symbol: "DEMO2USDT", suspended: true }],
+        },
+      }),
+    );
+  }, key);
+  await page.reload();
+  const panel = page.locator('[aria-labelledby="alerts-title"]');
+  const resume = panel.getByRole("button", { name: "Resume", exact: true });
+  await expect(resume.first()).toBeDisabled();
+  await expect(panel.getByText(/Suspended ·/)).toHaveCount(2);
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include('[aria-labelledby="alerts-title"]')
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  await panel.getByRole("button", { name: "Prepare 99" }).click();
+  await panel.getByRole("button", { name: "Create alert" }).click();
+  await panel.getByRole("button", { name: "Run crossing" }).click();
+  await expect(panel.getByText(/Triggered ·/)).toHaveCount(1);
+  const read = () =>
+    page.evaluate(
+      (k) => JSON.parse(localStorage.getItem(k) ?? "null").state.records,
+      key,
+    );
+  expect(await read()).toMatchObject([
+    { id: "B", suspended: true },
+    { id: "E", suspended: true },
+    { trigger: { price: "101" } },
+  ]);
+  await panel.getByRole("button", { name: "Remove" }).last().click();
+  await page.reload();
+  await expect(resume).toHaveCount(2);
+  await resume.last().press("Enter");
+  await expect(resume).toHaveCount(1);
+  await expect(page.getByLabel("Threshold (USDT)")).toBeFocused();
+  const rows = await read();
+  expect(rows).toMatchObject([{ id: "B", suspended: true }, { id: "E" }]);
+  expect(rows[1]).not.toHaveProperty("suspended");
+});
 test("intercepted adapter sends one mocked notification after explicit permission", async ({
   page,
 }) => {

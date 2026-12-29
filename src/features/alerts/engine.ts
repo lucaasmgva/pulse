@@ -2,13 +2,14 @@ import { z } from "../../lib/validation";
 import {
   type Catalog,
   type FeedEvent,
+  marketSymbol,
   type Origin,
   positiveDecimal,
 } from "../feed/contracts";
 
 const configSchema = z.object({
   id: z.string().trim().min(1).max(64),
-  symbol: z.string().min(1).max(32),
+  symbol: marketSymbol,
   mode: z.enum(["demo", "live"]),
   direction: z.enum(["above", "below"]),
   threshold: positiveDecimal,
@@ -18,7 +19,7 @@ type Trigger = Origin & { id: string; price: string; eventMs: number };
 export type Alert = Readonly<
   Config &
     (
-      | { state: "pending" | "armed" | "beyond" }
+      | { state: "pending" | "armed" | "beyond" | "suspended" }
       | { state: "triggered"; trigger: Trigger }
     )
 >;
@@ -53,9 +54,10 @@ function matches(alert: Config, price: string) {
 }
 
 const stored = configSchema.extend({
-  quoteAsset: z.string().min(1).max(32),
+  quoteAsset: marketSymbol,
+  suspended: z.literal(true).optional(),
   trigger: z
-    .object({
+    .strictObject({
       id: configSchema.shape.id,
       source: z.enum(["demo", "binance"]),
       generation: z.int().nonnegative(),
@@ -74,18 +76,23 @@ export function restoreAlerts(
 ): Alert[] {
   const records = z.array(stored).max(limit).parse(input);
   const ids = new Set<string>();
-  return records.map(({ trigger, ...config }): Alert => {
+  return records.map(({ trigger, suspended, ...config }): Alert => {
     const pair = catalog.get(config.symbol);
     if (
       ids.has(config.id) ||
       config.mode !== mode ||
-      pair?.status !== "TRADING" ||
-      pair.quoteAsset !== config.quoteAsset
+      (pair && pair.quoteAsset !== config.quoteAsset)
     )
       throw Error("Invalid stored alert");
     ids.add(config.id);
-    if (!trigger) return { ...config, state: "pending" };
+    if (!trigger)
+      return {
+        ...config,
+        state:
+          suspended || pair?.status !== "TRADING" ? "suspended" : "pending",
+      };
     if (
+      suspended ||
       trigger.id !== config.id ||
       trigger.source !== (mode === "demo" ? "demo" : "binance") ||
       !matches(config, trigger.price)
@@ -105,6 +112,7 @@ function reset(book: Book, symbol?: string): Book {
     ...book,
     alerts: book.alerts.map((alert) =>
       alert.state === "triggered" ||
+      alert.state === "suspended" ||
       (symbol !== undefined && symbol !== alert.symbol)
         ? alert
         : { ...alert, state: "pending" },
@@ -147,6 +155,8 @@ export function configure(
   if (previous && previous.quoteAsset !== market.quoteAsset)
     throw new RangeError("Quote currency changed");
   const index = book.alerts.findIndex((a) => a.id === config.id);
+  if (action === "edit" && book.alerts[index]?.state === "suspended")
+    throw new RangeError("Resume this alert before editing");
   if (
     action === "create"
       ? index !== -1 || book.alerts.length >= book.limit
@@ -157,6 +167,7 @@ export function configure(
   const alert: Alert = {
     ...next,
     state:
+      previous?.state !== "suspended" &&
       reference &&
       current(book.origin, reference) &&
       eligible(next, reference) &&
@@ -189,7 +200,12 @@ export function observe(
     return { book: base, triggers };
   let changed: Alert[] | undefined;
   for (const [index, alert] of base.alerts.entries()) {
-    if (alert.state === "triggered" || !eligible(alert, input)) continue;
+    if (
+      alert.state === "triggered" ||
+      alert.state === "suspended" ||
+      !eligible(alert, input)
+    )
+      continue;
     const hit = matches(alert, event.close);
     if ((hit && alert.state === "beyond") || (!hit && alert.state === "armed"))
       continue;

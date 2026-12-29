@@ -8,6 +8,7 @@ import {
   interrupt,
   type Observation,
   observe,
+  restoreAlerts,
 } from "./engine";
 
 const market = {
@@ -60,6 +61,27 @@ function start(reference?: Observation, changes: Partial<typeof rule> = {}) {
 }
 const armed = start(price("99"));
 const fired = observe(armed, price("101")).book;
+
+it("ignores suspended rules across gaps and resumes only from a new baseline", () => {
+  const book = {
+    ...createBook(origin),
+    alerts: restoreAlerts(armed.alerts, "demo", new Map()),
+  };
+  expect(observe(interrupt(book), price("99")).book).toEqual(book);
+  expect(observe(book, price("101", { continuity: "gap" })).book).toEqual(book);
+  expect(() => configure(book, new Map(), "rearm", "a")).toThrow();
+  expect(() => configure(book, catalog, "edit", rule)).toThrow();
+  const changed = new Map([[market.symbol, { ...market, quoteAsset: "USD" }]]);
+  expect(() => configure(book, changed, "rearm", "a")).toThrow();
+  const resumed = configure(book, catalog, "rearm", "a", price("99"));
+  expect(resumed.alerts[0].state).toBe("pending");
+  const first = observe(resumed, price("101"));
+  expect(first.triggers).toEqual([]);
+  const returned = observe(first.book, price("99"));
+  const crossed = observe(returned.book, price("101"));
+  expect(crossed.triggers).toHaveLength(1);
+  expect(observe(crossed.book, price("101")).triggers).toEqual([]);
+});
 
 it.each([
   ["above", "99", "100.00"],

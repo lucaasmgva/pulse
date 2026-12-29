@@ -23,6 +23,7 @@ const when = new Intl.DateTimeFormat("en-US", {
 const field =
   "min-h-12 min-w-0 w-full scroll-mt-4 scroll-mb-24 rounded-lg border border-muted-foreground bg-card px-3 text-base font-normal focus:border-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 aria-invalid:border-loss";
 const states = {
+  suspended: "Suspended · not monitoring prices",
   pending: "Pending · waiting for a fresh price",
   armed: "Armed · watching for a crossing",
   beyond: "Beyond · waiting for a return",
@@ -170,7 +171,7 @@ export function AlertPanel(props: Props) {
           {conflict
             ? "Alerts changed in another tab. Local rules remain active but changes are not saved. Reload to see saved alerts, then reapply your changes."
             : warning &&
-              "Saved alerts could not be read or written. Changes may last only for this session."}
+              "Saved alerts could not be read or written. Changes are in memory only. Check browser storage before reloading. Review saved alerts before reapplying changes."}
         </p>
         {props.mode === "demo" ? (
           <div className="space-y-2 rounded-lg border border-border p-3">
@@ -392,7 +393,13 @@ export function AlertPanel(props: Props) {
         ) : (
           <ul className="divide-y divide-border">
             {alerts.map((a) => {
-              const available = catalog.some((p) => p.symbol === a.symbol);
+              const available = catalog.some(
+                (p) =>
+                  p.symbol === a.symbol &&
+                  p.quoteAsset === a.quoteAsset &&
+                  p.status === "TRADING",
+              );
+              const suspended = a.state === "suspended";
               return (
                 <li
                   key={a.id}
@@ -406,11 +413,19 @@ export function AlertPanel(props: Props) {
                     <p className="mt-1 w-fit rounded-full bg-secondary-panel px-2 py-1 text-xs font-medium">
                       {states[a.state]}
                     </p>
-                    {!available && (
+                    {suspended ? (
                       <p className="text-caution">
-                        Outside current coverage.
-                        {mode === "demo" && " Switch to Burst."}
+                        {available
+                          ? "Review this pair and threshold. Resume to start with the next fresh price."
+                          : "Market unavailable. Reload when the original pair returns, then select Resume."}
                       </p>
+                    ) : (
+                      !available && (
+                        <p className="text-caution">
+                          Outside current coverage.
+                          {mode === "demo" && " Switch to Burst."}
+                        </p>
+                      )
                     )}
                     {a.state === "triggered" && (
                       <p className="text-sm text-primary">
@@ -429,7 +444,7 @@ export function AlertPanel(props: Props) {
                     </legend>
                     <Button
                       type="button"
-                      disabled={!available || !!edit}
+                      disabled={!available || suspended || !!edit}
                       onClick={() => {
                         if (!canReplace()) return;
                         setQuery("");
@@ -443,7 +458,7 @@ export function AlertPanel(props: Props) {
                     >
                       Edit
                     </Button>
-                    {a.state === "triggered" && (
+                    {(a.state === "triggered" || suspended) && (
                       <Button
                         type="button"
                         disabled={!available || edit === a.id}
@@ -452,7 +467,7 @@ export function AlertPanel(props: Props) {
                           input.current?.focus();
                         }}
                       >
-                        Rearm
+                        {suspended ? "Resume" : "Rearm"}
                       </Button>
                     )}
                     <Button

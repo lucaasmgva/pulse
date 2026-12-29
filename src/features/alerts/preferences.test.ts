@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createDemo } from "../feed/demo";
 import { createMarket } from "../feed/market";
-import { restoreAlerts } from "./engine";
+import { configure, createBook, interrupt, restoreAlerts } from "./engine";
 import { alertPreferences } from "./preferences";
 
 const demo = createDemo({
@@ -32,6 +32,164 @@ const storage = () => {
 };
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+const key = "pulse:demo:alerts";
+const bRule = { ...config, id: "B", symbol: "DEMO2USDT" };
+const dRule = { ...config, id: "D", trigger: { ...trigger, id: "D" } };
+const cRule = { ...config, id: "C", threshold: "125" };
+const seed = [config, bRule, dRule];
+
+it.each(["missing", "halted", "empty"])(
+  "preserves A/B/D across C writes with a %s catalog",
+  async (scenario) => {
+    const data = storage();
+    const original = alertPreferences("demo", catalog);
+    await original.restore();
+    original.bind().changed(restoreAlerts(seed, "demo", catalog), true);
+    const partial = new Map(catalog);
+    if (scenario === "empty") partial.clear();
+    else if (scenario === "missing") partial.delete(bRule.symbol);
+    else
+      partial.set(bRule.symbol, {
+        ...demo.catalog.symbols[1],
+        status: "BREAK",
+      });
+    const p = alertPreferences("demo", partial);
+    await p.restore();
+    const session = p.bind();
+    const initial = interrupt({
+      ...createBook(origin),
+      alerts: session.initial,
+    });
+    if (scenario === "empty") partial.set(symbol, demo.catalog.symbols[0]);
+    const created = configure(initial, partial, "create", cRule);
+    session.changed(created.alerts, true);
+    const edited = configure(created, partial, "edit", {
+      ...cRule,
+      threshold: "126",
+    });
+    session.changed(edited.alerts, true);
+    const raw = () => JSON.parse(data.get(key) ?? "null").state.records;
+    expect(raw()).toMatchObject([
+      config,
+      bRule,
+      dRule,
+      { ...cRule, threshold: "126" },
+    ]);
+    expect(initial.alerts.map((a) => a.state)).toEqual([
+      scenario === "empty" ? "suspended" : "pending",
+      "suspended",
+      "triggered",
+    ]);
+    const again = alertPreferences("demo", catalog);
+    await again.restore();
+    const bound = again.bind();
+    expect(bound.initial.map((a) => a.state)).toEqual([
+      scenario === "empty" ? "suspended" : "pending",
+      "suspended",
+      "triggered",
+      "pending",
+    ]);
+    expect(again.view.getState().sequence).toBe(0);
+    const resumed = configure(
+      { ...createBook(origin), alerts: bound.initial },
+      catalog,
+      "rearm",
+      "B",
+    );
+    expect(resumed.alerts[1].state).toBe("pending");
+    bound.changed(resumed.alerts, true);
+    expect(raw()[1]).toEqual(bRule);
+  },
+);
+
+const encode = (records: unknown, version = 1) =>
+  JSON.stringify({ version, state: { records } });
+it("rechecks availability on bind and protects the raw rule after a quote change", async () => {
+  const data = storage();
+  data.set(key, encode(seed));
+  const current = new Map(catalog);
+  const p = alertPreferences("demo", catalog);
+  await p.restore();
+  current.delete(bRule.symbol);
+  expect(p.bind(undefined, current).initial[1].state).toBe("suspended");
+  const saved = data.get(key);
+  expect(saved).toContain('"suspended":true');
+  current.set(bRule.symbol, { ...demo.catalog.symbols[1], quoteAsset: "USD" });
+  const next = p.bind(undefined, current);
+  expect(next.initial).toEqual([]);
+  expect(p.view.getState().warning).toBe(true);
+  next.changed(restoreAlerts([cRule], "demo", catalog), true);
+  expect(data.get(key)).toBe(saved);
+});
+it.each([
+  "{",
+  "null",
+  "{}",
+  encode(seed, 2),
+  encode([config, config]),
+  encode([{ ...config, mode: "live" }]),
+  encode([{ ...config, quoteAsset: "USD" }]),
+  encode([{ ...config, trigger: { ...trigger, price: "99" } }]),
+  encode([{ ...bRule, trigger }]),
+  encode(Array.from({ length: 51 }, (_, i) => ({ ...config, id: String(i) }))),
+])("keeps untrusted bytes after a durable change %#", async (raw) => {
+  const data = storage();
+  data.set(key, raw);
+  const p = alertPreferences("demo", catalog);
+  await p.restore();
+  p.bind().changed(restoreAlerts([cRule], "demo", catalog), true);
+  expect(data.get(key)).toBe(raw);
+  expect(p.view.getState().warning).toBe(true);
+});
+it("writes a suspension once, counts it at capacity and protects another tab's edit", async () => {
+  const data = storage();
+  const partial = new Map(catalog);
+  partial.delete(bRule.symbol);
+  const rows = [
+    bRule,
+    ...Array.from({ length: 49 }, (_, i) => ({ ...config, id: String(i) })),
+  ];
+  data.set(key, encode(rows));
+  const write = vi.spyOn(localStorage, "setItem");
+  const p = alertPreferences("demo", partial);
+  await p.restore();
+  const fresh = alertPreferences("demo", catalog);
+  await fresh.restore();
+  expect(write).toHaveBeenCalledTimes(1);
+  const first = p.bind();
+  const other = fresh.bind();
+  expect(other.initial[0].state).toBe("suspended");
+  expect(() =>
+    configure(
+      { ...createBook(origin), alerts: first.initial },
+      partial,
+      "create",
+      cRule,
+    ),
+  ).toThrow(/limit/);
+  other.changed(other.initial.slice(0, -1), true);
+  const saved = data.get(key);
+  first.changed(first.initial.slice(0, -2), true);
+  expect(p.view.getState().conflict).toBe(true);
+  expect(data.get(key)).toBe(saved);
+});
+it("keeps original bytes on quota failure and retains the suspended session", async () => {
+  const data = storage();
+  data.set(key, encode(seed));
+  vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+    throw Error("quota");
+  });
+  const p = alertPreferences("demo", new Map());
+  await p.restore();
+  const session = p.bind();
+  session.changed(session.initial.slice(1), true);
+  expect(p.view.getState().warning).toBe(true);
+  expect(p.bind().initial.map((a) => a.state)).toEqual([
+    "suspended",
+    "triggered",
+  ]);
+  expect(data.get(key)).toBe(encode(seed));
 });
 it("rejects incompatible, duplicate, excessive and forged records", () => {
   for (const rows of [
