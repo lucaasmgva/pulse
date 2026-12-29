@@ -1,5 +1,21 @@
 # Decisions
 
+## Error recovery (Etapa D)
+
+Three boundaries handle render failures at different scopes. [`global-error.tsx`](../src/app/global-error.tsx) replaces the entire document when the root layout throws — it provides its own `<html>`, `<body>`, `lang="en"`, and a [CSS Module](../src/app/global-error.module.css) that respects the production CSP (`style-src 'self'`; no inline styles). [`error.tsx`](../src/app/error.tsx) catches page-level errors and preserves the layout shell, header, navigation and active session. Inside the session, an [`ErrorBoundary`](../src/components/error-boundary.tsx) wraps Demo/Live content in [`MarketSessionRoot`](../src/features/feed/market-session-root.tsx) so a failed Board, Detail, Screener or AlertPanel shows a [`SessionFallback`](../src/features/feed/session-fallback.tsx) while the feed, header and navigation survive. All three surfaces auto-focus the heading, offer Try again (`reset()`), and link to All markets. The global error uses plain `<a href="/">` and `<button>` since the layout's providers are unavailable. Ensaio on build `ZCmDjn9c-NlMG6rPb7NRk` with temporary client-side throws confirmed: segment error preserves header and focuses heading, global error replaces the document with `lang="en"` and CSS Module, persistent error does not loop, and no CSP violations appear in any boundary. Revisit if the layout structure, CSP directives, or session ownership changes.
+
+## Market sessions and test transport
+
+The [layout](../src/app/layout.tsx) keeps [MarketSessionRoot](../src/features/feed/market-session-root.tsx) mounted across market routes. [Demo](../src/features/feed/demo-session.tsx) and [Live](../src/features/feed/live-session.tsx) own their effects and cleanup. Both use the same shell and [health panel](../src/features/feed/feed-health.tsx). The source key still scopes the watchlist. Splitting the modules does not change sampling or subscription timing.
+
+The [server policy](../src/features/feed/mode.ts) alone authorizes the [intercepted transport](../src/features/feed/intercepted.tsx). A module-level `next/dynamic` import keeps it in the same production build without shipping its loopback dialer on ordinary visits. A separate test build would not exercise the same artifact. The authorized branch may preload its chunk; the chunk is public, not a security boundary.
+
+Local check on Windows, base `44f42bf` plus uncommitted changes, Next.js 16.5.2, Playwright 1.66.0, Chromium 160.0.8195.19. After `pnpm build`, a temporary Playwright probe opened Home and detail directly, once each in fresh contexts per mode. Demo used Calm seed 42 and DEMO14; simulated Live used the depth fixture and BTC; the positive control used the authorized E2E header on the Demo routes. The original build `X7YEbYMV7wvtpTARoPPlf` delivered the combined module in all six visits. Build `C2W8_wUMzGNnNDNFonYBx` requested the isolated chunk only in the two controls, once each. No request or preload/prefetch hint for it appeared in the four ordinary visits. This checks delivery, not a speed improvement. Repeat after changing the import graph or bundler.
+
+## WebKit mobile chart displacement (Etapa C)
+
+At 701 × 926 in WebKit, the chart top exceeded 700 px intermittently. Two independent +28 px shifts caused it: the header status paragraph wrapping under concurrency ("No recent updates" on a narrow flex item) and a transient "Loading history…" paragraph below the chart title pushing the plot down. The header fix uses `max-sm:flex-[1_1_9rem] max-sm:text-end` so the status shares the row without wrapping. The loading label moved inline with the chart title container (`min-h-11 flex-col justify-center`) so it occupies the same vertical space as the heading, never shifting the chart. A regression test (`mobile chart stays in place through history loading and feed silence`) freezes the demo clock, intercepts `/api/klines`, and asserts the chart top stays below 700 px and remains stable after history loads, silence triggers, and "No recent updates" appears. The geometry visual probe confirmed zero overflow/collision across 5 viewports × 2 themes × 4 states (silent/streaming × loading/loaded) on both WebKit and Chromium, including CSS zoom 200 % at 1280 px. Revisit if the header layout, status text, or chart title container changes. **In one sentence:** Keep each status label in its own flex row so neither wraps into the chart's vertical budget.
+
 ## Mobile hydration and Demo time
 
 **Correction to the 18.6 Firefox observation.** [CI #61](https://github.com/lucaasmgva/pulse/actions/runs/52516159641/job/162473765321) failed before measuring the second card. On Windows, Firefox reproduced the missing first polyline on `6cfb836`, build `qjDeSsx_4ioxBwm30tOR-`, with `pnpm e2e --project=firefox --grep=across.hydration --repeat-each=10 --max-failures=1`. The local failure snapshot showed Demo connected and DEMO14 with only one observation. A curve needs two. The remote observation count is unknown.
@@ -612,6 +628,21 @@ Combined streams on `stream.binance.com` or `data-stream.binance.vision` use `/s
 
 **In one sentence:** Make the urgent security fix reproducible without relaxing the policy for unrelated packages.
 
+## What the benchmarks changed
+
+| Experiment                                        | Sample                 | Result and limit                                                                                                        |
+| ------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| [E1 · Publication](bench-14-2.md#engine)          | 5 trials per condition | Proxy engine median: 56.2 ms per run for message vs 65.7 ms for frame. Keep message.                                    |
+| [E2 · Subscriptions](bench-14-2.md#subscriptions) | 5 per condition        | Narrow subscriptions cut median proxy renders from 180 to 58, without a consistent interaction win.                     |
+| [E3 · Screener](bench-14-2.md#screen)             | 5 per condition        | Virtualization cut Burst DOM descendants from 3,315 to 150. Calm interactions did not improve in the original workload. |
+| [E4 · Chart entry](bench-14-3.md#automatic-chart) | 40 navigations         | 32 exceeded 200 ms from link activation to observed frame. This includes navigation, not just chart rendering.          |
+
+These are lab results for the linked builds, not field metrics or measurements of the current deployment.
+
+## Interpreting release evidence
+
+The [checks badge](https://github.com/lucaasmgva/pulse/actions/workflows/ci.yml) can refer to a different revision than a local build or the public site. Compare the local tree, workflow SHA and deployment separately after publication. [Acceptance matrix](release-readiness.md#187-acceptance-matrix) · [Deployment checks](release-readiness.md#187-external-evidence) · [Archived decisions](#archived-readme-decisions)
+
 ## Archived README decisions
 
 **18.6 · Keyboard continuity.** Returning from a search could leave focus on the page body. Restore the mounted row after virtual layout, otherwise use search; a normal card return targets the overview. A focused retry hands off to its figure rather than activating the cursor. Recheck after navigation or virtualization changes. [Local evidence and manual checks](testing.md#186-stability-and-accessibility).
@@ -702,7 +733,7 @@ In one sentence: Market navigation follows available screen space, not the price
 
 **16.2 · Market prices and history.** A rising ticker can have a falling sparkline. The signed badge compares the rolling 24h prices, while the line shows only the labelled observations or minute candles. A single blue SVG avoids implying that both windows agree and keeps Recharts off the overview. The detail shows the latest candle’s exact OHLC separately from the market quote. The DifferentWindows story illustrates the distinction. Revisit the labels if the history source or window changes. In one sentence: the badge, line and candle describe different measurements.
 
-**16.1 · Responsive overview.** Six equal panels pushed market search below the first desktop viewport. The overview now emphasizes the first visible pair in saved or editorial order and gives the sixth a full row on wide screens. CSS adapts one set of cards and shortcuts instead of mounting separate mobile and desktop trees. The 66rem table keeps the full width until the tools can fit beside it. Recheck this trade-off if the table columns or the six-card history budget change. Compare the [earlier layout](images/dashboard.png) with the [current overview](../README.md#market-overview).
+**16.1 · Responsive overview.** Six equal panels pushed market search below the first desktop viewport. The overview now emphasizes the first visible pair in saved or editorial order and gives the sixth a full row on wide screens. CSS adapts one set of cards and shortcuts instead of mounting separate mobile and desktop trees. The 66rem table keeps the full width until the tools can fit beside it. Recheck this trade-off if the table columns or the six-card history budget change. Compare the [earlier layout](images/dashboard.png) with the [current overview](architecture.md#market-overview).
 
 **In one sentence:** Change the space each pair gets, not which pairs receive data.
 

@@ -1,150 +1,76 @@
 # Pulse
 
-Track crypto markets, save pairs and catch price crossings in your browser, using Binance Spot data or a repeatable simulation.
+Pulse is a real-time crypto dashboard with interactive charts, an order book and browser-local price alerts.
 
-[Open Pulse](https://pulse-lyart-ten.vercel.app/) · [Charts & market views](#charts--market-views) · [Demo gallery](docs/architecture.md#demo-gallery) · [Run locally](#run-locally) · [![Pulse checks on main](https://github.com/lucaasmgva/pulse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lucaasmgva/pulse/actions/workflows/ci.yml)
+[Open Pulse](https://pulse-lyart-ten.vercel.app/) · [Try the alert](#try-the-alert) · [Architecture](docs/architecture.md) · [Run locally](#run-locally)
 
-- Search the [screener](docs/architecture.md#screener), star a pair and open its [1m or 5m chart](docs/architecture.md#market-detail).
-- Check the age of each quote, even when the connection looks healthy.
-- Set a browser-local alert or switch to Burst to explore 300 simulated markets.
+**Live** uses Binance Spot data. **Demo** simulates markets without credentials. The order book is simulated in Demo and available in Live when depth is enabled. [Data sources and limits](docs/live-data.md)
 
-## Charts & market views
+**Stack:** Next.js App Router · React · TypeScript · Tailwind CSS · Playwright
 
-Local [18.7 Demo build](docs/testing.md#187-candidate-audit) · Calm · seed 42 · DEMO14 / USDT. Simulated data, not investment advice.
-Select any screenshot to open it at full size. Desktop (1440 × 900) is on the left and mobile (390 × 844) on the right.
+## Try the alert
 
-### Market overview
+**What if a price crosses 100 and returns to 99 before the screen updates?**
 
-Each sparkline traces recent observations from this session. Select a card to open the pair, or inspect its sparkline without leaving the overview.
+If you're in Live, choose **Try demo**. Use **Calm**, **Seed 42** and a fresh browser profile with no DEMO1 alerts. Open **Price alerts**.
 
-**Dark mode**
+1. Select **Prepare 99**. This sets the reference price to 99 USDT and fills in DEMO1 / USDT, **At or above (≥)** and **100**.
+2. Select **Create alert**, then **Run crossing**.
+3. Look for **3/3 items accepted** and one **Triggered** alert at **101 USDT**. The screener shows **99 USDT** again.
 
-<p>
-  <a href="docs/images/overview-desktop-dark.webp"><img width="76%" src="docs/images/overview-desktop-dark.webp" alt="Dark desktop overview with sparklines for six simulated markets"></a>
-  <a href="docs/images/overview-mobile-dark.webp"><img width="22%" src="docs/images/overview-mobile-dark.webp" alt="Dark mobile overview with the featured DEMO14 sparkline above the bottom navigation"></a>
-</p>
+The simulator sends **99 → 101 → 99** in one message. Pulse checks each accepted price in order before updating the screen. The rise to 101 crosses the threshold. The return to 99 is downward, and the rule stays triggered until you rearm it. [See the result](docs/architecture.md#crossing-alert)
 
-**Light mode**
+Live alerts cover only updates Pulse receives and accepts while the session runs. The feed can omit intermediate prices, so a crossing can go undetected. Two tabs can both announce the same crossing.
 
-<p>
-  <a href="docs/images/overview-desktop-light.webp"><img width="76%" src="docs/images/overview-desktop-light.webp" alt="Light desktop overview with sparklines for six simulated markets"></a>
-  <a href="docs/images/overview-mobile-light.webp"><img width="22%" src="docs/images/overview-mobile-light.webp" alt="Light mobile overview with the featured DEMO14 sparkline above the bottom navigation"></a>
-</p>
+## How it works
 
-### Line
+- **Alerts before rendering.** A card can show only the final price without losing the alert for an intermediate one. [Follow the data path](docs/architecture.md#from-a-price-update-to-the-screen)
+- **One socket per live session.** The shared layout keeps the session alive as you move between the overview and a pair. The chart and order book change subscriptions without restarting the price feed. [Subscription design](docs/decisions.md#177-independent-subscriptions)
+- **Why publish once per message?** In a lab replay, waiting for animation frames still produced 30 publications. Median engine processing time per run was 56.2 ms with message-based updates and 65.7 ms with frame-based updates. These are five runs per strategy, not live latency measurements. [Experiment and data](docs/bench-14-2.md#engine)
 
-Follow closing prices across 120 one-minute intervals. The horizontal axis shows time in UTC.
+## Market overview
 
-**Dark mode**
+[![Dark desktop overview with six simulated markets and their recent price movements](docs/images/overview-desktop-dark.webp)](docs/images/overview-desktop-dark.webp)
 
-<p>
-  <a href="docs/images/line-desktop-dark.webp"><img width="76%" src="docs/images/line-desktop-dark.webp" alt="Dark desktop line chart of DEMO14 closes in USDT beside the order book"></a>
-  <a href="docs/images/line-mobile-dark.webp"><img width="22%" src="docs/images/line-mobile-dark.webp" alt="Dark mobile Chart tab showing 120 one-minute closes and a text summary"></a>
-</p>
+<a href="docs/images/candles-mobile-light.webp"><img width="390" src="docs/images/candles-mobile-light.webp" alt="Light mobile view of 24 simulated DEMO14 candles with a selected candle and its prices"></a>
 
-**Light mode**
-
-<p>
-  <a href="docs/images/line-desktop-light.webp"><img width="76%" src="docs/images/line-desktop-light.webp" alt="Light desktop line chart of DEMO14 closes in USDT beside the order book"></a>
-  <a href="docs/images/line-mobile-light.webp"><img width="22%" src="docs/images/line-mobile-light.webp" alt="Light mobile Chart tab showing 120 one-minute closes and a text summary"></a>
-</p>
-
-### Candles
-
-Inspect a candle to see its open, high, low and close. Both views show the last 24 one-minute candles.
-
-**Dark mode**
-
-<p>
-  <a href="docs/images/candles-desktop-dark.webp"><img width="76%" src="docs/images/candles-desktop-dark.webp" alt="Dark desktop candlestick chart with a selected candle and its four prices"></a>
-  <a href="docs/images/candles-mobile-dark.webp"><img width="22%" src="docs/images/candles-mobile-dark.webp" alt="Dark mobile chart with 24 candles and a price tooltip"></a>
-</p>
-
-**Light mode**
-
-<p>
-  <a href="docs/images/candles-desktop-light.webp"><img width="76%" src="docs/images/candles-desktop-light.webp" alt="Light desktop candlestick chart with a selected candle and its four prices"></a>
-  <a href="docs/images/candles-mobile-light.webp"><img width="22%" src="docs/images/candles-mobile-light.webp" alt="Light mobile chart with 24 candles and a price tooltip"></a>
-</p>
-
-### Order Book
-
-Compare the ten best asks and bids on either side of the spread. The book sits beside the chart on wide screens and has its own tab on mobile.
-
-**Dark mode**
-
-<p>
-  <a href="docs/images/book-desktop-dark.webp"><img width="76%" src="docs/images/book-desktop-dark.webp" alt="Dark desktop order book with asks, spread and bids beside five-minute candles"></a>
-  <a href="docs/images/book-mobile-dark.webp"><img width="22%" src="docs/images/book-mobile-dark.webp" alt="Dark mobile Order Book tab with simulated asks above the spread and bids below"></a>
-</p>
-
-**Light mode**
-
-<p>
-  <a href="docs/images/book-desktop-light.webp"><img width="76%" src="docs/images/book-desktop-light.webp" alt="Light desktop order book with asks, spread and bids beside five-minute candles"></a>
-  <a href="docs/images/book-mobile-light.webp"><img width="22%" src="docs/images/book-mobile-light.webp" alt="Light mobile Order Book tab with simulated asks above the spread and bids below"></a>
-</p>
-
-## Why the last price is not enough
-
-One message contains **99 → 101 → 99**. A card can finish at 99 without showing 101. An alert at 100 must still fire once. Pulse evaluates every accepted miniTicker before publishing prices once per message.
-
-Try it in Calm with seed 42 and no DEMO1 rules: **Prepare 99 → Create alert → Run crossing**. [See the trigger at 101](docs/architecture.md#crossing-alert).
-
-```mermaid
-flowchart TD
-    S[Server snapshot] -->|SSR| V[Overview and screener]
-    P[Demo or live prices] --> A[Check alerts per item]
-    A --> M[Publish prices per message]
-    M --> V
-    C[Candle history and stream] --> D[Detail chart]
-    B[Browser preferences] --> R[Saved rules]
-    R -.-> A
-    B --> W[Watchlist]
-    W --> V
-```
-
-[Next.js and TypeScript architecture](docs/architecture.md) · [Replay equivalence](docs/development-log.md#141-correctness-before-performance)
-
-## What the benchmarks changed
-
-| Experiment                                             | Sample                 | Result and limit                                                                                                        |
-| ------------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [E1 · Publication](docs/bench-14-2.md#engine)          | 5 trials per condition | Proxy engine median: 56.2 ms per run for message vs 65.7 ms for frame. Keep message.                                    |
-| [E2 · Subscriptions](docs/bench-14-2.md#subscriptions) | 5 per condition        | Narrow subscriptions cut median proxy renders from 180 to 58, without a consistent interaction win.                     |
-| [E3 · Screener](docs/bench-14-2.md#screen)             | 5 per condition        | Virtualization cut Burst DOM descendants from 3,315 to 150. Calm interactions did not improve in the original workload. |
-| [E4 · Chart entry](docs/bench-14-3.md#automatic-chart) | 40 navigations         | 32 exceeded 200 ms from link activation to observed frame. This includes navigation, not just chart rendering.          |
-
-These are lab results for the linked builds, not field metrics or measurements of the current deployment.
+[Full Demo gallery: overview, charts and order book in both themes](docs/architecture.md#demo-gallery)
 
 ## Run locally
 
-Use Node 26.14.0 and pnpm 12.26.0. No API keys required. In PowerShell:
+Use Node.js 26.14.0 and pnpm 12.26.0 from the repository root. No API keys are needed. Choose the setup for your shell.
+
+**PowerShell** (tested on Windows)
 
 ```powershell
-$env:NEXT_TELEMETRY_DISABLED='1'
 $env:PULSE_MODE='demo'
+$env:NEXT_TELEMETRY_DISABLED='1'
+```
+
+**Bash** (syntax provided, not tested locally)
+
+```bash
+export PULSE_MODE=demo NEXT_TELEMETRY_DISABLED=1
+```
+
+In either shell:
+
+```sh
 pnpm install --frozen-lockfile
 pnpm build
 pnpm start -H 127.0.0.1
 ```
 
-Open http://127.0.0.1:3000. Stop the server before running checks. See [tests and browser setup](docs/testing.md) and [demo vs live configuration](docs/architecture.md#source-selection).
+Open http://127.0.0.1:3000. Stop the server before running tests. Playwright starts its own servers using the production build.
 
-## Decisions
+```sh
+pnpm test
+pnpm exec playwright install chromium
+pnpm e2e e2e/alerts.e2e.ts --project=chromium --grep "Calm seed 42 crosses once"
+```
 
-**Mobile layout.** In [CI #61](https://github.com/lucaasmgva/pulse/actions/runs/52516159641), Firefox never reached the position check because the first chart was not ready. Advance the Demo clock instead of increasing the timeout. This checks layout with populated cards, not how fast the chart appears. Revisit if sampling changes. [Test notes](docs/decisions.md#mobile-hydration-and-demo-time).
+[Full test suite](docs/testing.md#local-checks) · [Accessibility limits](docs/testing.md#186-stability-and-accessibility) · [Engineering decisions](docs/decisions.md) · [Guided demo](docs/release-readiness.md#guided-demo)
 
-**In one sentence:** Compare the second card before and after the charts fill in, without racing the next price update.
+## AI-assisted development
 
-**Chart inspection.** [CI #60](https://github.com/lucaasmgva/pulse/actions/runs/52511440024) reported the last sample instead of the first in WebKit. After touch navigation, verify mouse inspection on the card before moving to its left edge. This adds a hover rather than relaxing the expected value or timeout. The failure did not recur locally; revisit with a pointer trace if it returns. [Test notes](docs/decisions.md#card-inspection-after-touch-navigation).
-
-**In one sentence:** Check that the chart is responding to the mouse before checking which price it selects.
-
-A green badge can describe older code. We record the local build, CI run and public deployment separately instead of treating one as proof of all three. Recheck them after publication. [Acceptance matrix](docs/release-readiness.md#187-acceptance-matrix) · [Decision history](docs/decisions.md#archived-readme-decisions).
-
-**In one sentence:** A passing build tells you what was tested, not what visitors are running.
-
-## Limits and deployment history
-
-Alerts cover observed events while the page runs. Gaps can hide crossings, and two tabs can both announce one. [Guided demo](docs/release-readiness.md#guided-demo) · [Accessibility limits](docs/testing.md#186-stability-and-accessibility) · [Live data restrictions](docs/live-data.md) · [Dated deployment checks](docs/release-readiness.md#187-external-evidence).
+Cline helped inspect the code, draft documentation and run local checks. The project owner reviewed the plans and authorized implementation and publication separately.

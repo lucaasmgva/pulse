@@ -44,7 +44,7 @@ These are code conditions, not observed environment values. See [mode](../src/fe
 - With `VERCEL` set, `VERCEL_ENV=production` also requires exactly `PULSE_REDISTRIBUTION_APPROVED=true`. This branch does not verify a canonical hostname. `PULSE_ORIGIN` supplies metadata, not access control.
 - Preview requires `VERCEL_ENV=preview`, `VERCEL_GIT_COMMIT_REF=preview/binance-live` and an exact `Host` match to `VERCEL_URL` ending in `.vercel.app`. Other hosted cases default to demo. Preview protection is an operational requirement, not proved by these checks.
 - `pulse-demo=1` opts out. Removing it cannot enable an ineligible host. Bootstrap has a separate intercepted test path requiring `PULSE_E2E=1` and the test header. This source review is not a demo isolation test.
-- Failed live bootstrap returns no snapshot after error or timeout (five-second budget). The user can retry or explicitly return to demo. Failed live refresh returns an error, not simulated prices. A chart fallback can use observed session samples, not fabricated history.
+- Failed live bootstrap returns no snapshot after error or timeout (five-second budget). The user can retry or use **Try demo**. Failed live refresh returns an error, not simulated prices. A chart fallback can use observed session samples, not fabricated history.
 
 ## Version and observations
 
