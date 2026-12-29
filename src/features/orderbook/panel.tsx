@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
+import { displayDecimal } from "../market/series";
 import type { OrderBook } from "./decode";
 import { limit, type Selection } from "./model";
 import {
@@ -37,7 +38,7 @@ const Levels = memo(function Levels({
   const tone = buy ? "text-gain" : "text-loss";
   const priceHeader = <th scope="col">Price ({quoteAsset})</th>;
   return (
-    <table className="w-full table-fixed border-separate border-spacing-y-0.5 text-right text-sm [&_td]:px-1 [&_td]:py-1 [&_th]:px-1 [&_th]:py-1 [&_th]:font-medium">
+    <table className="w-full table-fixed border-separate border-spacing-y-px text-right text-sm [&_td]:px-1 [&_td]:py-0.5 [&_th]:px-1 [&_th]:py-0.5 [&_th]:font-medium">
       <caption className={`text-left font-bold ${tone}`}>{side}</caption>
       <thead className="text-xs text-muted-foreground">
         <tr>
@@ -61,7 +62,7 @@ const Levels = memo(function Levels({
             <td
               className={`align-top ${tone} ${best ? "font-bold" : "font-medium"}`}
             >
-              {row.price}
+              {displayDecimal(row.price, 2)}
               {best && (
                 <span className="block text-xs">
                   Best {buy ? "bid" : "ask"}
@@ -82,13 +83,17 @@ const Levels = memo(function Levels({
             >
               {!reversed && price}
               <td className="align-top">
-                {row.quantity}
+                {displayDecimal(row.quantity)}
                 {!columns && (
-                  <span className="block text-xs">Total {row.cumulative}</span>
+                  <span className="block text-xs">
+                    Total {displayDecimal(row.cumulative)}
+                  </span>
                 )}
               </td>
               {reversed && price}
-              {columns && <td className="align-top">{row.cumulative}</td>}
+              {columns && (
+                <td className="align-top">{displayDecimal(row.cumulative)}</td>
+              )}
             </tr>
           );
         })}
@@ -109,9 +114,10 @@ export function OrderBookPanel({
   useEffect(() => {
     const element = content.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setWidth(entry.contentRect.width),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      const font = Number.parseFloat(getComputedStyle(element).fontSize);
+      setWidth((entry.contentRect.width * 14) / font);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -136,18 +142,20 @@ export function OrderBookPanel({
           Top {limit}
         </span>
       </div>
-      <p className="mt-1 font-medium">
-        {active.symbol} · {active.source === "demo" ? "Simulated" : "Binance"}
-      </p>
-      <div
-        className={`mb-3 flex flex-wrap gap-x-2 ${stale || status === "Unavailable" ? "text-caution" : "text-muted-foreground"}`}
-      >
-        <span role="status">
-          {status}
-          {snapshot && stale && " · Stale snapshot"}
-          {empty && " · No offers"}
-        </span>
-        {snapshot && <span>{age}</span>}
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2">
+        <p className="font-medium">
+          {active.symbol} · {active.source === "demo" ? "Simulated" : "Binance"}
+        </p>
+        <div
+          className={`flex flex-wrap gap-x-2 ${stale || status === "Unavailable" ? "text-caution" : "text-muted-foreground"}`}
+        >
+          <span role="status">
+            {status}
+            {snapshot && stale && " · Stale snapshot"}
+            {empty && " · No offers"}
+          </span>
+          {snapshot && <span>{age}</span>}
+        </div>
       </div>
       <div ref={content} className="min-w-0">
         {snapshot && layout && !empty ? (
@@ -164,13 +172,13 @@ export function OrderBookPanel({
               layout={layout}
             />
             <div
-              className={`flex flex-wrap items-baseline justify-between gap-1 rounded-lg bg-secondary-panel px-2 py-2 ${mirrored ? "col-span-full row-start-1" : ""}`}
+              className={`flex flex-wrap items-baseline justify-between gap-1 rounded-lg bg-secondary-panel px-2 py-1 ${mirrored ? "col-span-full row-start-1" : ""}`}
             >
               <span>Spread</span>
               <strong>
                 {snapshot.spread === null
                   ? "Unavailable"
-                  : `${snapshot.spread} ${snapshot.market.quoteAsset}`}
+                  : `${displayDecimal(snapshot.spread, 2)} ${snapshot.market.quoteAsset}`}
               </strong>
             </div>
             <Levels

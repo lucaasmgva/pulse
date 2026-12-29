@@ -1,3 +1,4 @@
+import { displayDecimal } from "../market/series";
 import type { OrderBook } from "./decode";
 import type { Selection } from "./model";
 
@@ -29,13 +30,13 @@ export function bookLayout(book: OrderBook, width: number, compact: boolean) {
     book.market.baseAsset.length,
     book.market.quoteAsset.length,
     ...rows.flatMap((row) => [
-      row.price.length,
-      row.quantity.length,
-      row.cumulative.length,
+      displayDecimal(row.price, 2).length,
+      displayDecimal(row.quantity).length,
+      displayDecimal(row.cumulative).length,
     ]),
   );
-  // Reserve space for tabular figures and cell padding on both sides.
-  if (compact && width >= Math.max(400, 4 * (longest * 9 + 16)))
-    return "mirror";
-  return width >= Math.max(300, 3 * (longest * 9 + 16)) ? "columns" : "stack";
+  // Width is normalized to 14 px tabular text. Leave room for cell padding.
+  const cell = longest * 8.5 + 10;
+  if (compact && width >= Math.max(400, 4 * cell + 12)) return "mirror";
+  return width >= Math.max(288, 3 * cell) ? "columns" : "stack";
 }

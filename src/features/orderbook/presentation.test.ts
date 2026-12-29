@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { readCatalog } from "../feed/contracts";
 import { createDemo } from "../feed/demo";
+import { displayDecimal } from "../market/series";
 import { demoBook } from "./demo";
 import { bookLayout, depthWidth, visibleBook } from "./presentation";
 
@@ -24,6 +25,43 @@ const book = demoBook(
 );
 if (!book) throw Error("Invalid test book");
 
+it("sizes the three columns from visible digits, not exchange padding", () => {
+  const padded = {
+    ...book,
+    bids: [
+      {
+        price: "48542.39000000",
+        quantity: "0.00022000",
+        cumulative: "0.00022",
+      },
+    ],
+    asks: [
+      {
+        price: "48543.39000000",
+        quantity: "9.55806000",
+        cumulative: "9.55806",
+      },
+    ],
+  };
+  expect(bookLayout(padded, 296, false)).toBe("columns");
+  expect(bookLayout(padded, 296, true)).toBe("columns");
+  expect(padded.bids[0].price).toBe("48542.39000000");
+});
+it("keeps price cents and all significant digits without padding quantities", () => {
+  expect(displayDecimal("48542.39000000", 2)).toBe("48,542.39");
+  expect(displayDecimal("1539.50000000", 2)).toBe("1,539.50");
+  expect(displayDecimal("0.00022000")).toBe("0.00022");
+  expect(displayDecimal("9.55806000")).toBe("9.55806");
+  expect(displayDecimal("100.0000")).toBe("100");
+  expect(displayDecimal("00000000.00000011", 2)).toBe("0.00000011");
+  expect(displayDecimal("0.00000012", 2)).toBe("0.00000012");
+  expect(displayDecimal("12345678901234567890.123456789000")).toBe(
+    "12,345,678,901,234,567,890.123456789",
+  );
+  expect(displayDecimal("100.000000000000000001", 2)).toBe(
+    "100.000000000000000001",
+  );
+});
 it("scales all quantities against one maximum, including empty and tiny ranges", () => {
   expect(
     ["0.1", "0.3", "0.4", "0.5"].map((value) => depthWidth(value, "0.5")),

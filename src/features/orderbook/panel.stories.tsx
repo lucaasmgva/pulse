@@ -63,6 +63,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const TopTen: Story = {};
 export const Vertical: Story = { args: { compact: false } };
+export const PaddedPrices: Story = {
+  args: {
+    book: fixture(
+      [["48542.39000000", "0.00022000"]],
+      [["48542.40000000", "9.55806000"]],
+    ),
+  },
+};
+export const TinyPrices: Story = {
+  args: {
+    book: fixture(
+      [["0.00000011", "12500.00000000"]],
+      [["0.00000012", "9123.10000000"]],
+    ),
+  },
+};
 export const Few: Story = {
   args: {
     book: fixture(
