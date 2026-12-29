@@ -1,5 +1,11 @@
 # Decisions
 
+## Card inspection after touch navigation
+
+[CI #60](https://github.com/lucaasmgva/pulse/actions/runs/52511440024/job/162457943478) on `dd3c23f` reported sample 5 of 5 instead of 1 after a left-edge hover in WebKit. An inactive cursor also reports the last sample, so that value alone cannot distinguish an inactive chart from a selection at the right edge. No trace was uploaded. The original test passed ten local WebKit repeats on Windows (Playwright 1.66.0, build `XGCKGBzrJL95OHB0lL1OG`). A separate Demo probe observed the first sample at all five widths on three direct and three two-step passes. Neither identifies the remote cause.
+
+After tapping Market overview, hover the target card's slider and require its tooltip before moving to x=1, y=12. This separates activation from movement, but does not reproduce a single jump straight to the edge. Keep the exact value, currency, keyboard, dismissal and watchlist assertions. Do not synthesize pointer events, change runtime behavior or extend timeouts. If it recurs, inspect pointer and scroll events at the failed step.
+
 ## 18.6 Focus after navigation and recovery
 
 Chromium lost focus to the body after the retry control disappeared or the detail route closed. Focusing the overview without scrolling also left it 1,501 px above the restored search viewport. Keep the row href, not its DOM node. On return without another focus target or fragment, wait one animation frame for virtual measurement, then focus the row or fall back to search. A card return uses the overview. Do not pin recycled rows or wait on a polling loop. For card recovery, transfer focus only when the departing retry button still owns it. The figure stays outside sequential navigation; Tab then reaches the recovered cursor without opening its tooltip on completion. Review if route ownership, table measurement or cursor order changes. See [18.6 checks](testing.md#186-stability-and-accessibility).

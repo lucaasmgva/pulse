@@ -133,6 +133,10 @@ Open http://127.0.0.1:3000. Stop the server before running checks. See [tests an
 
 ## Decisions
 
+**Chart inspection.** [CI #60](https://github.com/lucaasmgva/pulse/actions/runs/52511440024) reported the last sample instead of the first in WebKit. After touch navigation, verify mouse inspection on the card before moving to its left edge. This adds a hover rather than relaxing the expected value or timeout. The failure did not recur locally; revisit with a pointer trace if it returns. [Test notes](docs/decisions.md#card-inspection-after-touch-navigation).
+
+**In one sentence:** Check that the chart is responding to the mouse before checking which price it selects.
+
 A green badge can describe older code. We record the local build, CI run and public deployment separately instead of treating one as proof of all three. Recheck them after publication. [Acceptance matrix](docs/release-readiness.md#187-acceptance-matrix) · [Decision history](docs/decisions.md#archived-readme-decisions).
 
 **In one sentence:** A passing build tells you what was tested, not what visitors are running.

@@ -504,7 +504,7 @@ test.describe("Market shortcuts", () => {
   }) => {
     await openPopulatedDashboard(page);
     const overview = page.getByRole("link", { name: "Market overview" });
-    const sliders = page.getByRole("article").getByRole("slider");
+    const cards = page.getByRole("article");
     const tip = page.getByRole("tooltip");
     await button(page, "Disconnect").click();
     for (const [i, width] of [320, 360, 768, 1280, 1536].entries()) {
@@ -515,7 +515,11 @@ test.describe("Market shortcuts", () => {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
-      const slider = sliders.nth(i % 2);
+      const card = cards.nth(i % 2);
+      const slider = card.getByRole("slider");
+      // Establish mouse inspection after touch navigation before moving to the edge.
+      await slider.hover();
+      await expect(card.getByRole("tooltip")).toBeVisible();
       await slider.hover({ position: { x: 1, y: 12 } });
       await expect(slider).toHaveAttribute("aria-valuenow", "1");
       await expect(tip).toContainText("USDT");
@@ -542,7 +546,7 @@ test.describe("Market shortcuts", () => {
     }
     await button(page, "Watchlist DEMO14 / USDT").click();
     await button(page, "Watchlist (1)").click();
-    await sliders.tap();
+    await cards.getByRole("slider").tap();
     await expect(tip).toContainText("USDT");
     await overview.tap();
     await expect(tip).toHaveCount(0);
