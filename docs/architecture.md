@@ -23,15 +23,15 @@ Vercel production requires both `PULSE_MODE=live` and `PULSE_REDISTRIBUTION_APPR
 
 ## Demo gallery
 
-These are local screenshots, not exchange quotes. [Dark overview](../README.md) · [Capture recipe](testing.md#capture-recipe)
+Local Demo, not exchange quotes. Overview and detail: [18.7 candidate](testing.md#187-candidate-audit). The screener and crossing examples are historical Demo captures from `fb83eb5`. [Both themes](../README.md#charts--market-views) · [Capture recipe](testing.md#capture-recipe)
 
 ### Light theme
 
-![Light overview with six simulated USDT markets and their recent observations](images/light.png)
+![Light overview with six simulated USDT markets and their recent observations](images/overview-desktop-light.webp)
 
 ### Mobile
 
-![Dark mobile overview with a featured price, compact second market and bottom shortcuts](images/mobile.png)
+![Dark mobile overview with a featured price, compact second market and bottom shortcuts](images/overview-mobile-dark.webp)
 
 ### Screener
 
@@ -39,7 +39,7 @@ These are local screenshots, not exchange quotes. [Dark overview](../README.md) 
 
 ### Market detail
 
-![DEMO14 against USDT, with a one-minute candle close chart and interval selector](images/detail.png)
+![DEMO14 against USDT with a one-minute close chart, interval selector and simulated order book](images/detail.png)
 
 ### Crossing alert
 

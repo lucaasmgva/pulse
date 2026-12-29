@@ -20,19 +20,34 @@ pnpm audit
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm exec vitest run bench --testTimeout=5000
 pnpm build
 pnpm storybook:build
 pnpm exec playwright install chromium firefox webkit
-pnpm e2e --max-failures=1
+pnpm e2e --project=chromium --max-failures=1
+pnpm e2e --project=firefox --max-failures=1
+pnpm e2e --project=webkit --max-failures=1
+git diff --check
 ```
 
 [Pulse checks](../.github/workflows/ci.yml) runs on pushes and pull requests. It installs browsers with `--with-deps`. Audit is separate: distinguish registry failure from a clean result, and triage findings by severity, exposure and mitigation. Typecheck generates Next route types before strict TypeScript checks. Biome treats warnings as errors.
 
-Playwright manages two loopback servers: demo on 31725 and fixture-backed live on 31726. Keep both free. Server fixtures cover requests that browser interception cannot see. Chromium, Firefox and WebKit exercise the production build, including keyboard navigation, themes, responsive layouts and axe. Automated focus and accessibility-tree assertions cannot confirm speech; see the [manual checklist and outstanding limits](development-log.md#144-stability-and-accessibility).
+The benchmark subset is already in `pnpm test`. Run each browser separately with the existing 240-second limit. Playwright starts five loopback servers: Demo 31725, Live fixtures 31726 and 31737 (local depth), and production fixtures 31738/31739 (depth allowed/denied). Reserve 31727–31728 for isolated server probes too. Browser interception alone cannot check server requests. Chromium, Firefox and WebKit exercise keyboard navigation, themes, responsive layouts and axe. Automated assertions cannot confirm speech; see the [manual checks](#186-stability-and-accessibility).
+
+## 18.7 Candidate audit
+
+2026-12-29 UTC, Windows, Node 26.14.0, pnpm 12.26.0, local Demo production build `XGCKGBzrJL95OHB0lL1OG`. Base `46368af2a63b038cf1563a9ba8701d9cc3d46347`, 31 tracked changes at build time (`git diff --binary HEAD` SHA-256 `154751555dbf2ac7f0d309837399a5c57e2999cfe0158773987cebc0c83e3967`), plus untracked `src/features/coin/history-access.ts` SHA-256 `e77c8ad0b40c5347a91ff6cd356bdd1fe09bd784b925990ceab9ffdc02fd9b37`. Later changes are documentation and gallery only. Local artifacts in `%TEMP%/pulse187-20261228235015/`, not published or guaranteed permanent. See [acceptance matrix](release-readiness.md#187-acceptance-matrix).
+
+- Frozen install, audit (no known vulnerabilities reported), typecheck, lint, build and Storybook passed. Existing browsers were installed. Vitest: 169 application tests and 15 benchmark tests in 21 files. The separate three-file benchmark run repeated those 15.
+- 80 Playwright cases per engine: Chromium 3.1 min, Firefox 2.6 min, WebKit 2.5 min. Chromium initially timed out in Demo recovery (`diagnostics.e2e.ts:24`); Firefox initially timed out during contextual alert creation (`alerts.e2e.ts:31`). Both exceeded 30 seconds and stopped at the first failure. Full reruns passed unchanged. Root causes unconfirmed; see `chromium/`, `firefox/` traces and `chromium2.out`, `firefox2.out`, `webkit.out`.
+- All three engines passed axe, [isolation](../e2e/isolation.e2e.ts) and [Live](../e2e/live.e2e.ts) checks. Positive controls recorded blocked browser REST and WebSocket attempts and a blocked server snapshot. Unapproved production stayed in Demo with zero detected Binance attempts on both sides, including SSR, routes, metadata and OG. Separate server fixtures exercised authorized depth and chart-only behavior. This is not a blanket traffic guarantee outside the exercised paths.
+- Local browser rehearsal: filter DEMO14, star, open detail, switch to 5m, return, verify watchlist, prepare 99, create and run crossing, verify trigger at 101, switch to Burst, disconnect and reconnect. No real notifications. See `gallery2.log`; the initial capture wait was too short for ten samples per card and is preserved in `gallery.log`.
 
 ## Capture recipe
 
-After `pnpm build`, start the demo with `pnpm start -H 127.0.0.1 -p 31851`. Use a fresh browser profile at `http://127.0.0.1:31851`, not an existing watchlist. Use Calm, seed 42, reduced motion and dark system appearance. Wait for hydration, the accepted-item count to advance, fonts to load and layout to settle.
+For the 18.7 gallery, `gallery.cjs` in the local artifact directory started the built Demo on loopback port 31851. Chromium 160.0.8195.19, fresh profiles, reduced motion, Calm seed 42. Set Light and Dark explicitly at 1440 × 900 and 390 × 844. Start the Playwright clock at 2026-01-01 00:00 UTC, wait for hydration and fonts, advance 90 simulated seconds and wait for at least ten observations on each of six cards. Capture Home, then DEMO14 Line 1m/120, Candles 1m/24 with Home then ArrowRight, and 5m/24 with the book visible (select Order Book on mobile). Save viewport captures as WebP. The separate 1280 × 960 Dark detail PNG is from the guided demo before switching to 5m. These are UI captures, not timing evidence.
+
+Earlier gallery recipe: after `pnpm build`, start the demo with `pnpm start -H 127.0.0.1 -p 31851`. Use a fresh browser profile at `http://127.0.0.1:31851`, not an existing watchlist. Use Calm, seed 42, reduced motion and dark system appearance. Wait for hydration, the accepted-item count to advance, fonts to load and layout to settle.
 
 - Select Dark at 1280 × 1000. Wait for at least ten observed samples on every card before capturing the overview. Select Light and capture again. Switch to Dark and capture a 360 × 800 viewport.
 - In a fresh 1280 × 960 session, let the feed advance, then choose **Refresh rankings**. Capture the entire section containing `#screener` with signed changes and table rows visible, not just its heading.
@@ -40,6 +55,76 @@ After `pnpm build`, start the demo with `pnpm start -H 127.0.0.1 -p 31851`. Use 
 - Open `/coin/DEMO14USDT` and wait for the chart line to draw. Capture the detail viewport. Stop the server when finished.
 
 Use Playwright page and locator screenshots without animations. The sequence is reproducible, not the exact clock or tick in each image. Refresh the [gallery](architecture.md#demo-gallery) when the interface changes.
+
+## 18.6 Stability and accessibility
+
+Local Windows 10.0.26300, i7-1355U, Node 26.14.0, pnpm 12.26.0, Chromium 160.0.8195.19. Production build `zwopY0PZcYJeTO05o_xuq` from `46368af2a63b038cf1563a9ba8701d9cc3d46347` plus local changes: pre-documentation binary diff SHA-256 `ae4d549ff1d5dfb508707dcdaf9c429c7ec42ab6f4216d4f26cbcbf3e8e4e83d`, untracked history-access SHA-256 `e77c8ad0b40c5347a91ff6cd356bdd1fe09bd784b925990ceab9ffdc02fd9b37`. Local scripts, raw data, snapshots of accessible trees, screenshots and logs in `%TEMP%/pulse186-20261228215404/` (not shipped). Earlier Demo `pre.jsonl` and isolated focus builds are excluded from the final duration.
+
+**Accessibility.** Run `node "$env:TEMP/pulse186-20261228215404/access.cjs" repeat` from the root with a new output name. Local six-pair Live double, touch-enabled Chromium, reduced motion, 390 × 844, wide 1440 × 926, CSS zoom 2 at 768 × 900. Light, Dark and System (light OS). Six axe scans per theme: 503, recovered Home, OHLC, compact book, alerts and zoom. No violations in 18 scans; incomplete checks including contrast still need human review. Accessible snapshots are not spoken output. Keyboard traversal exercised watchlist, retry, chart inspection, arrows, Home/End, tabs, alert setup, search and return; touch and some keyboard steps targeted controls directly. Wide resize focused the book wrapper. The last Create alert control scrolled clear of the dock in all three zoom probes, with zero page overflow. CSS zoom did not preserve the prior row's viewport position; this is not a native zoom test. No observed mutations in existing status/alert/live regions during three 4.1 s book windows with one-second ticks. This does not measure actual speech or newly mounted regions.
+
+**Manual follow-up (not run).** On a physical phone, navigate with touch and VoiceOver or TalkBack. On desktop use native 200% zoom and a screen reader. In both themes follow a failed card through retry, inspect the recovered graph, search, open detail, switch chart/book and return. Check focus and contrast against the dock, reach the final alert action, listen for one alert and verify ordinary ticks do not interrupt reading.
+
+**Local gates.** Frozen install, typecheck, lint, build, Storybook, audit and 184 Vitest cases including 15 benchmark tests passed. Use Vitest, not `node --test`, for these files. `pnpm e2e --project=<engine> --max-failures=1`: Chromium, Firefox and WebKit each passed 80/80. Firefox initially missed the first mobile polyline within 5 s. WebKit initially passed 80 but exceeded 240 s during teardown. Neither recurred on a full rerun; causes unknown. No timeout changes. No remote CI or production verification.
+
+**Demo.** `node bench/stability.mjs`, seed 42, headed 1280 × 800, `demo.jsonl`. 1,806.5 s through end census, 5 min warmup then six 250 s cycles, eight slots at 31.25 s. Odd cycles forced GC, even natural. Decimal MB in chronological order within each group:
+
+| Slot       | Forced                | Natural               |
+| ---------- | --------------------- | --------------------- |
+| Burst Home | 11.82 / 14.54 / 15.19 | 17.70 / 15.78 / 16.23 |
+| Detail     | 12.78 / 13.63 / 14.29 | 16.33 / 21.53 / 22.98 |
+| Hold       | 11.94 / 13.52 / 14.19 | 30.27 / 38.72 / 34.38 |
+| Home       | 13.70 / 15.14 / 16.20 | 15.41 / 27.36 / 27.29 |
+| Reconnect  | 14.02 / 15.31 / 16.12 | 39.92 / 18.78 / 23.90 |
+| Calm Home  | 13.40 / 14.57 / 15.37 | 14.99 / 15.60 / 15.88 |
+| Detail     | 12.05 / 13.20 / 13.86 | 22.27 / 15.75 / 18.65 |
+| Home       | 11.98 / 13.16 / 13.79 | 13.67 / 14.02 / 14.50 |
+
+All eight forced positions grew, also seen before the focus changes. Calm returns held 1,549 nodes, 421/423/423 listeners, one interval. Detail used two intervals. Zero sockets, errors or transfer-based cache candidates; the latter is not a query count. Census shallow bytes 17,002,503 → 20,300,955, including code +2,765,208 and native +1,306,060 before offsets. Grouped snapshots do not prove ownership or rule out a leak. After census, native hide/freeze/resume/show preserved time origin. Separate `node bench/two-tabs.mjs`: stale writes rejected, reload and reapply passed, one announcement per tab, no notification calls or replay. Not a simultaneous-write guarantee.
+
+**Live double.** From the repository root run `node "$env:TEMP/pulse186-20261228215404/live.cjs"` without `--smoke`, then use `report.cjs` with the generated JSONL basename. `live-1798510222472.jsonl` ran 1,801.2 s. Combined with Demo: 3,607.7 s in two sequential sessions, not one continuous renderer. Local six-pair fixture, one-second BTC and ETH price ticks, synthetic depth and REST candles, subscription ACKs rather than streaming candle payloads. Five minutes of warmup including a BTC round trip, discard at 150 s, baseline at 300 s. Six 210 s cycles, odd forced and even natural. Then four minutes of Home without interaction, feed still active. Sample targets in seconds within each cycle; decimal MB:
+
+| Offset and state                                       | Forced                        | Natural                       |
+| ------------------------------------------------------ | ----------------------------- | ----------------------------- |
+| 25 BTC 5m Candles, 1440 px                             | 10.78 / 12.38 / 13.22         | 14.64 / 15.54 / 16.07         |
+| 45 book, 390 px                                        | 10.22 / 11.75 / 12.46         | 12.21 / 12.80 / 13.19         |
+| 70 reconnect                                           | 10.19 / 11.76 / 12.28         | 12.53 / 13.05 / 13.39         |
+| 90 Home after Line, 1m and wide resize                 | 11.07 / 12.17 / 12.86         | 12.71 / 16.20 / 17.78         |
+| 115 ETH                                                | 11.44 / 12.43 / 13.06         | 15.08 / 20.01 / 14.69         |
+| 145 BTC via Home                                       | 11.58 / 12.60 / 13.20         | 13.34 / 14.11 / 16.99         |
+| 180 Home                                               | 11.64 / 12.35 / 13.21         | 13.25 / 13.52 / 14.64         |
+| 210 Home                                               | 11.57 / 12.55 / 13.09         | 13.36 / 14.38 / 14.52         |
+| Rest at minutes 27–30, natural then forced each minute | 12.78 / 12.80 / 12.81 / 12.82 | 13.97 / 13.35 / 13.54 / 13.87 |
+
+59 readings including warmup and paired rest samples. Seven opens, six closes, peak one active socket, 143 commands, no duplicate subscribe or late fixture delivery detected. Home samples had only the price stream; detail samples had three streams. Mounted cache probe (private React internals, not a global retention count): six queries on Home, one in detail, one observer each. Forced rest readings matched baseline: 868 nodes, 448 attached elements, 398 listeners, nine intervals and 13 timeouts. Post-GC heap remained above the 9.87 MB baseline. Census shallow bytes grew by 3,488,366 through minute 27, including code +2,782,624 and native +493,414. The next three minutes added 47,304 bytes, including code +42,160. No accumulating active resource identified; grouped data cannot exclude slower retention. Recheck if comparable idle counters drift.
+
+**Dock clarification.** The 768 px zoom check measured reachability, not fixed positioning. Separate `dock.cjs` checks at 390 × 844 confirmed a fixed bar starting at y=779 and the last control ending at y=481.5 after scrolling to the bottom in all three themes. Hit tests passed with no horizontal overflow.
+
+## 18.5 Entry and interaction
+
+Local only, Windows 10.0.26300, i7-1355U, Node 26.14.0, pnpm 12.26.0, Chromium 160.0.8195.19. Compare an isolated archive of `46368af2a63b038cf1563a9ba8701d9cc3d46347` (base, build `2nPhzk9TU3NK04ctwD53D`) with the same HEAD plus 18.1–18.4 (pre, `fw5XjXygbB0BMZ8Lmnngr`, tracked diff `6b6bc50392f9ab3b7f1270b2003204b9e82f3943fc87e8565712e607e675127b`, new history-access SHA-256 `e77c8ad0b40c5347a91ff6cd356bdd1fe09bd784b925990ceab9ffdc02fd9b37`). No runtime experiment retained or separate post build. The historical 17.8 tree below is neither baseline.
+
+Follow [E4](bench-14-3.md#protocol) and [17.1](#171-detail-baseline), including demo Burst's switch-only exception. Real clock, seed/offset 42, demo and loopback live without depth, five rotated rounds per tree, fresh headed contexts, warm via blank, one foreground tab. Base first, not interleaved. Each: 40 valid trials, zero failed, 140 samples, calibration 16.6–16.7 ms. Local `%TEMP%/pulse185-20261228165932/`: `base/raw.jsonl` (47e11293-4093-4fd1-98a8-a4b2e5e4c445), `pre/raw.jsonl` (05c43413-acd4-4dc6-aefa-e10b7934e8c9). Run `node bench/entry-report.mjs <raw.jsonl>` for full conditions and retained 1.5 IQR flags. Medians [min, max], nearest ranks, constant if no range. Delta is candidate minus base. Lab frames and DOM observations, not field INP.
+
+| Scenario / unit                      | Base                     | Candidate                | Delta         | Decision / raw file              |
+| ------------------------------------ | ------------------------ | ------------------------ | ------------- | -------------------------------- |
+| Live Calm 360 Home / cold / warm CLS | .00592 / .00546 / .00587 | .00592 / .00546 / .00587 | 0 each        | Below .10, raw.jsonl             |
+| Live Calm 360 cold curve frame ms    | 797.7 [292,865]          | 545.9 [298.3,901.4]      | -251.8        | Retain tails, raw.jsonl          |
+| Same warm ms                         | 524.3 [157.2,578.1]      | 222.8 [155.9,576.1]      | -301.5        | No causal claim, raw.jsonl       |
+| Same link ms                         | 341.5 [98,682.2]         | 177 [104.4,385.6]        | -164.5        | Still crosses 200, raw.jsonl     |
+| Demo Calm direct keyboard 390 ms     | 1278.9 [968.2,1911.8]    | 936.3 [900.9,1846.8]     | -342.6        | Includes polling, usable.jsonl   |
+| Same 1440 ms                         | 997.2 [915.3,1404]       | 954.4 [839.7,1303]       | -42.8         | Includes polling, usable.jsonl   |
+| Home JS transfer / decoded B         | 316935 / 1108793         | 318806 / 1113407         | +1871 / +4614 | Over 311000 / 1092000, raw.jsonl |
+| Direct without extra book B          | 417388 / 1446023         | 419277 / 1450711         | +1889 / +4688 | Over 409000 / 1424000, raw.jsonl |
+| Direct with demo book B              | 422455 / 1456294         | 424424 / 1461254         | +1969 / +4960 | Same review, raw.jsonl           |
+| Incremental plot B                   | 100453 / 337230          | 100471 / 337304          | +18 / +74     | Over 99000 / 332000, raw.jsonl   |
+
+All links over 200 ms: 27/40 vs 20/40; p95 409.3 vs 388.9 ms, worst 682.2 vs 2256.6 ms (candidate demo Burst 360 round 5). Sample frame p95 over 25 ms: 75/140 vs 62/140. Over 200 ms for reopen 0 vs 0, interval 1 vs 1, window 0 vs 2 of 480. Base demo Calm 1280 link shifts reached .21966, not a direct document score. Candidate worst across samples .03237. Variability and separate runs preclude sustained speedup claims. Warm script transfer zero. Largest shared candidate chunks by decoded bytes: Zod marker 394920, QueryClient/transport/detail controls 240075, React DOM 229528, Next markers 167070. Whole files, not individual library costs. No plot or book table in Home's resource list (check `recharts-line` and `Offers, not` against `.next/static/chunks`). Demo wide link adds 5147 / 10543 B beyond plot.
+
+Separate headless checks from each corresponding root: `node <stage>/usable.cjs` then `node <stage>/poll.cjs` (five alternating trials per width each, fresh output paths). MutationObserver and keydown timestamps in `poll.jsonl`: candidate slider insertion to Home key medians 67 / 80.9 ms (390 / 1440), including polling and dispatch, max 412.5. Key to selected index and UTC tooltip medians 2.3 / 2.3 ms vs 1.6 / 2.1; candidate range 1.5–3 ms. Observation and automation add latency; do not subtract across runs.
+
+From candidate root `node <evidence>/trace.cjs pre`: five 360×800 headless Calm rounds per depth setting, E4 doubles, 2100 ms settle. See `pre/{false,true}-{1..5}-{home,cold,warm}.json`. Without depth Home/cold/warm CLS .00605/.00553 [.00480,.00553]/.00594; depth enabled .00605/.00538/.00577. No book stream on Home or hidden mobile tab. Dock links moved during hydration; removal of loading text moved candle status up 28 px; chart button changed at mount. No font cause established. After opening the book and resizing to 1440×926, large .789 and .266 shifts had recent input. Separate from document CLS. Four synthetic Line/Candles toggles per round with one or two depth updates per sequence: next frame after target SVG 54.2 [43.7,94] ms, p95 81.1, `resizeLog` includes .00651 shifts per toggle.
+
+Separate instrumented copy `tCW8CeRrN96GFugL7PNEn`: add browser-only performance marks at Board, Plot and OrderBookPanel function entry, build and run `node <evidence>/isolate.cjs`. `isolate.log` records [Board, Plot, book] deltas [0,0,1] in 25/25 depth-to-DOM windows. Board mounted on Home only; three runs had an additional Plot invocation outside those windows. This is not a count of React commits. No instrumentation shipped.
 
 ## 17.8 Integrated review
 

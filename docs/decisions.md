@@ -1,5 +1,47 @@
 # Decisions
 
+## 18.6 Focus after navigation and recovery
+
+Chromium lost focus to the body after the retry control disappeared or the detail route closed. Focusing the overview without scrolling also left it 1,501 px above the restored search viewport. Keep the row href, not its DOM node. On return without another focus target or fragment, wait one animation frame for virtual measurement, then focus the row or fall back to search. A card return uses the overview. Do not pin recycled rows or wait on a polling loop. For card recovery, transfer focus only when the departing retry button still owns it. The figure stays outside sequential navigation; Tab then reaches the recovered cursor without opening its tooltip on completion. Review if route ownership, table measurement or cursor order changes. See [18.6 checks](testing.md#186-stability-and-accessibility).
+
+## 18.5 Entry measurements
+
+Keep the 18.4 runtime. [E4 and separate traces](testing.md#185-entry-and-interaction) reproduced small shifts during hydration and history loading, not the earlier 0.15950 live detail CLS. The current HEAD already differs from the 17.8 evidence build. Do not claim an 18.x fix, hide status text or add permanent space for a transient label. Recheck if mobile shifts exceed 0.10 or the shell changes.
+
+Home, direct detail and incremental chart bytes exceeded the existing review thresholds on both trees. The increase since HEAD is real; a shared chunk is not an exclusive module cost. No split attempted: the plot and book table already load separately and opening has long tails. Reconsider only with measured savings and comparable opening and keyboard trials. No changes to the E1–E3 paths in this checkpoint.
+
+## 18.4 Exact detail prices and compact depth
+
+Exchange padding made a 296 px book stack totals even when three columns fit. Group the integer with en-US `Intl.NumberFormat` and `BigInt`, then trim only trailing fractional zeros. Keep at least two places for USDT prices and spreads, none for amounts and totals. Use the same display rule for the detail quote, candle summary, OHLC and cursor. Compare closes as decimal strings. Floating-point formatting could collapse adjacent levels; geometry still uses approximate numbers, not the other way around.
+
+Estimate space from displayed strings and font size. Keep the wide mirror and let narrow cells wrap rather than truncate or force a nested scroll area. Revisit the estimate if type metrics change or real updates repeatedly cross a layout threshold. In local Chromium at 390 and 1440 px, the padded BTC fixture fell from 1,220 to 780 px with all 20 rows. Extreme quantities still need more lines. CSS zoom is not native browser zoom.
+
+In one sentence: remove exchange padding, not market precision, before deciding whether totals fit beside amounts.
+
+## 18.3 History recovery
+
+**Correction to 11.4:** The mounted card made one request in 121 seconds after a 503, with no way to recover. A 429 on BTC still allowed the other five scheduled reads. Keep the per-board TanStack Query 5.90.21 keys, stagger, cache lifetime and no automatic retries. A manual refetch joins a pending read instead of canceling and replacing it. A successful read restores the minute cycle. Keep the last graph with a warning or the separate session series during recovery. The detail still owns its independent cache and intervals.
+
+Network failures, timeouts, 5xx and provider limits allow an explicit retry. Permanent HTTP errors and rejected data do not. Offline, hidden and disposed cards cannot issue a retry. A visible card skipped during a limit waits for user action, not a timer-driven replay. The one deadline timer per mounted surface only updates availability. Keep the button outside the stretched link and cursor.
+
+Share the longest observed REST deadline across browser-side Live histories and clock reads. Honor exposed `Retry-After` seconds or HTTP dates; use two minutes for 429 or three days for 418 without a usable deadline. `pulse:live:rest-until` holds only an expiry in epoch milliseconds. Storage is best effort, not an atomic IP-wide lock: other devices, origins, concurrent requests and blocked storage limit coordination. No requests are pooled or redirected. Revisit if the provider contract or six-card budget changes.
+
+## 18.2 Quote source and gaps
+
+**Correction:** Returning to a card with zero samples relabeled an accepted tick as a snapshot in both modes. A Live card without candle history joined two old samples to the first price after reconnect. Publish `kind` in the same immutable row as the quote, even when the numbers match. Select it separately so close-only subscribers stay quiet. The session supplies the provider. Neither candles nor depth supply the traded price.
+
+`Received` measures local elapsed time. A snapshot has unknown event age. Live freshness uses the existing calibrated event clock and coverage checks, not cache age or socket status. Keep the timestamp in the session rather than publishing every clock change to the table. Keep the last quote through a price interruption but clear the visible Live fallback buffers. Demo already starts a new window on the next accepted tick. This costs the previous curve, not the price; reconsider segmented rendering if pre-gap history becomes necessary.
+
+`reconcile.test.ts` covers equal prices, rejected ticks and late REST. `transport.test.ts` distinguishes a quiet symbol from global silence and checks depth, alert continuity and event expiry. The diagnostics and Live browser tests return without another tick and exercise a failed history request, disconnect and a one-point restart. These are local fixtures, not evidence of provider availability.
+
+## 18.1 Alert recovery
+
+**Correction:** A missing market rejected the entire set. After the warning, saving C overwrote A, B and triggered D. The same write replaced malformed JSON and future versions. The alert store now validates the complete v1 envelope before enabling writes, using the existing synchronous preference adapter and Zustand view. An empty key is not the same as an absent key. Invalid data, duplicate IDs, mismatched mode or quote, and inconsistent triggers block saving. Keep the original bytes, check browser storage and reload with compatible data before reapplying session changes. Do not clear the key automatically.
+
+An unavailable nonterminal rule gets an optional `suspended: true` in the same v1 record, written once on detection. Existing records need no rewrite otherwise. A suspended rule counts toward 50 but cannot watch prices, trigger or resume on a gap. Reload with the original trading pair, review the threshold and select **Resume**. This removes the marker and waits for the next fresh observation. Terminal records stay silent. Demo validates against the complete Burst catalog; switching to Calm alone does not suspend a Burst rule.
+
+The alert preferences tests inspect raw storage across creation, edits, reloads, quota errors and stale writes. The adapter compares against the last successful read or write, not an atomic transaction. Reload after a conflict. Failed writes cannot guarantee a durable suspension or trigger; review saved rules after reload. Older clients do not understand the marker. Close older tabs before recovery.
+
 ## 17.8 Reserve space before paint
 
 At 1280 px the hydrated chart briefly used 1,168 px before shrinking to 801 px. The observer-only layout showed tabs for one frame. Measure the initial content width (client width less horizontal padding) in a layout effect, then keep ResizeObserver for later changes, including fractional widths. This costs one synchronous measurement when the layout becomes eligible. Do not duplicate panel trees, hide shifts with clipping or infer the layout from the viewport. Keep the 1,056 px breakpoint and the narrow transition guard. Check the first frame in Playwright, separately from [E4 and the keyboard probe](testing.md#178-integrated-review).
@@ -324,7 +366,7 @@ Native form -> validated rule -> shared market evaluator <- accepted miniTicker 
 
 **In one sentence:** The screen can finish at 99 without missing an observed crossing at 101.
 
-**Storage and delivery.** Zustand persist v1 separates demo and live keys from watchlist and market state. Restore after mount, validate the catalog, mode, IDs, quote, decimals and recorded trigger with Zod; discard invalid sets with a warning. Storage failures fall back to memory. Save configuration and terminal records rather than prices or transient sides. Restore triggered records silently and all other rules as pending. Burst-only pairs retain configuration without coverage in Calm. No cross-tab coordination or guaranteed background monitoring; missed crossings cannot be reconstructed.
+**Storage and delivery.** Zustand persist v1 separates demo and live keys from watchlist and market state. Restore after mount, validate the catalog, mode, IDs, quote, decimals and recorded trigger with Zod; discard invalid sets with a warning. **Correction:** See [18.1](#181-alert-recovery) for the current write guard and suspension policy. Storage failures fall back to memory. Save configuration and terminal records rather than prices or transient sides. Restore triggered records silently and all other rules as pending. Burst-only pairs retain configuration without coverage in Calm. No cross-tab coordination or guaranteed background monitoring; missed crossings cannot be reconstructed.
 
 The demo never requests permission or sends OS notifications. Only the intercepted adapter exercises the live delivery path: explicit button, secure visible page, supported API and current grant. Browser tests substitute the API and loopback socket. Real delivery and live access are not verified. Use native controls and existing Zod 4.6.7 / Zustand 5.1.0; no new dependencies. USD/BRL deferred until a current verified conversion source exists. Never convert alert thresholds for evaluation.
 
@@ -557,3 +599,113 @@ Combined streams on `stream.binance.com` or `data-stream.binance.vision` use `/s
 **Supply chain.** Exact versions and a two-document lockfile (17 toolchain and 225 project package entries, SHA-512 integrity). Reviewed platform binaries, Radix packages, both PostCSS versions and registry sources. Keep pnpm's 1,440-minute default explicit and strict for direct and transitive packages, reject missing timestamps and recheck frozen locks (`trustLockfile: false`). This can delay patches. For the approved security release only, exempted `next`, `@next/env` and the eight listed SWC binaries at exactly 16.5.2 rather than disabling checks or downgrading. An isolated frozen install without exceptions rejected the young entries (exit 1). Remove the list after 2026-12-16 18:55:02 UTC once all qualify and rerun frozen install. No automatic exception for future versions.
 
 **In one sentence:** Make the urgent security fix reproducible without relaxing the policy for unrelated packages.
+
+## Archived README decisions
+
+**18.6 · Keyboard continuity.** Returning from a search could leave focus on the page body. Restore the mounted row after virtual layout, otherwise use search; a normal card return targets the overview. A focused retry hands off to its figure rather than activating the cursor. Recheck after navigation or virtualization changes. [Local evidence and manual checks](testing.md#186-stability-and-accessibility).
+
+**In one sentence:** Keep keyboard users near the content they just recovered without moving focus on every price update.
+
+**18.5 · Entry performance.** The earlier mobile shift did not recur in [paired local runs](testing.md#185-entry-and-interaction). Keep the chart and book table out of Home. Shared scripts still exceed review budgets, but another split could slow opening. Revisit with an isolated byte and keyboard comparison.
+
+**In one sentence:** Measure when the chart appears, when the keyboard works and how quickly a key changes it separately.
+
+**18.4 · Exact detail prices.** Exchange padding pushed totals below amounts. Group thousands and remove redundant fractional zeros instead of rounding to a fixed precision. The [local BTC fixture](decisions.md#184-exact-detail-prices-and-compact-depth) shrank from 1,220 to 780 px at 390 and 1440 px. Long values still wrap. Recheck column widths if the font changes.
+
+**In one sentence:** Show all significant digits and use the space saved by removing padding for cumulative amounts.
+
+**18.3 · History recovery.** A failed chart used to need eviction or a new board. **Retry history** lets you try once without leaving the card. Keep the previous curve marked unavailable for refresh, or show labeled session samples. Manual recovery avoids automatic retry bursts but requires a click after a provider pause. [Limits and tests](decisions.md#183-history-recovery). Revisit before increasing the six-card budget.
+
+**In one sentence:** A failed chart waits for you, then resumes its minute updates after success.
+
+**18.2 · Quote source.** A card could say “snapshot” after paging back to a feed price. Publish the source with the quote instead of inferring it from chart length. After a gap, wait for two new observations rather than joining disconnected samples. [Regression cases](decisions.md#182-quote-source-and-gaps). Revisit if charts retain multiple segments.
+
+**In one sentence:** A price can outlive its chart without changing where it came from.
+
+**18.1 · Alert recovery.** One missing market could erase unrelated alerts on the next save. Keep suspended rules within the 50-alert limit instead of dropping them or resuming automatically. Review the pair and select **Resume** when it returns. [Recovery tests and limits](decisions.md#181-alert-recovery) cover reloads and stale tabs. Revisit coordination if simultaneous edits must be atomic.
+
+In one sentence: A suspended rule keeps its settings but needs your approval and a fresh price before it can trigger again.
+
+**Market gallery.** The collapsed section made light mode easy to miss. Show both themes under each market view, with desktop and mobile side by side. This makes the gallery longer, but readers can compare themes without opening another section. Revisit the layout if more views are added.
+
+In one sentence: Each view shows the same demo in dark and light mode without an extra click.
+
+**Home card navigation.** The pair name was a small target. Stretch its existing link over the card instead of adding a click handler or another tab stop. Keep the watchlist button and entire chart figure above the link. This preserves keyboard order and native link actions but makes quote text harder to select. Playwright checks mouse and touch targets; revisit stacking when adding controls.
+
+In one sentence: Click the card to open the market, the star to save it, or the chart to inspect prices.
+
+**Detail navigation.** Live detail left shortcuts at the top on phones. Reuse the Home dock and safe-area spacing instead of adding route-specific CSS. Keep the low-height fallback and revisit it if shortcut labels grow. The 48 px SVG return link replaces a font-dependent arrow; its label is visible on wider screens and accessible at every width. Playwright covers touch, keyboard and resizing, not physical devices.
+
+In one sentence: Market navigation follows available screen space, not the price source.
+
+**17.8 · First paint.** Measure card content before paint rather than waiting for the first resize callback. One synchronous layout read avoids a full-width chart shrinking into two columns. Recheck [layout shifts and keyboard readiness](testing.md#178-integrated-review) when sizing changes.
+**In one sentence:** Reserve space for the book before drawing the chart.
+
+**17.7 · Local live depth.** [Partial Top 10](live-data.md#local-depth) shares the price socket instead of opening another connection. This bounds traffic but requires independent acknowledgements and freshness. Local fixtures exercise both modes. This first version was local only.
+
+**In one sentence:** A fresh order book says nothing about the age of a trade.
+
+**17.7.1 · Production depth (off by default).** The owner confirmed coverage for public Top 10 display and approved rollout. Local fixtures test [separate server checks](live-data.md#production-depth) so depth can be withdrawn without disabling charts. Recheck coverage if the source, audience or regions change.
+**In one sentence:** A working feed is not permission to publish it.
+
+**Correction · CI #52.** The wide sidebar could briefly force 372 px into a 360 px viewport. Let CSS stack the panels before the tabs update rather than clipping content or delaying the check. Recheck the transition if the sidebar minimum or breakpoint changes.
+**In one sentence:** The layout must fit before JavaScript finishes resizing it.
+
+**17.6 · Demo detail.** [Chart and Order Book](decisions.md#176-demo-detail) share one layout. Use tabs below 1,056 content pixels rather than squeezing two panels together. Recheck that threshold if the controls or number formats change. Live depth remains out of scope.
+**In one sentence:** Keep the history session, not a hidden chart, while reading simulated offers.
+
+**17.5 · Order book panel.** The [isolated panel](decisions.md#175-order-book-panel) uses available width rather than viewport size to keep exact prices readable. Recheck the 400 px minimum for mirrored tables when integrating the sidebar.
+**In one sentence:** Stack the sides when four columns would crowd the numbers.
+
+**17.4 · Partial order book.** Use [whole Top 10 snapshots](decisions.md#174-partial-order-book) instead of reconstructing a full book. This bounds work but excludes deeper liquidity. The model and simulator are isolated; revisit the limit only if deeper coverage is required.
+**In one sentence:** Each update replaces both sides so the spread never combines offers from different snapshots.
+
+**17.3 · Chart type.** Switch between Line and Candles on the same history instead of opening a second feed. Narrow panels initially favor 24 candles for readability unless you picked a window. Review the cutoff if panel widths change. [Inspection checks](testing.md#173-chart-inspection).
+**In one sentence:** Changing the view changes the drawing, not the data subscription.
+
+**17.2 · Candle rendering.** A closing price cannot reconstruct the high or low. The [isolated SVG variant](decisions.md#172-ohlc-rendering) reuses the detail scales instead of introducing a second chart engine. Review narrow bodies at 120 candles before exposing a selector. The app still opens in Line.
+**In one sentence:** A candle draws the four observed prices, not an estimate from the line.
+
+**17.1 · Detail baseline.** A chart frame does not prove the cursor works. Keep the [E4 baseline and separate interaction checks](testing.md#171-detail-baseline) rather than timing a scripted screenshot. This costs a second pass but preserves comparable timings. Recheck when the detail layout or streams change.
+**In one sentence:** Measure when the curve appears and separately verify that someone can inspect it.
+
+**Market overview and chart inspection.** The logo alone did not identify the way back to the charts. Market overview links to the existing section. Hover, touch or focus a chart and use the arrow keys, Home, End or Escape. A shared cursor selects actual observations instead of interpolating prices or loading Recharts on the dashboard. This adds a tab stop per chart. Only detail candles have opening times; revisit card timestamps if their data contract changes. Browser tests cover chart navigation and the return from detail.
+**In one sentence:** The cursor shows a recorded price, not an estimate between observations.
+
+**16.4 · Stable mobile layout.** During hydration, shortcuts moved from the header to the bottom bar. A signed change could also wrap below the price on the next tick. Choose the bar position by route and mode, but expose only available destinations. Narrow cards reserve space for the change and snapshot metadata instead of hiding either. This costs some vertical space. The 360px browser regression compares the second card before and after hydration. Recheck if destinations, quote formats or labels change. [Local measurements and limits](testing.md#164-layout-check). **In one sentence:** The first live update should change the quote, not move the next market.
+
+**16.3 · Correction to 16.2.6.** Equal card size should not imply a shared asset color. Watchlist now preserves the overview tone by symbol and uses canonical detail links. The previous fixture repeated one series; the regression compares distinct curves across reversed favorites. The screener keeps its 48px virtual rows and horizontal scroll instead of duplicating mobile rows or fetching per-row histories. Signed movement badges and grouped controls separate live values from ranking controls. Alert fields adapt to panel width, not viewport width. Revisit row measurement if content needs wrapping; real mobile keyboard behavior still needs device verification. **In one sentence:** Favorites share a layout, not a price series or an accent.
+
+**16.2.6 · Correction to 16.2.5.** Position implied a ranking among favorites. Watchlist now gives every available pair the featured style and detail role in an equal-sized grid. This takes more vertical space than compact cards but reuses their components and six-history budget. The overview keeps its hierarchy. Browser checks cover a second favorite, reload and returning to all pairs. Revisit density if the page size changes. **In one sentence:** Favorites share one visual priority without changing editorial highlights.
+
+**16.2.5 · Correction to 16.2.4.** The detail heading still used the asset palette even when its chart was featured. Both the initial snapshot and the active detail now set one shared tone on the section. A BTC override would break reordered watchlists. The browser regression checks promotion, reload, demotion and direct links. Revisit inheritance if the heading moves outside the section. **In one sentence:** The monogram and chart follow the same card role, not a fixed ticker.
+
+**16.2.4 · Correction to 16.2.3.** Making every detail blue lost the connection to secondary cards. Detail now uses the same palette as the board. Direct links follow the default highlights. Only when a card changes roles does its link carry `?chart=featured` or `?chart=secondary`, so a reload keeps the color without storing watchlist contents or accepting arbitrary CSS. Revisit this if the board adds more chart roles. **In one sentence:** The featured chart is blue; other charts keep their asset color across navigation.
+
+**16.2.3 · Correction to 16.2.2.** The featured monogram now matches the blue chart, while the green Pulse link stays transparent even on the current page. Detail uses the same blue and fade. Rather than add another series, the SVG fill follows the line chart's scales and closes each continuous run separately. This keeps missing candles blank but requires checking alignment after changes to the scales or interpolation. **In one sentence:** The charts share a visual treatment, not a time window or a data source.
+
+**16.2.2 · Correction to 16.2.1.** Tinting the entire first card competed with the price, and matching its chart to the monogram turned BTC history amber. The first card now uses the standard surface and a blue area chart. Secondary charts still follow the asset. Recheck the contrast in both themes if the surface changes. **In one sentence:** Blue identifies the featured chart, not the asset or its return.
+
+**16.2.1 · Correction to the single-blue treatment below.** Each line now matches its asset monogram, even after reordering. Secondary fills appear only on small screens to keep the desktop grid legible. Colors can repeat, so the symbol identifies the pair. The detail groups both controls above the plot and moves the summary below it. Recheck first-screen visibility with long prices and warnings. **In one sentence:** Color links a line to its asset, not to a return measured over a different window.
+
+**16.2 · Market prices and history.** A rising ticker can have a falling sparkline. The signed badge compares the rolling 24h prices, while the line shows only the labelled observations or minute candles. A single blue SVG avoids implying that both windows agree and keeps Recharts off the overview. The detail shows the latest candle’s exact OHLC separately from the market quote. The DifferentWindows story illustrates the distinction. Revisit the labels if the history source or window changes. In one sentence: the badge, line and candle describe different measurements.
+
+**16.1 · Responsive overview.** Six equal panels pushed market search below the first desktop viewport. The overview now emphasizes the first visible pair in saved or editorial order and gives the sixth a full row on wide screens. CSS adapts one set of cards and shortcuts instead of mounting separate mobile and desktop trees. The 66rem table keeps the full width until the tools can fit beside it. Recheck this trade-off if the table columns or the six-card history budget change. Compare the [earlier layout](images/dashboard.png) with the [current overview](../README.md#market-overview).
+
+**In one sentence:** Change the space each pair gets, not which pairs receive data.
+
+**CI · Playwright time budget.** [Run #41](https://github.com/lucaasmgva/pulse/actions/runs/51972590589) hit the shared 240-second limit after 155 passes, leaving seven tests unrun. Instead of raising the local timeout, CI runs Chromium, Firefox and WebKit sequentially, stopping at the first failure. Each invocation gets 240 seconds and restarts the test servers. The job still has a 15-minute limit. Recheck coverage when adding a project and review durations if a browser approaches its limit. **In one sentence:** A slow browser no longer consumes the next browser’s test budget.
+
+The repository homepage now matches the address verified against the deployment and [browser smoke check](development-log.md#153-external-verification). Repeat both checks when the alias or revision changes. **In one sentence:** CI tests a commit; a browser checks what the public URL serves.
+
+The chart now uses responsive sizing directly on `LineChart` rather than guessing its initial dimensions. [The regression test](development-log.md#153-external-verification) checks for sizing warnings and visible curves. Recheck both when changing the layout or upgrading Recharts.
+
+Live prices cannot reliably demonstrate a crossing on cue. The [guided demo](release-readiness.md#guided-demo) uses a fixed seed instead. It shows how alerts work, not whether an exchange is reachable. Recheck the steps when controls or simulation defaults change.
+
+Instead of mixing old deployment reports into setup instructions, this guide links to [dated evidence](development-log.md#151-documentation-and-demo-captures). Refresh the screenshots when the UI changes. [Decision history and alternatives](#decisions).
+
+**In one sentence:** A price card can skip an intermediate update; an alert cannot.
+
+**Historical deployment check:** 2026-12-26 UTC (provider clock), `6479317`. [Pulse](https://pulse-lyart-ten.vercel.app/) returned HTTP 200 in live mode. BTCUSDT streamed at both 1m and 5m, with chart sizing warnings during loading. The badge tracks main, not the served revision. [Earlier HTTP 500 and recovery](development-log.md#111-baseline) · [Local screenshots at 9372b47](development-log.md#151-documentation-and-demo-captures).
+
+**Correction (18.7):** That check describes the December 26 deployment only. See the [dated alias and CI review](release-readiness.md#187-external-evidence) for the later observation.
