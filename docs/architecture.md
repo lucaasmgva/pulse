@@ -40,7 +40,7 @@ Vercel production requires both `PULSE_MODE=live` and `PULSE_REDISTRIBUTION_APPR
 
 ## Demo gallery
 
-These are simulated markets, not exchange quotes. The [local Demo build](testing.md#187-candidate-audit) used Calm, seed 42 and DEMO14 / USDT. Each pair shows desktop (1440 × 900) and mobile (390 × 844). Open any image at full size. [Capture recipe](testing.md#capture-recipe) · [Light overview](images/overview-desktop-light.webp) · [Mobile overview](images/overview-mobile-dark.webp)
+These are simulated markets, not exchange quotes. The local Demo uses Calm, seed 42 and DEMO14 / USDT. Each pair shows desktop (1440 × 900) and mobile (390 × 844). Open any image at full size. [Capture recipe](testing.md#capture-recipe) · [Light overview](images/overview-desktop-light.webp) · [Mobile overview](images/overview-mobile-dark.webp)
 
 ### Market overview
 
@@ -116,16 +116,14 @@ Compare the ten best asks and bids on either side of the spread. The book sits b
 
 ### Screener
 
-Historical Demo capture from `fb83eb5`.
-
-![Demo market table with search, movement filter, favorites and alert shortcuts](images/screener.png)
+[![Demo market table with search, movement filter, favorites and alert shortcuts](images/screener.png)](images/screener.png)
 
 ### Market detail
 
-![DEMO14 against USDT with a one-minute close chart, interval selector and simulated order book](images/detail.png)
+[![DEMO14 against USDT with a one-minute close chart, interval selector and simulated order book](images/detail.png)](images/detail.png)
 
 ### Crossing alert
 
-Historical Demo capture from `fb83eb5`. For the current steps, see [Try the alert](../README.md#try-the-alert).
+For the simulated crossing and its limits, see [Try the alert](../README.md#try-the-alert).
 
-![DEMO1 crosses 100 at 101 USDT and returns to 99 with one triggered alert](images/alert.png)
+[![DEMO1 crosses 100 at 101 USDT and returns to 99 with one triggered alert](images/alert.png)](images/alert.png)

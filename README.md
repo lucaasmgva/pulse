@@ -73,4 +73,4 @@ pnpm e2e e2e/alerts.e2e.ts --project=chromium --grep "Calm seed 42 crosses once"
 
 ## AI-assisted development
 
-Cline helped inspect the code, draft documentation and run local checks. The project owner reviewed the plans and authorized implementation and publication separately.
+I used Cline extensively to implement features, refactor code, write tests and prepare documentation. I defined the requirements, reviewed the proposed plans and approved changes.
