@@ -170,11 +170,6 @@ article[data-tone] figure svg {
     width: 100%;
   }
 }
-@media (width >= 48rem) {
-  .market-grid:not([data-watchlist]) > :not(:first-child) figure polygon {
-    display: none;
-  }
-}
 .market-grid [data-slot="card"] {
   @apply gap-2 border-transparent p-4;
   background: var(--panel, var(--color-card));
@@ -183,8 +178,15 @@ article[data-tone] figure svg {
   }
 }
 .market-grid:not([data-watchlist]) > :not(:first-child) [data-slot="card"] {
-  figure polygon {
-    opacity: 0.55;
+  @media (width < 48rem) {
+    figure polygon {
+      opacity: 0.55;
+    }
+  }
+  @media (width >= 48rem) {
+    figure stop:first-child {
+      stop-opacity: 0.78;
+    }
   }
   figure polyline {
     stroke-width: 1.75;

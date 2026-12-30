@@ -104,10 +104,31 @@ test("asset colors and candle values remain readable across layouts", async ({
     expect(c.digits).toMatch(/\.\d{2,}$/);
     expect(c.digits).toBe(c.value);
   }
-  const fill = cards.nth(1).locator("polygon");
-  await expect(fill).toBeVisible();
+  const fills = cards.locator("polygon:visible");
+  await expect(fills).toHaveCount(6);
+  await expect(fills.nth(1)).toHaveCSS("opacity", "0.55");
   await page.setViewportSize({ width: 1440, height: 926 });
-  await expect(fill).toBeHidden();
+  await expect(fills).toHaveCount(6);
+  const gradients = await cards.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const gradient = node.querySelector("linearGradient");
+      const fill = node.querySelector("polygon");
+      const start = gradient?.querySelector("stop");
+      if (!gradient?.id || !start || !fill) throw Error("Missing gradient");
+      return {
+        id: gradient.id,
+        fill: fill.getAttribute("fill"),
+        opacity: getComputedStyle(fill).opacity,
+        start: getComputedStyle(start).stopOpacity,
+      };
+    }),
+  );
+  expect(new Set(gradients.map((g) => g.id)).size).toBe(6);
+  for (const gradient of gradients) {
+    expect(gradient.fill).toBe(`url(#${gradient.id})`);
+    expect(gradient.opacity).toBe(gradients[0].opacity);
+    expect(gradient.start).toBe(gradients[0].start);
+  }
   await expect(page.getByRole("link", { name: "Pulse markets" })).toHaveCSS(
     "background-color",
     "rgba(0, 0, 0, 0)",
