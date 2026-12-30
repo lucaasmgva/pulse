@@ -76,7 +76,7 @@ export function startDemo(
     }
   >();
   let cards = new Map<string, NonNullable<Reading["card"]>>();
-  let syncStatus = "Checking snapshot";
+  let syncStatus: string | { beforeRestart: string } = "Checking snapshot";
   let activation = 0;
   // A single arrival stamp per catalog key, never a series per table row.
   const stamps = new Map<
@@ -86,13 +86,21 @@ export function startDemo(
   const listeners = new Set<() => void>();
   let epoch = 0;
   let sampledAt = now();
-  function interrupt() {
+  function interrupt(cause: "gap" | "restart" = "gap") {
     epoch++;
     activation++;
     market.interrupt();
     for (const pair of history.values()) pair.stale = true;
     sync.cancel();
-    syncStatus = "Coverage interrupted";
+    if (cause === "gap") {
+      syncStatus = "Coverage interrupted";
+    } else if (
+      typeof syncStatus === "string" &&
+      syncStatus !== "Coverage interrupted"
+    ) {
+      // Reset the series now, but keep the previous label until a price arrives.
+      syncStatus = { beforeRestart: syncStatus };
+    }
   }
   const market = createMarket({
     rules: preferences?.bind(),
@@ -182,7 +190,8 @@ export function startDemo(
       paused: document.hidden || disconnected || silent || awaiting,
       card: cards.get(featured[0]),
       cards,
-      sync: syncStatus,
+      sync:
+        typeof syncStatus === "string" ? syncStatus : syncStatus.beforeRestart,
       connection: disconnected ? "Disconnected" : "Connected",
       freshness:
         age === null ? "Unknown" : stale ? "No recent updates" : "Fresh",
@@ -204,6 +213,11 @@ export function startDemo(
     const result = market.ingest(message);
     if (result.error) invalid++;
     if (result.accepted.length) {
+      if (!document.hidden) {
+        if (typeof syncStatus !== "string") syncStatus = "Simulation restarted";
+        else if (syncStatus === "Coverage interrupted")
+          syncStatus = "Feed resumed · Earlier gap detected";
+      }
       accepted += result.accepted.length;
       last = Date.now();
       arrival = message.receivedMs;
@@ -217,7 +231,7 @@ export function startDemo(
       await demo.run({ now, wait }, receive, signal, () => holding);
       if (!signal.aborted)
         await wait(Math.max(0, 60000 - (now() - start)), signal);
-      if (!signal.aborted) interrupt();
+      if (!signal.aborted) interrupt("restart");
     }
   }
   function activate() {

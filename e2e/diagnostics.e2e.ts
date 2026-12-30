@@ -26,6 +26,19 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test("Home reports a natural simulation restart after the first minute", async ({
+  page,
+}) => {
+  await pauseDemoClock(page);
+  await page.goto("/");
+  const footer = page.getByText(/Simulated data only\. Each chart/);
+  await expect(footer).toContainText("Snapshot checked");
+  await page.clock.runFor(55000);
+  await expect(footer).toContainText("Snapshot checked");
+  await page.clock.runFor(6000);
+  await expect(footer).toContainText("Simulation restarted");
+});
+
 test("local demo recovers from silence, invalid data and disconnect without sockets", async ({
   page,
 }) => {

@@ -4,6 +4,107 @@ import { type Message, readCatalog } from "./contracts";
 import * as simulator from "./demo";
 import { initial, startDemo } from "./diagnostic-session";
 
+const resumed = "Feed resumed · Earlier gap detected";
+
+function coverageSession() {
+  vi.useFakeTimers();
+  const visibility = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal("document", visibility);
+  let reading = initial;
+  const session = startDemo("calm", 42, (value) => {
+    reading = value;
+  });
+  return {
+    session,
+    sync: () => reading.sync,
+    hide(hidden: boolean) {
+      visibility.hidden = hidden;
+      visibility.dispatchEvent(new Event("visibilitychange"));
+    },
+    dispose() {
+      session.dispose();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    },
+  };
+}
+
+it("announces each replay only after an accepted price", async () => {
+  const { session, sync, dispose } = coverageSession();
+  try {
+    await vi.advanceTimersByTimeAsync(59800);
+    session.silence();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sync()).toBe("Checking snapshot");
+    session.silence();
+    session.malformed();
+    expect(sync()).toBe("Checking snapshot");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sync()).toBe("Simulation restarted");
+    session.silence();
+    await vi.advanceTimersByTimeAsync(3400);
+    expect(sync()).toBe("Coverage interrupted");
+    session.silence();
+    session.malformed();
+    expect(sync()).toBe("Coverage interrupted");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sync()).toBe(resumed);
+    await vi.advanceTimersByTimeAsync(55000);
+    expect(sync()).toBe(resumed);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sync()).toBe("Simulation restarted");
+  } finally {
+    dispose();
+  }
+});
+
+it("prioritizes a real gap over a replay while silent", async () => {
+  const { session, sync, dispose } = coverageSession();
+  try {
+    await vi.advanceTimersByTimeAsync(55000);
+    session.silence();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(sync()).toBe("Coverage interrupted");
+    session.silence();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sync()).toBe(resumed);
+  } finally {
+    dispose();
+  }
+});
+
+it("checks the snapshot on reconnect and return to the tab", async () => {
+  const { session, sync, hide, dispose } = coverageSession();
+  try {
+    const demo = simulator.createDemo({
+      profile: "calm",
+      seed: 42,
+      generation: 1,
+      durationMs: 60000,
+    });
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ source: "demo", ageMs: 0, text: demo.snapshot(0).text }),
+    );
+    session.disconnect();
+    await vi.advanceTimersByTimeAsync(61000);
+    expect(sync()).toBe("Coverage interrupted");
+    session.disconnect();
+    expect(sync()).toBe("Checking snapshot");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sync()).toBe("Snapshot checked");
+    hide(true);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sync()).toBe("Coverage interrupted");
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 429 }));
+    hide(false);
+    expect(sync()).toBe("Checking snapshot");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sync()).toBe("Snapshot uncertain");
+  } finally {
+    dispose();
+  }
+});
+
 it.each([
   [500, false],
   [2999, false],
@@ -82,13 +183,16 @@ it.each([
         threshold: "100",
       });
       now += delay;
+      const previous = reading.sync;
       // Exercise both paths: sampling during silence and receiving before the next sample.
       if (delay === 10000) {
         vi.advanceTimersByTime(200);
         expect(reading.freshness).toBe("No recent updates");
+        expect(reading.sync).toBe("Coverage interrupted");
         expect(reading.card?.state).toBe("stale");
       }
       send("101");
+      expect(reading.sync).toBe(interrupted ? resumed : previous);
       expect(reading.epoch).toBe(interrupted ? 1 : 0);
       expect(reading.card?.samples).toEqual(
         interrupted ? [101] : [99, 99, 101],
