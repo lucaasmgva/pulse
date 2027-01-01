@@ -30,9 +30,13 @@ Live alerts cover only updates Pulse receives and accepts while the session runs
 
 ## Market overview
 
-[![Dark desktop overview with six simulated markets and their recent price movements](docs/images/overview-desktop-dark.webp)](docs/images/overview-desktop-dark.webp)
+<a href="docs/images/overview-desktop-dark.webp"><img width="100%" src="docs/images/overview-desktop-dark.webp" alt="Dark desktop dashboard showing six simulated markets with a price tooltip on the DEMO18 sparkline"></a>
 
-<a href="docs/images/candles-mobile-light.webp"><img width="390" src="docs/images/candles-mobile-light.webp" alt="Light mobile view of 24 simulated DEMO14 candles with a selected candle and its prices"></a>
+<p align="center">
+  <a href="docs/images/candles-mobile-light.webp"><img width="45%" src="docs/images/candles-mobile-light.webp" alt="Light mobile view of 24 simulated DEMO14 candles with a selected candle and its prices"></a>
+  &nbsp;
+  <a href="docs/images/book-mobile-dark.webp"><img width="45%" src="docs/images/book-mobile-dark.webp" alt="Dark mobile view of the simulated DEMO14 order book with bid and ask depth and the spread"></a>
+</p>
 
 [Full Demo gallery: overview, charts and order book in both themes](docs/architecture.md#demo-gallery)
 
