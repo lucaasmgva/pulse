@@ -49,7 +49,7 @@ Each sparkline traces recent observations from this session. Select a card to op
 **Dark mode**
 
 <p>
-  <a href="images/overview-desktop-dark.webp"><img width="76%" src="images/overview-desktop-dark.webp" alt="Dark desktop overview with sparklines for six simulated markets"></a>
+  <a href="images/overview-desktop-dark.webp"><img width="76%" src="images/overview-desktop-dark.webp" alt="Dark desktop dashboard showing six simulated markets with a price tooltip on the DEMO14 sparkline"></a>
   <a href="images/overview-mobile-dark.webp"><img width="22%" src="images/overview-mobile-dark.webp" alt="Dark mobile overview with the featured DEMO14 sparkline above the bottom navigation"></a>
 </p>
 
@@ -93,7 +93,7 @@ Inspect a candle to see its open, high, low and close. Both views show the last 
 
 <p>
   <a href="images/candles-desktop-light.webp"><img width="76%" src="images/candles-desktop-light.webp" alt="Light desktop candlestick chart with a selected candle and its four prices"></a>
-  <a href="images/candles-mobile-light.webp"><img width="22%" src="images/candles-mobile-light.webp" alt="Light mobile chart with 24 candles and a price tooltip"></a>
+  <a href="images/candles-mobile-light.webp"><img width="22%" src="images/candles-mobile-light.webp" alt="Light mobile chart showing 24 simulated one-minute candles for DEMO14/USDT"></a>
 </p>
 
 ### Order Book
